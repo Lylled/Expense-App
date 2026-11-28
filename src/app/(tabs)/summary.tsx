@@ -305,7 +305,7 @@ export default function SummaryScreen() {
                         </>
                       ) : (
                         <ThemedText type="small" themeColor="textSecondary">
-                          Ei budjettia asetettu - aseta Budjetit-näkymässä
+                          Ei budjettia
                         </ThemedText>
                       )}
                     </ThemedView>

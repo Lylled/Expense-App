@@ -5,7 +5,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { flattenCategories } from '@/components/category-dropdown.shared';
 import { CategorySearchPicker } from '@/components/category-search-picker';
-import { Checkbox } from '@/components/checkbox';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
@@ -27,6 +26,11 @@ const PERIOD_KIND_LABELS: Record<BudgetPeriodKind, string> = {
   all_time: 'Koko aika',
 };
 
+// Not a real category id - lets "Koko talous" live inside the same picker
+// as an ordinary-looking option instead of a separate toggle, since picking
+// a specific category is the more common case.
+const HOUSEHOLD_SENTINEL = '__household__';
+
 export default function BudgetsScreen() {
   const theme = useTheme();
   const { session } = useAuth();
@@ -39,7 +43,6 @@ export default function BudgetsScreen() {
   const [errorMessage, setErrorMessage] = useState('');
 
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [formIsHousehold, setFormIsHousehold] = useState(true);
   const [formCategoryId, setFormCategoryId] = useState<string | null>(null);
   const [formPeriodKind, setFormPeriodKind] = useState<BudgetPeriodKind>('month');
   const [formAmountText, setFormAmountText] = useState('');
@@ -81,7 +84,6 @@ export default function BudgetsScreen() {
 
   function resetForm() {
     setEditingId(null);
-    setFormIsHousehold(true);
     setFormCategoryId(null);
     setFormPeriodKind('month');
     setFormAmountText('');
@@ -90,7 +92,6 @@ export default function BudgetsScreen() {
 
   function startEditingBudget(budget: Budget) {
     setEditingId(budget.id);
-    setFormIsHousehold(budget.category_id === null);
     setFormCategoryId(budget.category_id);
     setFormPeriodKind(budget.period_kind);
     setFormAmountText(String(budget.amount));
@@ -111,7 +112,6 @@ export default function BudgetsScreen() {
     if (existing) {
       startEditingBudget(existing);
     } else {
-      setFormIsHousehold(categoryId === null);
       setFormCategoryId(categoryId);
       setFormPeriodKind(periodKind);
     }
@@ -120,12 +120,6 @@ export default function BudgetsScreen() {
 
   async function handleSubmit() {
     setFormMessage('');
-
-    const categoryId = formIsHousehold ? null : formCategoryId;
-    if (!formIsHousehold && !categoryId) {
-      setFormMessage('Valitse luokka.');
-      return;
-    }
 
     const amountValue = Number(formAmountText.replace(',', '.'));
     if (!formAmountText || Number.isNaN(amountValue) || amountValue <= 0) {
@@ -136,7 +130,7 @@ export default function BudgetsScreen() {
     if (!session) return;
 
     setIsSaving(true);
-    const error = await setBudget(session.user.id, categoryId, formPeriodKind, amountValue);
+    const error = await setBudget(session.user.id, formCategoryId, formPeriodKind, amountValue);
     setIsSaving(false);
 
     if (error) {
@@ -181,21 +175,12 @@ export default function BudgetsScreen() {
           <ThemedView type="backgroundElement" style={styles.form}>
             <ThemedText type="smallBold">{editingId ? 'Muokkaa budjettia' : 'Uusi budjetti'}</ThemedText>
 
-            <View style={styles.householdRow}>
-              <Checkbox
-                checked={formIsHousehold}
-                onToggle={() => setFormIsHousehold((current) => !current)}
-              />
-              <ThemedText type="small">Koko talous (ei tiettyä luokkaa)</ThemedText>
-            </View>
-
-            {!formIsHousehold && (
-              <CategorySearchPicker
-                categories={grouped}
-                selectedCategoryId={formCategoryId}
-                onSelect={setFormCategoryId}
-              />
-            )}
+            <CategorySearchPicker
+              categories={grouped}
+              selectedCategoryId={formCategoryId ?? HOUSEHOLD_SENTINEL}
+              onSelect={(id) => setFormCategoryId(id === HOUSEHOLD_SENTINEL ? null : id)}
+              extraRootOption={{ id: HOUSEHOLD_SENTINEL, label: 'Koko talous' }}
+            />
 
             <View style={styles.chipRow}>
               {(Object.keys(PERIOD_KIND_LABELS) as BudgetPeriodKind[]).map((kind) => (
@@ -308,11 +293,6 @@ const styles = StyleSheet.create({
   form: {
     borderRadius: Spacing.three,
     padding: Spacing.three,
-    gap: Spacing.two,
-  },
-  householdRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: Spacing.two,
   },
   chipRow: {
