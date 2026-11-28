@@ -1,0 +1,47 @@
+import { DropdownMenu, DropdownMenuItem, Host, Text as ComposeText } from '@expo/ui/jetpack-compose';
+import { useState } from 'react';
+import { Pressable } from 'react-native';
+
+import { categoryDropdownStyles as styles } from '@/components/category-dropdown.styles';
+import type { SelectDropdownProps } from '@/components/select-dropdown';
+import { ThemedText } from '@/components/themed-text';
+
+// A single native anchored dropdown menu (Jetpack Compose) - safe as long as
+// a screen never mounts more than one Host at once (see category-dropdown
+// .android.tsx for why that matters).
+export function SelectDropdown({ options, selectedValue, onSelect }: SelectDropdownProps) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  const label = options.find((option) => option.value === selectedValue)?.label ?? 'Valitse';
+
+  return (
+    <Host matchContents>
+      <DropdownMenu expanded={isOpen} onDismissRequest={() => setIsOpen(false)}>
+        <DropdownMenu.Trigger>
+          <Pressable onPress={() => setIsOpen(true)} style={styles.trigger}>
+            <ThemedText type="small" style={styles.triggerText}>
+              {label}
+            </ThemedText>
+            <ThemedText type="small" style={styles.chevron}>
+              ⌄
+            </ThemedText>
+          </Pressable>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Items>
+          {options.map((option) => (
+            <DropdownMenuItem
+              key={option.value}
+              onClick={() => {
+                setIsOpen(false);
+                onSelect(option.value);
+              }}>
+              <DropdownMenuItem.Text>
+                <ComposeText>{option.label}</ComposeText>
+              </DropdownMenuItem.Text>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenu.Items>
+      </DropdownMenu>
+    </Host>
+  );
+}

@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View }
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ExpenseListItem } from '@/components/expense-list-item';
+import { SelectDropdown } from '@/components/select-dropdown';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
@@ -173,19 +174,14 @@ export default function SummaryScreen() {
             Koosteet
           </ThemedText>
 
-          <View style={styles.periodKindRow}>
-            {(Object.keys(PERIOD_LABELS) as PeriodKind[]).map((kind) => (
-              <Pressable
-                key={kind}
-                onPress={() => selectPeriodKind(kind)}
-                style={[
-                  styles.periodKindChip,
-                  { backgroundColor: periodKind === kind ? theme.backgroundSelected : theme.backgroundElement },
-                ]}>
-                <ThemedText type="small">{PERIOD_LABELS[kind]}</ThemedText>
-              </Pressable>
-            ))}
-          </View>
+          <SelectDropdown
+            options={(Object.keys(PERIOD_LABELS) as PeriodKind[]).map((kind) => ({
+              value: kind,
+              label: PERIOD_LABELS[kind],
+            }))}
+            selectedValue={periodKind}
+            onSelect={(value) => selectPeriodKind(value as PeriodKind)}
+          />
 
           {periodKind === 'allTime' ? (
             <View style={styles.periodNavRow}>
@@ -405,17 +401,6 @@ const styles = StyleSheet.create({
   },
   centerText: {
     textAlign: 'center',
-  },
-  periodKindRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: Spacing.two,
-  },
-  periodKindChip: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
   },
   periodNavRow: {
     flexDirection: 'row',
