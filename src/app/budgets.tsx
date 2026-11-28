@@ -189,7 +189,10 @@ export default function BudgetsScreen() {
                   onPress={() => setFormPeriodKind(kind)}
                   style={[
                     styles.chip,
-                    { backgroundColor: formPeriodKind === kind ? theme.backgroundSelected : theme.background },
+                    {
+                      backgroundColor:
+                        formPeriodKind === kind ? theme.backgroundSelected : theme.backgroundElement,
+                    },
                   ]}>
                   <ThemedText type="small">{PERIOD_KIND_LABELS[kind]}</ThemedText>
                 </Pressable>

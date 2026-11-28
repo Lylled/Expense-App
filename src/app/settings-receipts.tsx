@@ -79,7 +79,7 @@ export default function SettingsReceiptsScreen() {
                   styles.chip,
                   {
                     backgroundColor:
-                      receiptStorageMode === option ? theme.backgroundSelected : theme.background,
+                      receiptStorageMode === option ? theme.backgroundSelected : theme.backgroundElement,
                   },
                 ]}>
                 <ThemedText type="small">{RECEIPT_STORAGE_LABELS[option]}</ThemedText>

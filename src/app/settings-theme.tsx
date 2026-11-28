@@ -37,7 +37,10 @@ export default function SettingsThemeScreen() {
                 onPress={() => setPreference(option)}
                 style={[
                   styles.chip,
-                  { backgroundColor: preference === option ? theme.backgroundSelected : theme.background },
+                  {
+                    backgroundColor:
+                      preference === option ? theme.backgroundSelected : theme.backgroundElement,
+                  },
                 ]}>
                 <ThemedText type="small">{THEME_PREFERENCE_LABELS[option]}</ThemedText>
               </Pressable>
