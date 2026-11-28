@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,9 +7,8 @@ import { ExpenseListItem } from '@/components/expense-list-item';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
-import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
-import { fetchBudgets, findBudgetAmount, removeBudget, setBudget, type Budget } from '@/lib/budgets';
+import { fetchBudgets, findBudget, type Budget, type BudgetPeriodKind } from '@/lib/budgets';
 import { groupByParent, type Category } from '@/lib/categories';
 import { formatAmount, isoDateToFinnish, parseFinnishDate, type ExpenseWithCategory } from '@/lib/expenses';
 import {
@@ -39,7 +38,6 @@ const ALL_TIME_RANGE: DateRange = { startIso: '0001-01-01', endIso: '9999-12-31'
 
 export default function SummaryScreen() {
   const theme = useTheme();
-  const { session } = useAuth();
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [periodKind, setPeriodKind] = useState<PeriodKind>('month');
@@ -52,9 +50,6 @@ export default function SummaryScreen() {
     []
   );
   const [budgets, setBudgets] = useState<Budget[]>([]);
-  const [isEditingBudget, setIsEditingBudget] = useState(false);
-  const [budgetInputText, setBudgetInputText] = useState('');
-  const [budgetMessage, setBudgetMessage] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -95,14 +90,6 @@ export default function SummaryScreen() {
       else setBudgets(data);
     });
   }, []);
-
-  // Editing a budget is scoped to whichever category is currently shown -
-  // leaving an edit open when the user drills into a different one would
-  // otherwise silently apply to the wrong scope on save.
-  useEffect(() => {
-    setIsEditingBudget(false);
-    setBudgetMessage('');
-  }, [scopeCategoryId]);
 
   const fetchExpenses = useCallback(() => {
     if (!range) return;
@@ -168,46 +155,15 @@ export default function SummaryScreen() {
     ? `← Takaisin: ${categories.find((category) => category.id === backScopeId)?.name ?? ''}`
     : '← Takaisin: Kaikki';
 
-  // Budgets are always a flat monthly amount, so the comparison only makes
-  // sense while viewing the "Kuukausi" period.
-  const budgetAmount = periodKind === 'month' ? findBudgetAmount(budgets, scopeCategoryId) : null;
-  const budgetSpentPercentage = budgetAmount ? (total / budgetAmount) * 100 : null;
-  const budgetElapsedPercentage = range && periodKind === 'month' ? elapsedPercentage(range) : null;
-
-  function startEditingBudget() {
-    setBudgetInputText(budgetAmount !== null ? String(budgetAmount) : '');
-    setBudgetMessage('');
-    setIsEditingBudget(true);
-  }
-
-  async function handleSaveBudget() {
-    const amountValue = Number(budgetInputText.replace(',', '.'));
-    if (!budgetInputText || Number.isNaN(amountValue) || amountValue <= 0) {
-      setBudgetMessage('Anna summa, joka on suurempi kuin 0.');
-      return;
-    }
-    if (!session) return;
-
-    const error = await setBudget(session.user.id, scopeCategoryId, amountValue);
-    if (error) {
-      setBudgetMessage(error);
-      return;
-    }
-
-    setIsEditingBudget(false);
-    fetchBudgetsList();
-  }
-
-  async function handleRemoveBudget() {
-    const error = await removeBudget(scopeCategoryId);
-    if (error) {
-      setBudgetMessage(error);
-      return;
-    }
-
-    setIsEditingBudget(false);
-    fetchBudgetsList();
-  }
+  // Budgets are either a flat monthly amount or a single all-time lump sum
+  // (e.g. for a project like a renovation whose spend is lumpy by design) -
+  // only these two periods have a matching budget comparison.
+  const budgetPeriodKind: BudgetPeriodKind | null =
+    periodKind === 'month' ? 'month' : periodKind === 'allTime' ? 'all_time' : null;
+  const budget = budgetPeriodKind ? findBudget(budgets, scopeCategoryId, budgetPeriodKind) : null;
+  const budgetSpentPercentage = budget ? (total / budget.amount) * 100 : null;
+  const budgetElapsedPercentage =
+    range && budgetPeriodKind === 'month' ? elapsedPercentage(range) : null;
 
   return (
     <ThemedView style={styles.container}>
@@ -310,73 +266,51 @@ export default function SummaryScreen() {
                 )}
               </ThemedView>
 
-              {periodKind === 'month' && (
-                <ThemedView type="backgroundElement" style={styles.budgetCard}>
-                  <ThemedText type="smallBold">Budjetti - {scopeName}</ThemedText>
-
-                  {budgetMessage && <ThemedText type="small">{budgetMessage}</ThemedText>}
-
-                  {isEditingBudget ? (
-                    <>
-                      <TextInput
-                        style={styles.input}
-                        placeholder="Budjetti (€ / kk)"
-                        placeholderTextColor="#8A8A8E"
-                        keyboardType="decimal-pad"
-                        value={budgetInputText}
-                        onChangeText={setBudgetInputText}
-                        autoFocus
-                      />
-                      <View style={styles.budgetEditActions}>
-                        <Pressable
-                          onPress={handleSaveBudget}
-                          style={[styles.budgetSaveButton, { backgroundColor: theme.backgroundSelected }]}>
-                          <ThemedText type="small">Tallenna</ThemedText>
-                        </Pressable>
-                        {budgetAmount !== null && (
-                          <Pressable onPress={handleRemoveBudget}>
-                            <ThemedText type="small" themeColor="textSecondary">
-                              Poista budjetti
-                            </ThemedText>
-                          </Pressable>
-                        )}
-                        <Pressable onPress={() => setIsEditingBudget(false)}>
-                          <ThemedText type="small" themeColor="textSecondary">
-                            Peruuta
-                          </ThemedText>
-                        </Pressable>
-                      </View>
-                    </>
-                  ) : budgetAmount !== null ? (
-                    <>
-                      <View style={styles.breakdownBarTrack}>
-                        <View
-                          style={[
-                            styles.breakdownBarFill,
-                            { width: `${Math.min(budgetSpentPercentage ?? 0, 100)}%` },
-                            (budgetSpentPercentage ?? 0) > 100 && styles.budgetBarOverBudget,
-                          ]}
-                        />
-                      </View>
-                      <ThemedText type="small" themeColor="textSecondary">
-                        {formatAmount(total)} / {formatAmount(budgetAmount)} (
-                        {(budgetSpentPercentage ?? 0).toFixed(0)} % käytetty) - kuukaudesta kulunut{' '}
-                        {(budgetElapsedPercentage ?? 0).toFixed(0)} %
-                      </ThemedText>
-                      <Pressable onPress={startEditingBudget}>
+              {budgetPeriodKind && (
+                <Pressable
+                  onPress={() =>
+                    router.push({
+                      pathname: '/budgets',
+                      params: { categoryId: scopeCategoryId ?? '', periodKind: budgetPeriodKind },
+                    })
+                  }>
+                  {({ pressed }) => (
+                    <ThemedView
+                      type="backgroundElement"
+                      style={[styles.budgetCard, pressed && styles.breakdownCardPressed]}>
+                      <View style={styles.breakdownHeaderRow}>
+                        <ThemedText type="smallBold">Budjetti - {scopeName}</ThemedText>
                         <ThemedText type="small" themeColor="textSecondary">
-                          Muokkaa budjettia
+                          ›
                         </ThemedText>
-                      </Pressable>
-                    </>
-                  ) : (
-                    <Pressable onPress={startEditingBudget}>
-                      <ThemedText type="small" themeColor="textSecondary">
-                        + Aseta budjetti
-                      </ThemedText>
-                    </Pressable>
+                      </View>
+
+                      {budget ? (
+                        <>
+                          <View style={styles.breakdownBarTrack}>
+                            <View
+                              style={[
+                                styles.breakdownBarFill,
+                                { width: `${Math.min(budgetSpentPercentage ?? 0, 100)}%` },
+                                (budgetSpentPercentage ?? 0) > 100 && styles.budgetBarOverBudget,
+                              ]}
+                            />
+                          </View>
+                          <ThemedText type="small" themeColor="textSecondary">
+                            {formatAmount(total)} / {formatAmount(budget.amount)} (
+                            {(budgetSpentPercentage ?? 0).toFixed(0)} % käytetty)
+                            {budgetElapsedPercentage !== null &&
+                              ` - kuukaudesta kulunut ${budgetElapsedPercentage.toFixed(0)} %`}
+                          </ThemedText>
+                        </>
+                      ) : (
+                        <ThemedText type="small" themeColor="textSecondary">
+                          Ei budjettia asetettu - aseta Budjetit-näkymässä
+                        </ThemedText>
+                      )}
+                    </ThemedView>
                   )}
-                </ThemedView>
+                </Pressable>
               )}
 
               {total === 0 && (
@@ -552,16 +486,6 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.three,
     padding: Spacing.three,
     gap: Spacing.two,
-  },
-  budgetEditActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-  },
-  budgetSaveButton: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.one,
-    borderRadius: Spacing.five,
   },
   budgetBarOverBudget: {
     backgroundColor: '#D64545',
