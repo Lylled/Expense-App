@@ -63,3 +63,16 @@ export const Spacing = {
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
+
+// Shared base for every plain text input in the app (forms, search fields):
+// always white/black regardless of theme, since these are small bordered
+// fields rather than theme-following surfaces. Spread it and add layout
+// props (e.g. flex) per call site as needed.
+export const TextFieldStyle = {
+  borderRadius: Spacing.two,
+  paddingHorizontal: Spacing.three,
+  paddingVertical: Spacing.two,
+  fontSize: 16,
+  backgroundColor: '#ffffff',
+  color: '#000000',
+} as const;

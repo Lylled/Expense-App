@@ -1,0 +1,37 @@
+import { Alert, Pressable } from 'react-native';
+
+import { categoryDropdownStyles as styles } from '@/components/category-dropdown.styles';
+import { ThemedText } from '@/components/themed-text';
+
+export type SelectDropdownOption = { value: string; label: string };
+
+export type SelectDropdownProps = {
+  options: SelectDropdownOption[];
+  selectedValue: string;
+  onSelect: (value: string) => void;
+};
+
+// Fallback for platforms other than Android (iOS, web): a native alert
+// listing the options. See select-dropdown.android.tsx for the anchored
+// dropdown-menu version used on Android.
+export function SelectDropdown({ options, selectedValue, onSelect }: SelectDropdownProps) {
+  const label = options.find((option) => option.value === selectedValue)?.label ?? 'Valitse';
+
+  function openMenu() {
+    Alert.alert('', undefined, [
+      ...options.map((option) => ({ text: option.label, onPress: () => onSelect(option.value) })),
+      { text: 'Peruuta', style: 'cancel' as const },
+    ]);
+  }
+
+  return (
+    <Pressable onPress={openMenu} style={styles.trigger}>
+      <ThemedText type="small" style={styles.triggerText}>
+        {label}
+      </ThemedText>
+      <ThemedText type="small" style={styles.chevron}>
+        ⌄
+      </ThemedText>
+    </Pressable>
+  );
+}

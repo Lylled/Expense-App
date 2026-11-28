@@ -36,9 +36,16 @@
       ],
       "expo-sqlite",
       [
-        "react-native-document-scanner-plugin",
+        "expo-image-picker",
         {
           "cameraPermission": "Sovellus käyttää kameraa kuittien kuvaamiseen"
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Sovellus tallentaa kuitin kuvan puhelimen kuviin, jos valitset niin Asetukset-välilehdeltä",
+          "savePhotosPermission": "Sovellus tallentaa kuitin kuvan puhelimen kuviin, jos valitset niin Asetukset-välilehdeltä"
         }
       ]
     ],

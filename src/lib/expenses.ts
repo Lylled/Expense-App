@@ -6,6 +6,7 @@ export type Expense = {
   description: string | null;
   expense_date: string;
   created_at: string;
+  receipt_photo_uri: string | null;
 };
 
 export type ExpenseWithCategory = Expense & {
@@ -42,4 +43,12 @@ export function isoDateToFinnish(isoDate: string): string {
 
 export function formatAmount(amount: number): string {
   return `${amount.toFixed(2).replace('.', ',')} €`;
+}
+
+/** Parses a Finnish-style amount ("12,50" or "12.50") into a positive
+ * number, or null if it's missing, not a number, or not greater than 0. */
+export function parseAmountInput(value: string): number | null {
+  if (!value) return null;
+  const amount = Number(value.replace(',', '.'));
+  return Number.isNaN(amount) || amount <= 0 ? null : amount;
 }

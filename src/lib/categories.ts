@@ -1,3 +1,5 @@
+import { supabase } from '@/lib/supabase';
+
 export type Category = {
   id: string;
   user_id: string;
@@ -9,6 +11,11 @@ export type Category = {
 export type CategoryWithChildren = Category & {
   children: Category[];
 };
+
+export async function fetchCategories(): Promise<{ data: Category[]; error: string | null }> {
+  const { data, error } = await supabase.from('categories').select('*');
+  return { data: (data ?? []) as Category[], error: error?.message ?? null };
+}
 
 export function groupByParent(categories: Category[]): CategoryWithChildren[] {
   const topLevel = categories.filter((category) => category.parent_id === null);
