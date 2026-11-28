@@ -9,7 +9,7 @@ import {
 } from '@/components/category-dropdown.shared';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Spacing, TextFieldStyle } from '@/constants/theme';
 import type { CategoryWithChildren } from '@/lib/categories';
 
 type FlatOption = {
@@ -150,7 +150,7 @@ export function CategorySearchPicker({
         <ThemedView type="backgroundElement" style={styles.sheet}>
           <ThemedText type="smallBold">Valitse luokka</ThemedText>
           <TextInput
-            style={styles.searchInput}
+            style={TextFieldStyle}
             placeholder="Etsi luokka…"
             placeholderTextColor="#8A8A8E"
             value={query}
@@ -199,14 +199,6 @@ const styles = StyleSheet.create({
     borderTopRightRadius: Spacing.four,
     padding: Spacing.four,
     gap: Spacing.three,
-  },
-  searchInput: {
-    borderRadius: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    fontSize: 16,
-    backgroundColor: '#ffffff',
-    color: '#000000',
   },
   list: {
     flexGrow: 0,

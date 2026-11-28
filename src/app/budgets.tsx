@@ -5,21 +5,22 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { flattenCategories } from '@/components/category-dropdown.shared';
 import { CategorySearchPicker } from '@/components/category-search-picker';
+import { ChipSelect } from '@/components/chip-select';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing, TextFieldStyle } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import {
+  BUDGET_PERIOD_KINDS,
   fetchBudgets,
   removeBudget,
   setBudget,
   type Budget,
   type BudgetPeriodKind,
 } from '@/lib/budgets';
-import { groupByParent, type Category } from '@/lib/categories';
-import { formatAmount } from '@/lib/expenses';
-import { supabase } from '@/lib/supabase';
+import { fetchCategories, groupByParent, type Category } from '@/lib/categories';
+import { formatAmount, parseAmountInput } from '@/lib/expenses';
 
 const PERIOD_KIND_LABELS: Record<BudgetPeriodKind, string> = {
   month: 'Kuukausittain',
@@ -58,13 +59,10 @@ export default function BudgetsScreen() {
   }
 
   const fetchCategoriesList = useCallback(() => {
-    supabase
-      .from('categories')
-      .select('*')
-      .then(({ data, error }) => {
-        if (error) setErrorMessage(error.message);
-        else setCategories((data ?? []) as Category[]);
-      });
+    fetchCategories().then(({ data, error }) => {
+      if (error) setErrorMessage(error);
+      else setCategories(data);
+    });
   }, []);
 
   const fetchBudgetsList = useCallback(() => {
@@ -103,7 +101,9 @@ export default function BudgetsScreen() {
   useEffect(() => {
     if (hasOpenedFromParams || !hasLoadedBudgets || params.periodKind === undefined) return;
 
-    const periodKind: BudgetPeriodKind = params.periodKind === 'all_time' ? 'all_time' : 'month';
+    const periodKind: BudgetPeriodKind = BUDGET_PERIOD_KINDS.includes(params.periodKind as BudgetPeriodKind)
+      ? (params.periodKind as BudgetPeriodKind)
+      : 'month';
     const categoryId = params.categoryId || null;
     const existing = budgets.find(
       (budget) => budget.category_id === categoryId && budget.period_kind === periodKind
@@ -121,8 +121,8 @@ export default function BudgetsScreen() {
   async function handleSubmit() {
     setFormMessage('');
 
-    const amountValue = Number(formAmountText.replace(',', '.'));
-    if (!formAmountText || Number.isNaN(amountValue) || amountValue <= 0) {
+    const amountValue = parseAmountInput(formAmountText);
+    if (amountValue === null) {
       setFormMessage('Anna summa, joka on suurempi kuin 0.');
       return;
     }
@@ -182,25 +182,14 @@ export default function BudgetsScreen() {
               extraRootOption={{ id: HOUSEHOLD_SENTINEL, label: 'Koko talous' }}
             />
 
-            <View style={styles.chipRow}>
-              {(Object.keys(PERIOD_KIND_LABELS) as BudgetPeriodKind[]).map((kind) => (
-                <Pressable
-                  key={kind}
-                  onPress={() => setFormPeriodKind(kind)}
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor:
-                        formPeriodKind === kind ? theme.backgroundSelected : theme.backgroundElement,
-                    },
-                  ]}>
-                  <ThemedText type="small">{PERIOD_KIND_LABELS[kind]}</ThemedText>
-                </Pressable>
-              ))}
-            </View>
+            <ChipSelect
+              options={BUDGET_PERIOD_KINDS.map((kind) => ({ value: kind, label: PERIOD_KIND_LABELS[kind] }))}
+              selectedValue={formPeriodKind}
+              onSelect={setFormPeriodKind}
+            />
 
             <TextInput
-              style={styles.input}
+              style={TextFieldStyle}
               placeholder="Summa (€)"
               placeholderTextColor="#8A8A8E"
               keyboardType="decimal-pad"
@@ -297,24 +286,6 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.three,
     padding: Spacing.three,
     gap: Spacing.two,
-  },
-  chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.two,
-  },
-  chip: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
-  },
-  input: {
-    borderRadius: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    fontSize: 16,
-    backgroundColor: '#ffffff',
-    color: '#000000',
   },
   formActions: {
     flexDirection: 'row',

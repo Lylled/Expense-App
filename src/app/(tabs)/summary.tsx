@@ -7,10 +7,10 @@ import { ExpenseListItem } from '@/components/expense-list-item';
 import { SelectDropdown } from '@/components/select-dropdown';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing, TextFieldStyle } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { fetchBudgets, findBudget, type Budget, type BudgetPeriodKind } from '@/lib/budgets';
-import { groupByParent, type Category } from '@/lib/categories';
+import { budgetPeriodKindFor, fetchBudgets, findBudget, type Budget } from '@/lib/budgets';
+import { fetchCategories, groupByParent, type Category } from '@/lib/categories';
 import { formatAmount, isoDateToFinnish, parseFinnishDate, type ExpenseWithCategory } from '@/lib/expenses';
 import {
   countDaysInRange,
@@ -75,14 +75,11 @@ export default function SummaryScreen() {
     setPeriodKind(kind);
   }
 
-  const fetchCategories = useCallback(() => {
-    supabase
-      .from('categories')
-      .select('*')
-      .then(({ data, error }) => {
-        if (error) setErrorMessage(error.message);
-        else setCategories((data ?? []) as Category[]);
-      });
+  const fetchCategoriesList = useCallback(() => {
+    fetchCategories().then(({ data, error }) => {
+      if (error) setErrorMessage(error);
+      else setCategories(data);
+    });
   }, []);
 
   const fetchBudgetsList = useCallback(() => {
@@ -135,17 +132,21 @@ export default function SummaryScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      fetchCategories();
+      fetchCategoriesList();
       fetchExpenses();
       fetchBudgetsList();
-    }, [fetchCategories, fetchExpenses, fetchBudgetsList])
+    }, [fetchCategoriesList, fetchExpenses, fetchBudgetsList])
   );
 
-  const total = totalForScope(grouped, expenses, scopeCategoryId);
-  const previousTotal = totalForScope(grouped, previousExpenses, scopeCategoryId);
-  const breakdown = buildBreakdown(grouped, expenses, scopeCategoryId);
-  const scopedExpenses = expensesInScope(grouped, expenses, scopeCategoryId);
-  const topExpenses = [...scopedExpenses].sort((a, b) => b.amount - a.amount).slice(0, 5);
+  const { total, previousTotal, breakdown, topExpenses } = useMemo(() => {
+    const scopedExpenses = expensesInScope(grouped, expenses, scopeCategoryId);
+    return {
+      total: scopedExpenses.reduce((sum, expense) => sum + expense.amount, 0),
+      previousTotal: totalForScope(grouped, previousExpenses, scopeCategoryId),
+      breakdown: buildBreakdown(grouped, expenses, scopeCategoryId),
+      topExpenses: [...scopedExpenses].sort((a, b) => b.amount - a.amount).slice(0, 5),
+    };
+  }, [grouped, expenses, previousExpenses, scopeCategoryId]);
   const averagePerDay = range && periodKind !== 'allTime' ? total / countDaysInRange(range) : null;
   const comparisonPercentage = previousTotal > 0 ? ((total - previousTotal) / previousTotal) * 100 : null;
   const scopeName = scopeCategoryId
@@ -159,8 +160,7 @@ export default function SummaryScreen() {
   // Budgets are either a flat monthly amount or a single all-time lump sum
   // (e.g. for a project like a renovation whose spend is lumpy by design) -
   // only these two periods have a matching budget comparison.
-  const budgetPeriodKind: BudgetPeriodKind | null =
-    periodKind === 'month' ? 'month' : periodKind === 'allTime' ? 'all_time' : null;
+  const budgetPeriodKind = budgetPeriodKindFor(periodKind);
   const budget = budgetPeriodKind ? findBudget(budgets, scopeCategoryId, budgetPeriodKind) : null;
   const budgetSpentPercentage = budget ? (total / budget.amount) * 100 : null;
   const budgetElapsedPercentage =
@@ -206,14 +206,14 @@ export default function SummaryScreen() {
           ) : (
             <View style={styles.customRangeRow}>
               <TextInput
-                style={[styles.input, styles.customDateInput]}
+                style={[TextFieldStyle, styles.customDateInput]}
                 placeholder="Alku pp.kk.vvvv"
                 placeholderTextColor="#8A8A8E"
                 value={customStartText}
                 onChangeText={setCustomStartText}
               />
               <TextInput
-                style={[styles.input, styles.customDateInput]}
+                style={[TextFieldStyle, styles.customDateInput]}
                 placeholder="Loppu pp.kk.vvvv"
                 placeholderTextColor="#8A8A8E"
                 value={customEndText}
@@ -411,15 +411,6 @@ const styles = StyleSheet.create({
   customRangeRow: {
     flexDirection: 'row',
     gap: Spacing.two,
-  },
-  input: {
-    flex: 1,
-    borderRadius: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    fontSize: 16,
-    backgroundColor: '#ffffff',
-    color: '#000000',
   },
   customDateInput: {
     flex: 1,

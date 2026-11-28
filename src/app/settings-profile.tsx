@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing, TextFieldStyle } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { describeFunctionError } from '@/lib/edge-functions';
@@ -113,7 +113,7 @@ export default function SettingsProfileScreen() {
           <ThemedView type="backgroundElement" style={styles.section}>
             <ThemedText type="smallBold">Vaihda salasana</ThemedText>
             <TextInput
-              style={styles.input}
+              style={TextFieldStyle}
               placeholder="Nykyinen salasana"
               placeholderTextColor="#8A8A8E"
               secureTextEntry
@@ -121,7 +121,7 @@ export default function SettingsProfileScreen() {
               onChangeText={setCurrentPassword}
             />
             <TextInput
-              style={styles.input}
+              style={TextFieldStyle}
               placeholder="Uusi salasana"
               placeholderTextColor="#8A8A8E"
               secureTextEntry
@@ -129,7 +129,7 @@ export default function SettingsProfileScreen() {
               onChangeText={setNewPassword}
             />
             <TextInput
-              style={styles.input}
+              style={TextFieldStyle}
               placeholder="Vahvista uusi salasana"
               placeholderTextColor="#8A8A8E"
               secureTextEntry
@@ -194,14 +194,6 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.three,
     padding: Spacing.three,
     gap: Spacing.two,
-  },
-  input: {
-    borderRadius: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    fontSize: 16,
-    backgroundColor: '#ffffff',
-    color: '#000000',
   },
   button: {
     paddingHorizontal: Spacing.four,

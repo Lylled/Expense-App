@@ -1,14 +1,15 @@
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ChipSelect } from '@/components/chip-select';
+import { PhotoViewerModal } from '@/components/photo-viewer-modal';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { usePersistedChoice } from '@/hooks/use-persisted-choice';
-import { useTheme } from '@/hooks/use-theme';
 import {
   RECEIPT_STORAGE_LABELS,
   RECEIPT_STORAGE_MODES,
@@ -21,7 +22,6 @@ import {
 import { supabase } from '@/lib/supabase';
 
 export default function SettingsReceiptsScreen() {
-  const theme = useTheme();
   const [receiptStorageMode, setReceiptStorageMode] = usePersistedChoice(
     RECEIPT_STORAGE_STORAGE_KEY,
     RECEIPT_STORAGE_MODES,
@@ -70,22 +70,14 @@ export default function SettingsReceiptsScreen() {
           <ThemedText type="small" themeColor="textSecondary">
             Minne kuitista otettu kuva tallennetaan kuvauksen jälkeen.
           </ThemedText>
-          <View style={styles.chipRow}>
-            {(Object.keys(RECEIPT_STORAGE_LABELS) as ReceiptStorageMode[]).map((option) => (
-              <Pressable
-                key={option}
-                onPress={() => setReceiptStorageMode(option)}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor:
-                      receiptStorageMode === option ? theme.backgroundSelected : theme.backgroundElement,
-                  },
-                ]}>
-                <ThemedText type="small">{RECEIPT_STORAGE_LABELS[option]}</ThemedText>
-              </Pressable>
-            ))}
-          </View>
+          <ChipSelect
+            options={(Object.keys(RECEIPT_STORAGE_LABELS) as ReceiptStorageMode[]).map((mode) => ({
+              value: mode,
+              label: RECEIPT_STORAGE_LABELS[mode],
+            }))}
+            selectedValue={receiptStorageMode}
+            onSelect={setReceiptStorageMode}
+          />
         </ThemedView>
 
         <ThemedView type="backgroundElement" style={styles.section}>
@@ -116,17 +108,7 @@ export default function SettingsReceiptsScreen() {
         </ThemedView>
       </SafeAreaView>
 
-      <Modal
-        visible={viewingUri !== null}
-        animationType="fade"
-        transparent
-        onRequestClose={() => setViewingUri(null)}>
-        <Pressable style={styles.backdrop} onPress={() => setViewingUri(null)}>
-          {viewingUri && (
-            <Image source={{ uri: viewingUri }} style={styles.fullImage} contentFit="contain" />
-          )}
-        </Pressable>
-      </Modal>
+      <PhotoViewerModal uri={viewingUri} onClose={() => setViewingUri(null)} />
     </ThemedView>
   );
 }
@@ -155,16 +137,6 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     gap: Spacing.two,
   },
-  chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.two,
-  },
-  chip: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
-  },
   photoGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -192,14 +164,5 @@ const styles = StyleSheet.create({
   },
   photoDeleteText: {
     color: '#ffffff',
-  },
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.85)',
-    justifyContent: 'center',
-  },
-  fullImage: {
-    width: '100%',
-    height: '90%',
   },
 });

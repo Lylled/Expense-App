@@ -2,7 +2,7 @@ import { File } from 'expo-file-system';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -19,13 +19,13 @@ import { CategorySearchPicker } from '@/components/category-search-picker';
 import { Checkbox } from '@/components/checkbox';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing, TextFieldStyle } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { usePersistedChoice } from '@/hooks/use-persisted-choice';
 import { useTheme } from '@/hooks/use-theme';
-import { groupByParent, type Category } from '@/lib/categories';
+import { fetchCategories, groupByParent, type Category } from '@/lib/categories';
 import { describeFunctionError } from '@/lib/edge-functions';
-import { parseFinnishDate, todayAsFinnishDate } from '@/lib/expenses';
+import { parseAmountInput, parseFinnishDate, todayAsFinnishDate } from '@/lib/expenses';
 import { RECEIPT_STORAGE_MODES, RECEIPT_STORAGE_STORAGE_KEY, saveReceiptPhoto } from '@/lib/receipt-storage';
 import { supabase } from '@/lib/supabase';
 
@@ -88,7 +88,7 @@ export default function ReceiptScanScreen() {
 
   useEffect(() => {
     Promise.all([
-      supabase.from('categories').select('*'),
+      fetchCategories(),
       // Recent purchases, newest first - sent along with the scan so the AI
       // can suggest "same product -> same category as last time" (see
       // dedupeHistory), weighed above guessing from category names alone.
@@ -98,15 +98,15 @@ export default function ReceiptScanScreen() {
         .order('created_at', { ascending: false })
         .limit(500),
     ]).then(([categoriesResult, expensesResult]) => {
-      if (categoriesResult.error) setErrorMessage(categoriesResult.error.message);
-      else setCategories((categoriesResult.data ?? []) as Category[]);
+      if (categoriesResult.error) setErrorMessage(categoriesResult.error);
+      else setCategories(categoriesResult.data);
 
       if (expensesResult.error) setErrorMessage(expensesResult.error.message);
       else setHistory(dedupeHistory(expensesResult.data ?? []));
     });
   }, []);
 
-  const grouped = groupByParent(categories);
+  const grouped = useMemo(() => groupByParent(categories), [categories]);
 
   async function handleScan() {
     try {
@@ -254,8 +254,8 @@ export default function ReceiptScanScreen() {
       return;
     }
 
-    const amounts = items.map((item) => Number(item.priceText.replace(',', '.')));
-    if (amounts.some((amount) => Number.isNaN(amount) || amount <= 0)) {
+    const amounts = items.map((item) => parseAmountInput(item.priceText));
+    if (amounts.some((amount) => amount === null)) {
       setErrorMessage('Jonkin rivin summa ei kelpaa - tarkista rivien summat.');
       return;
     }
@@ -267,7 +267,7 @@ export default function ReceiptScanScreen() {
       items.map((item, index) => ({
         user_id: session.user.id,
         category_id: item.categoryId,
-        amount: amounts[index],
+        amount: amounts[index]!,
         description: item.name.trim(),
         expense_date: isoDate,
         receipt_photo_uri: receiptPhotoUri,
@@ -349,7 +349,7 @@ export default function ReceiptScanScreen() {
                 {storeName && <ThemedText type="smallBold">{storeName}</ThemedText>}
 
                 <TextInput
-                  style={styles.input}
+                  style={TextFieldStyle}
                   placeholder="pp.kk.vvvv"
                   placeholderTextColor="#8A8A8E"
                   value={dateText}
@@ -390,12 +390,12 @@ export default function ReceiptScanScreen() {
                             {isEditing ? (
                               <>
                                 <TextInput
-                                  style={[styles.input, styles.itemNameInput]}
+                                  style={[TextFieldStyle, styles.itemNameInput]}
                                   value={item.name}
                                   onChangeText={(name) => setItemName(item.key, name)}
                                 />
                                 <TextInput
-                                  style={[styles.input, styles.itemPriceInput]}
+                                  style={[TextFieldStyle, styles.itemPriceInput]}
                                   keyboardType="decimal-pad"
                                   value={item.priceText}
                                   onChangeText={(priceText) => setItemPriceText(item.key, priceText)}
@@ -506,14 +506,6 @@ const styles = StyleSheet.create({
     width: '100%',
     aspectRatio: 3 / 4,
     borderRadius: Spacing.three,
-  },
-  input: {
-    borderRadius: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    fontSize: 16,
-    backgroundColor: '#ffffff',
-    color: '#000000',
   },
   selectAllRow: {
     flexDirection: 'row',
