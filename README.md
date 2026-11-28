@@ -66,7 +66,7 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=...
 
 Arvot löytyvät Supabasen dashboardista (**Settings → API**). Käytä **Publishable key** -arvoa — ei koskaan Secret/service_role-avainta, joka ei saa päätyä mobiilisovellukseen.
 
-Aja `supabase/sql/`-kansion tiedostot Supabasen **SQL Editorissa** numerojärjestyksessä — ne luovat `categories`-taulun, tietoturvasäännöt (RLS) ja oletusluokkien automaattisen luonnin uusille käyttäjille.
+Aja `supabase/sql/`-kansion tiedostot Supabasen **SQL Editorissa** numerojärjestyksessä — ne luovat `categories`-, `expenses`- ja `budgets`-taulut, niiden tietoturvasäännöt (RLS) sekä oletusluokkien automaattisen luonnin uusille käyttäjille.
 
 Kuitinlukua varten tarvitaan lisäksi `parse-receipt`-niminen Edge Function:
 
@@ -92,3 +92,7 @@ Tämä kääntää koko natiivin Android-projektin ja kestää useita minuutteja
 ```bash
 npx expo start --dev-client
 ```
+
+### Testidatan generointi
+
+`scripts/seed-test-data.mjs` lisää olemassa olevalle (jo kirjautuneelle) tunnukselle realistisia testimenoja — kuukausittaiset laskut ja ostokset usealta kuukaudelta, sekä remontin kaltaisen projektin kulut hajautettuna eri kategorioihin, jotta koosteita ja budjetteja on mielekästä kokeilla. Ks. tiedoston alun kommentti ajamisesta ja ympäristömuuttujista (`SEED_EMAIL`, `SEED_PASSWORD`, valinnaiset `SEED_MONTHS_BACK` jne.).
