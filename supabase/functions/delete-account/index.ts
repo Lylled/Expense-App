@@ -13,12 +13,25 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+// Needed only because the web build calls this function straight from the
+// browser (supabase.functions.invoke) - a native app isn't subject to CORS
+// preflight checks, so this stayed unnoticed until web support was added.
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
 function jsonResponse(body: unknown, status: number) {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
+  });
 }
 
 Deno.serve(async (req) => {
-  if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
+  if (req.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: CORS_HEADERS });
 
   const authHeader = req.headers.get('Authorization');
   if (!authHeader) return jsonResponse({ error: 'Valtuutus puuttuu.' }, 401);
