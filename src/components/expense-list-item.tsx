@@ -26,6 +26,7 @@ export function ExpenseListItem({ expense, highlighted, actions }: ExpenseListIt
       style={[styles.expenseCard, highlighted && { backgroundColor: theme.backgroundSelected }]}>
       <View style={styles.expenseHeaderRow}>
         <ThemedText type="smallBold" style={styles.expenseHeaderName}>
+          {Boolean(expense.recurring_expense_id) && '🔁 '}
           {expense.category?.name ?? '(luokka poistettu)'}
         </ThemedText>
         <View style={photoStyles.headerActions}>

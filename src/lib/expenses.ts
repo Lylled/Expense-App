@@ -7,6 +7,7 @@ export type Expense = {
   expense_date: string;
   created_at: string;
   receipt_photo_uri: string | null;
+  recurring_expense_id: string | null;
 };
 
 export type ExpenseWithCategory = Expense & {

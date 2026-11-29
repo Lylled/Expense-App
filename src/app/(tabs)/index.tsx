@@ -1,10 +1,12 @@
 import { Link, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CategoryActionMenu } from '@/components/category-action-menu';
 import { CategoryDropdown } from '@/components/category-dropdown';
+import { Checkbox } from '@/components/checkbox';
+import { ChipSelect } from '@/components/chip-select';
 import { ExpenseListItem } from '@/components/expense-list-item';
 import { expenseListStyles as sharedStyles } from '@/components/expense-list.styles';
 import { ThemedText } from '@/components/themed-text';
@@ -12,6 +14,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing, TextFieldStyle, WebTabBarClearance, inputColors } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
+import { alert } from '@/lib/alert';
 import { groupByParent, type Category } from '@/lib/categories';
 import {
   isoDateToFinnish,
@@ -19,7 +22,24 @@ import {
   todayAsFinnishDate,
   type ExpenseWithCategory,
 } from '@/lib/expenses';
+import {
+  RECURRING_FREQUENCIES,
+  RECURRING_FREQUENCY_LABELS,
+  createRecurringExpense,
+  deleteRecurringFromDate,
+  deleteRecurringSeries,
+  generateDueRecurringExpenses,
+  splitRecurringSeries,
+  type RecurringFrequency,
+} from '@/lib/recurring-expenses';
 import { supabase } from '@/lib/supabase';
+
+type EditableValues = {
+  category_id: string;
+  amount: number;
+  description: string | null;
+  expense_date: string;
+};
 
 export default function ExpensesScreen() {
   const { session } = useAuth();
@@ -35,12 +55,18 @@ export default function ExpensesScreen() {
   const [dateText, setDateText] = useState(todayAsFinnishDate());
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingRecurringId, setEditingRecurringId] = useState<string | null>(null);
+  const [isRecurring, setIsRecurring] = useState(false);
+  const [frequency, setFrequency] = useState<RecurringFrequency>('monthly');
 
   useFocusEffect(
     useCallback(() => {
       setIsLoading(true);
-      Promise.all([fetchExpenses(), fetchCategories()]).finally(() => setIsLoading(false));
-    }, [])
+      const refresh = session
+        ? generateDueRecurringExpenses(session.user.id).then(fetchExpenses)
+        : fetchExpenses();
+      Promise.all([refresh, fetchCategories()]).finally(() => setIsLoading(false));
+    }, [session])
   );
 
   async function fetchExpenses() {
@@ -69,14 +95,54 @@ export default function ExpensesScreen() {
     setDateText(todayAsFinnishDate());
     setCategoryId(null);
     setEditingId(null);
+    setEditingRecurringId(null);
+    setIsRecurring(false);
+    setFrequency('monthly');
   }
 
   function startEditingExpense(expense: ExpenseWithCategory) {
     setEditingId(expense.id);
+    setEditingRecurringId(expense.recurring_expense_id);
     setAmount(String(expense.amount));
     setDescription(expense.description ?? '');
     setDateText(isoDateToFinnish(expense.expense_date));
     setCategoryId(expense.category_id);
+  }
+
+  async function applyEditThisOnly(values: EditableValues, id: string) {
+    const { error } = await supabase.from('expenses').update(values).eq('id', id);
+    if (error) {
+      setErrorMessage(error.message);
+      return;
+    }
+    resetForm();
+    fetchExpenses();
+  }
+
+  async function applyEditThisAndFuture(values: EditableValues, id: string, seriesId: string) {
+    const { newSeriesId, error } = await splitRecurringSeries(seriesId, session!.user.id, values.expense_date, {
+      categoryId: values.category_id,
+      amount: values.amount,
+      description: values.description,
+    });
+
+    if (error || !newSeriesId) {
+      setErrorMessage(error ?? 'Toistuvan kulun muokkaus epäonnistui.');
+      return;
+    }
+
+    const { error: updateError } = await supabase
+      .from('expenses')
+      .update({ ...values, recurring_expense_id: newSeriesId })
+      .eq('id', id);
+
+    if (updateError) {
+      setErrorMessage(updateError.message);
+      return;
+    }
+
+    resetForm();
+    fetchExpenses();
   }
 
   async function handleSubmit() {
@@ -99,43 +165,108 @@ export default function ExpensesScreen() {
       return;
     }
 
-    if (!editingId && !session) return;
+    if (!session) return;
 
-    const values = {
+    const values: EditableValues = {
       category_id: categoryId,
       amount: amountValue,
       description: description.trim() || null,
       expense_date: isoDate,
     };
 
-    const { error } = editingId
-      ? await supabase.from('expenses').update(values).eq('id', editingId)
-      : await supabase.from('expenses').insert({ ...values, user_id: session!.user.id });
+    if (!editingId) {
+      const error = isRecurring
+        ? await createRecurringExpense({
+            userId: session.user.id,
+            categoryId: values.category_id,
+            amount: values.amount,
+            description: values.description,
+            frequency,
+            startDate: values.expense_date,
+          })
+        : (await supabase.from('expenses').insert({ ...values, user_id: session.user.id })).error?.message ??
+          null;
 
+      if (error) {
+        setErrorMessage(error);
+        return;
+      }
+      resetForm();
+      fetchExpenses();
+      return;
+    }
+
+    if (editingRecurringId) {
+      const id = editingId;
+      const seriesId = editingRecurringId;
+      alert(
+        'Toistuva meno',
+        'Tehdäänkö muutos vain tälle kerralle vai tälle ja kaikille tuleville esiintymille?',
+        [
+          { text: 'Peruuta', style: 'cancel' },
+          { text: 'Vain tälle', onPress: () => applyEditThisOnly(values, id) },
+          { text: 'Tälle ja tuleville', onPress: () => applyEditThisAndFuture(values, id, seriesId) },
+        ]
+      );
+      return;
+    }
+
+    await applyEditThisOnly(values, editingId);
+  }
+
+  async function deleteJustThisExpense(id: string) {
+    const { error } = await supabase.from('expenses').delete().eq('id', id);
     if (error) {
       setErrorMessage(error.message);
       return;
     }
-
-    resetForm();
+    if (editingId === id) resetForm();
     fetchExpenses();
   }
 
-  function confirmDeleteExpense(id: string) {
-    Alert.alert('Poista meno', 'Haluatko varmasti poistaa tämän menon?', [
-      { text: 'Peruuta', style: 'cancel' },
-      {
-        text: 'Poista',
-        style: 'destructive',
-        onPress: async () => {
-          const { error } = await supabase.from('expenses').delete().eq('id', id);
-          if (error) setErrorMessage(error.message);
-          else {
-            if (editingId === id) resetForm();
-            fetchExpenses();
-          }
+  async function deleteExpenseFromDate(seriesId: string, fromDate: string, id: string) {
+    const error = await deleteRecurringFromDate(seriesId, fromDate);
+    if (error) {
+      setErrorMessage(error);
+      return;
+    }
+    if (editingId === id) resetForm();
+    fetchExpenses();
+  }
+
+  async function deleteExpenseSeries(seriesId: string, id: string) {
+    const error = await deleteRecurringSeries(seriesId);
+    if (error) {
+      setErrorMessage(error);
+      return;
+    }
+    if (editingId === id) resetForm();
+    fetchExpenses();
+  }
+
+  function confirmDeleteExpense(expense: ExpenseWithCategory) {
+    if (expense.recurring_expense_id) {
+      const seriesId = expense.recurring_expense_id;
+      alert('Poista toistuva meno', 'Mitkä esiintymät poistetaan?', [
+        { text: 'Peruuta', style: 'cancel' },
+        { text: 'Vain tämä', style: 'destructive', onPress: () => deleteJustThisExpense(expense.id) },
+        {
+          text: 'Tämä ja tulevat',
+          style: 'destructive',
+          onPress: () => deleteExpenseFromDate(seriesId, expense.expense_date, expense.id),
         },
-      },
+        {
+          text: 'Kaikki esiintymät',
+          style: 'destructive',
+          onPress: () => deleteExpenseSeries(seriesId, expense.id),
+        },
+      ]);
+      return;
+    }
+
+    alert('Poista meno', 'Haluatko varmasti poistaa tämän menon?', [
+      { text: 'Peruuta', style: 'cancel' },
+      { text: 'Poista', style: 'destructive', onPress: () => deleteJustThisExpense(expense.id) },
     ]);
   }
 
@@ -187,6 +318,28 @@ export default function ExpensesScreen() {
               onSelect={setCategoryId}
             />
 
+            {!editingId && (
+              <>
+                <Pressable
+                  onPress={() => setIsRecurring((current) => !current)}
+                  style={styles.recurringRow}>
+                  <Checkbox checked={isRecurring} onToggle={() => setIsRecurring((current) => !current)} />
+                  <ThemedText type="small">Toistuva meno</ThemedText>
+                </Pressable>
+
+                {isRecurring && (
+                  <ChipSelect
+                    options={RECURRING_FREQUENCIES.map((value) => ({
+                      value,
+                      label: RECURRING_FREQUENCY_LABELS[value],
+                    }))}
+                    selectedValue={frequency}
+                    onSelect={setFrequency}
+                  />
+                )}
+              </>
+            )}
+
             <View style={styles.formActions}>
               <Pressable onPress={handleSubmit} style={({ pressed }) => pressed && styles.pressed}>
                 <ThemedView type="backgroundSelected" style={styles.scanButton}>
@@ -228,7 +381,7 @@ export default function ExpensesScreen() {
                   <CategoryActionMenu
                     label={item.category?.name ?? 'Meno'}
                     onEdit={() => startEditingExpense(item)}
-                    onDelete={() => confirmDeleteExpense(item.id)}
+                    onDelete={() => confirmDeleteExpense(item)}
                   />
                 }
               />
@@ -259,6 +412,11 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.three,
     padding: Spacing.three,
     gap: Spacing.three,
+  },
+  recurringRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
   },
   formActions: {
     flexDirection: 'row',
