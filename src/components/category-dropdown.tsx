@@ -3,6 +3,7 @@ import { Alert, Pressable } from 'react-native';
 import { categoryDropdownStyles as styles } from '@/components/category-dropdown.styles';
 import { findSelectedName, type CategoryDropdownProps } from '@/components/category-dropdown.shared';
 import { ThemedText } from '@/components/themed-text';
+import { useTheme } from '@/hooks/use-theme';
 import type { CategoryWithChildren } from '@/lib/categories';
 
 // Fallback for platforms other than Android (iOS, web): a chain of native
@@ -10,6 +11,8 @@ import type { CategoryWithChildren } from '@/lib/categories';
 // category-dropdown.android.tsx for the single anchored dropdown-menu
 // version used on Android.
 export function CategoryDropdown({ categories, selectedCategoryId, onSelect }: CategoryDropdownProps) {
+  const theme = useTheme();
+
   function openParentMenu() {
     Alert.alert('Valitse pääluokka', undefined, [
       ...categories.map((category) => ({
@@ -40,10 +43,8 @@ export function CategoryDropdown({ categories, selectedCategoryId, onSelect }: C
   const label = findSelectedName(categories, selectedCategoryId) ?? 'Valitse luokka';
 
   return (
-    <Pressable onPress={openParentMenu} style={styles.trigger}>
-      <ThemedText type="small" style={styles.triggerText}>
-        {label}
-      </ThemedText>
+    <Pressable onPress={openParentMenu} style={[styles.trigger, { backgroundColor: theme.inputBackground }]}>
+      <ThemedText type="small">{label}</ThemedText>
       <ThemedText type="small" style={styles.chevron}>
         ⌄
       </ThemedText>

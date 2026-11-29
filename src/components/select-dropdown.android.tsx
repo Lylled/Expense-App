@@ -5,11 +5,13 @@ import { Pressable } from 'react-native';
 import { categoryDropdownStyles as styles } from '@/components/category-dropdown.styles';
 import type { SelectDropdownProps } from '@/components/select-dropdown';
 import { ThemedText } from '@/components/themed-text';
+import { useTheme } from '@/hooks/use-theme';
 
 // A single native anchored dropdown menu (Jetpack Compose) - safe as long as
 // a screen never mounts more than one Host at once (see category-dropdown
 // .android.tsx for why that matters).
 export function SelectDropdown({ options, selectedValue, onSelect }: SelectDropdownProps) {
+  const theme = useTheme();
   const [isOpen, setIsOpen] = useState(false);
 
   const label = options.find((option) => option.value === selectedValue)?.label ?? 'Valitse';
@@ -18,10 +20,10 @@ export function SelectDropdown({ options, selectedValue, onSelect }: SelectDropd
     <Host matchContents>
       <DropdownMenu expanded={isOpen} onDismissRequest={() => setIsOpen(false)}>
         <DropdownMenu.Trigger>
-          <Pressable onPress={() => setIsOpen(true)} style={styles.trigger}>
-            <ThemedText type="small" style={styles.triggerText}>
-              {label}
-            </ThemedText>
+          <Pressable
+            onPress={() => setIsOpen(true)}
+            style={[styles.trigger, { backgroundColor: theme.inputBackground }]}>
+            <ThemedText type="small">{label}</ThemedText>
             <ThemedText type="small" style={styles.chevron}>
               ⌄
             </ThemedText>

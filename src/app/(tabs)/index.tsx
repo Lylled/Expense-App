@@ -1,15 +1,6 @@
 import { Link, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  Platform,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CategoryActionMenu } from '@/components/category-action-menu';
@@ -18,8 +9,9 @@ import { ExpenseListItem } from '@/components/expense-list-item';
 import { expenseListStyles as sharedStyles } from '@/components/expense-list.styles';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Spacing, TextFieldStyle, WebTabBarClearance, inputColors } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
+import { useTheme } from '@/hooks/use-theme';
 import { groupByParent, type Category } from '@/lib/categories';
 import {
   isoDateToFinnish,
@@ -31,6 +23,7 @@ import { supabase } from '@/lib/supabase';
 
 export default function ExpensesScreen() {
   const { session } = useAuth();
+  const theme = useTheme();
 
   const [expenses, setExpenses] = useState<ExpenseWithCategory[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -149,69 +142,71 @@ export default function ExpensesScreen() {
   return (
     <ThemedView style={sharedStyles.container}>
       <SafeAreaView style={sharedStyles.safeArea}>
-        <View style={styles.titleRow}>
-          <ThemedText type="title" style={sharedStyles.title}>
-            Menot
-          </ThemedText>
+        <View style={sharedStyles.header}>
+          <View style={styles.titleRow}>
+            <ThemedText type="title" style={sharedStyles.title}>
+              Menot
+            </ThemedText>
 
-          <Link href="/receipt-scan" asChild>
-            <Pressable style={({ pressed }) => pressed && styles.pressed}>
-              <ThemedView type="backgroundElement" style={styles.scanButton}>
-                <ThemedText type="link">Kuvaa kuitti</ThemedText>
-              </ThemedView>
-            </Pressable>
-          </Link>
-        </View>
-
-        <ThemedView type="backgroundElement" style={styles.form}>
-          <TextInput
-            style={styles.input}
-            placeholder="Summa (€)"
-            placeholderTextColor="#8A8A8E"
-            keyboardType="decimal-pad"
-            value={amount}
-            onChangeText={setAmount}
-          />
-          <TextInput
-            style={styles.input}
-            placeholder="Kuvaus (valinnainen)"
-            placeholderTextColor="#8A8A8E"
-            value={description}
-            onChangeText={setDescription}
-          />
-          <TextInput
-            style={styles.input}
-            placeholder="pp.kk.vvvv"
-            placeholderTextColor="#8A8A8E"
-            value={dateText}
-            onChangeText={setDateText}
-          />
-
-          <CategoryDropdown
-            categories={grouped}
-            selectedCategoryId={categoryId}
-            onSelect={setCategoryId}
-          />
-
-          <View style={styles.formActions}>
-            <Pressable style={styles.addButton} onPress={handleSubmit}>
-              <ThemedText type="smallBold" style={styles.addButtonText}>
-                {editingId ? 'Tallenna muutokset' : 'Lisää meno'}
-              </ThemedText>
-            </Pressable>
-            {editingId && (
-              <Pressable onPress={resetForm}>
-                <ThemedText type="small">Peruuta muokkaus</ThemedText>
+            <Link href="/receipt-scan" asChild>
+              <Pressable style={({ pressed }) => pressed && styles.pressed}>
+                <ThemedView type="backgroundElement" style={styles.scanButton}>
+                  <ThemedText type="link">Kuvaa kuitti</ThemedText>
+                </ThemedView>
               </Pressable>
-            )}
+            </Link>
           </View>
-        </ThemedView>
 
-        {errorMessage !== '' && (
-          <ThemedText type="small" style={sharedStyles.centerText}>
-            {errorMessage}
-          </ThemedText>
-        )}
+          <ThemedView type="backgroundElement" style={styles.form}>
+            <TextInput
+              style={[TextFieldStyle, inputColors(theme)]}
+              placeholder="Summa (€)"
+              placeholderTextColor="#8A8A8E"
+              keyboardType="decimal-pad"
+              value={amount}
+              onChangeText={setAmount}
+            />
+            <TextInput
+              style={[TextFieldStyle, inputColors(theme)]}
+              placeholder="Kuvaus (valinnainen)"
+              placeholderTextColor="#8A8A8E"
+              value={description}
+              onChangeText={setDescription}
+            />
+            <TextInput
+              style={[TextFieldStyle, inputColors(theme)]}
+              placeholder="pp.kk.vvvv"
+              placeholderTextColor="#8A8A8E"
+              value={dateText}
+              onChangeText={setDateText}
+            />
+
+            <CategoryDropdown
+              categories={grouped}
+              selectedCategoryId={categoryId}
+              onSelect={setCategoryId}
+            />
+
+            <View style={styles.formActions}>
+              <Pressable onPress={handleSubmit} style={({ pressed }) => pressed && styles.pressed}>
+                <ThemedView type="backgroundSelected" style={styles.scanButton}>
+                  <ThemedText type="link">{editingId ? 'Tallenna muutokset' : 'Lisää meno'}</ThemedText>
+                </ThemedView>
+              </Pressable>
+              {editingId && (
+                <Pressable onPress={resetForm}>
+                  <ThemedText type="small">Peruuta muokkaus</ThemedText>
+                </Pressable>
+              )}
+            </View>
+          </ThemedView>
+
+          {errorMessage !== '' && (
+            <ThemedText type="small" style={sharedStyles.centerText}>
+              {errorMessage}
+            </ThemedText>
+          )}
+        </View>
 
         {isLoading ? (
           <ActivityIndicator />
@@ -250,10 +245,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    // On web the tab bar floats on top of the screen instead of reserving
-    // its own space, so this row needs enough clearance to not end up
-    // underneath it (and the "Kuvaa kuitti" button unclickable there).
-    marginTop: Platform.select({ web: 64 }) ?? 0,
+    marginTop: WebTabBarClearance,
   },
   pressed: {
     opacity: 0.7,
@@ -268,27 +260,9 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     gap: Spacing.three,
   },
-  input: {
-    borderRadius: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    fontSize: 16,
-    backgroundColor: '#ffffff',
-    color: '#000000',
-  },
   formActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
-  },
-  addButton: {
-    flex: 1,
-    backgroundColor: '#208AEF',
-    paddingVertical: Spacing.three,
-    borderRadius: Spacing.five,
-    alignItems: 'center',
-  },
-  addButtonText: {
-    color: '#ffffff',
   },
 });

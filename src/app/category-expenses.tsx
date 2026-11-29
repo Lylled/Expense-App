@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ExpenseListItem } from '@/components/expense-list-item';
@@ -60,25 +60,27 @@ export default function CategoryExpensesScreen() {
   return (
     <ThemedView style={sharedStyles.container}>
       <SafeAreaView style={sharedStyles.safeArea}>
-        <Pressable onPress={() => router.back()} style={styles.closeButton} hitSlop={Spacing.two}>
-          <ThemedText type="link">Sulje</ThemedText>
-        </Pressable>
+        <View style={sharedStyles.header}>
+          <Pressable onPress={() => router.back()} style={styles.closeButton} hitSlop={Spacing.two}>
+            <ThemedText type="link">Sulje</ThemedText>
+          </Pressable>
 
-        <ThemedText type="title" style={sharedStyles.title}>
-          {categoryName}
-        </ThemedText>
-
-        {expenses.length > 0 && (
-          <ThemedText type="small" themeColor="textSecondary" style={sharedStyles.centerText}>
-            Yhteensä {formatAmount(total)}
+          <ThemedText type="title" style={sharedStyles.title}>
+            {categoryName}
           </ThemedText>
-        )}
 
-        {errorMessage !== '' && (
-          <ThemedText type="small" style={sharedStyles.centerText}>
-            {errorMessage}
-          </ThemedText>
-        )}
+          {expenses.length > 0 && (
+            <ThemedText type="small" themeColor="textSecondary" style={sharedStyles.centerText}>
+              Yhteensä {formatAmount(total)}
+            </ThemedText>
+          )}
+
+          {errorMessage !== '' && (
+            <ThemedText type="small" style={sharedStyles.centerText}>
+              {errorMessage}
+            </ThemedText>
+          )}
+        </View>
 
         {isLoading ? (
           <ActivityIndicator />

@@ -2,6 +2,7 @@ import { Alert, Pressable } from 'react-native';
 
 import { categoryDropdownStyles as styles } from '@/components/category-dropdown.styles';
 import { ThemedText } from '@/components/themed-text';
+import { useTheme } from '@/hooks/use-theme';
 
 export type SelectDropdownOption = { value: string; label: string };
 
@@ -15,6 +16,7 @@ export type SelectDropdownProps = {
 // listing the options. See select-dropdown.android.tsx for the anchored
 // dropdown-menu version used on Android.
 export function SelectDropdown({ options, selectedValue, onSelect }: SelectDropdownProps) {
+  const theme = useTheme();
   const label = options.find((option) => option.value === selectedValue)?.label ?? 'Valitse';
 
   function openMenu() {
@@ -25,10 +27,8 @@ export function SelectDropdown({ options, selectedValue, onSelect }: SelectDropd
   }
 
   return (
-    <Pressable onPress={openMenu} style={styles.trigger}>
-      <ThemedText type="small" style={styles.triggerText}>
-        {label}
-      </ThemedText>
+    <Pressable onPress={openMenu} style={[styles.trigger, { backgroundColor: theme.inputBackground }]}>
+      <ThemedText type="small">{label}</ThemedText>
       <ThemedText type="small" style={styles.chevron}>
         ⌄
       </ThemedText>

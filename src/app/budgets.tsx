@@ -8,7 +8,7 @@ import { CategorySearchPicker } from '@/components/category-search-picker';
 import { ChipSelect } from '@/components/chip-select';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing, TextFieldStyle } from '@/constants/theme';
+import { MaxContentWidth, Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -189,7 +189,7 @@ export default function BudgetsScreen() {
             />
 
             <TextInput
-              style={TextFieldStyle}
+              style={[TextFieldStyle, inputColors(theme)]}
               placeholder="Summa (€)"
               placeholderTextColor="#8A8A8E"
               keyboardType="decimal-pad"
@@ -265,13 +265,16 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
-    alignSelf: 'center',
-    maxWidth: MaxContentWidth,
-    width: '100%',
   },
+  // Full width (not centered) so the ScrollView measures its web scrollbar
+  // against the real viewport edge; alignSelf/maxWidth below centers its
+  // contents within that full-width scroll area instead.
   scroll: {
     gap: Spacing.three,
     paddingBottom: Spacing.six,
+    alignSelf: 'center',
+    maxWidth: MaxContentWidth,
+    width: '100%',
   },
   closeButton: {
     alignSelf: 'flex-start',

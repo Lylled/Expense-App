@@ -9,7 +9,7 @@ export const RECEIPT_STORAGE_STORAGE_KEY = 'receipt-storage-mode';
 export const RECEIPT_STORAGE_LABELS: Record<ReceiptStorageMode, string> = {
   none: 'Ei tallenneta',
   app: 'Sovelluksen muisti',
-  device: 'Puhelimen muisti',
+  device: 'Laitteen muisti',
 };
 
 function receiptsDirectory(): Directory {

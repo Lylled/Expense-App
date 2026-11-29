@@ -19,7 +19,7 @@ import { CategorySearchPicker } from '@/components/category-search-picker';
 import { Checkbox } from '@/components/checkbox';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing, TextFieldStyle } from '@/constants/theme';
+import { MaxContentWidth, Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { usePersistedChoice } from '@/hooks/use-persisted-choice';
 import { useTheme } from '@/hooks/use-theme';
@@ -351,7 +351,7 @@ export default function ReceiptScanScreen() {
                 )}
 
                 <TextInput
-                  style={TextFieldStyle}
+                  style={[TextFieldStyle, inputColors(theme)]}
                   placeholder="pp.kk.vvvv"
                   placeholderTextColor="#8A8A8E"
                   value={dateText}
@@ -392,12 +392,12 @@ export default function ReceiptScanScreen() {
                             {isEditing ? (
                               <>
                                 <TextInput
-                                  style={[TextFieldStyle, styles.itemNameInput]}
+                                  style={[TextFieldStyle, inputColors(theme), styles.itemNameInput]}
                                   value={item.name}
                                   onChangeText={(name) => setItemName(item.key, name)}
                                 />
                                 <TextInput
-                                  style={[TextFieldStyle, styles.itemPriceInput]}
+                                  style={[TextFieldStyle, inputColors(theme), styles.itemPriceInput]}
                                   keyboardType="decimal-pad"
                                   value={item.priceText}
                                   onChangeText={(priceText) => setItemPriceText(item.key, priceText)}
