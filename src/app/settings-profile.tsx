@@ -136,7 +136,7 @@ export default function SettingsProfileScreen() {
               value={confirmPassword}
               onChangeText={setConfirmPassword}
             />
-            {passwordMessage && <ThemedText type="small">{passwordMessage}</ThemedText>}
+            {passwordMessage !== '' && <ThemedText type="small">{passwordMessage}</ThemedText>}
             <Pressable
               style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
               onPress={handleChangePassword}
@@ -152,7 +152,7 @@ export default function SettingsProfileScreen() {
             <ThemedText type="small" themeColor="textSecondary">
               Poistaa tilisi ja kaikki menosi ja kategoriasi pysyvästi.
             </ThemedText>
-            {deleteMessage && <ThemedText type="small">{deleteMessage}</ThemedText>}
+            {deleteMessage !== '' && <ThemedText type="small">{deleteMessage}</ThemedText>}
             <Pressable
               style={[styles.button, styles.destructiveButton]}
               onPress={confirmDeleteAccount}

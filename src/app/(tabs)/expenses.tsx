@@ -188,7 +188,7 @@ export default function ExpensesScreen() {
           </View>
         </ThemedView>
 
-        {errorMessage && (
+        {errorMessage !== '' && (
           <ThemedText type="small" style={sharedStyles.centerText}>
             {errorMessage}
           </ThemedText>

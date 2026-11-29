@@ -346,7 +346,9 @@ export default function ReceiptScanScreen() {
 
             {(status === 'reviewing' || status === 'saving') && (
               <>
-                {storeName && <ThemedText type="smallBold">{storeName}</ThemedText>}
+                {storeName !== null && storeName !== '' && (
+                  <ThemedText type="smallBold">{storeName}</ThemedText>
+                )}
 
                 <TextInput
                   style={TextFieldStyle}
@@ -435,7 +437,7 @@ export default function ReceiptScanScreen() {
                   </>
                 )}
 
-                {errorMessage && (
+                {errorMessage !== '' && (
                   <ThemedText type="small" style={styles.centerText}>
                     {errorMessage}
                   </ThemedText>

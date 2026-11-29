@@ -197,7 +197,7 @@ export default function BudgetsScreen() {
               onChangeText={setFormAmountText}
             />
 
-            {formMessage && <ThemedText type="small">{formMessage}</ThemedText>}
+            {formMessage !== '' && <ThemedText type="small">{formMessage}</ThemedText>}
 
             <View style={styles.formActions}>
               <Pressable style={styles.saveButton} onPress={handleSubmit} disabled={isSaving}>
@@ -213,7 +213,7 @@ export default function BudgetsScreen() {
             </View>
           </ThemedView>
 
-          {errorMessage && (
+          {errorMessage !== '' && (
             <ThemedText type="small" style={styles.centerText}>
               {errorMessage}
             </ThemedText>

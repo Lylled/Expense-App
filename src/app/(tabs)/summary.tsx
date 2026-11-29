@@ -228,7 +228,7 @@ export default function SummaryScreen() {
             </ThemedText>
           )}
 
-          {errorMessage && (
+          {errorMessage !== '' && (
             <ThemedText type="small" style={styles.centerText}>
               {errorMessage}
             </ThemedText>

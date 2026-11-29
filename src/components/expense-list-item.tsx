@@ -29,7 +29,7 @@ export function ExpenseListItem({ expense, highlighted, actions }: ExpenseListIt
           {expense.category?.name ?? '(luokka poistettu)'}
         </ThemedText>
         <View style={photoStyles.headerActions}>
-          {expense.receipt_photo_uri && (
+          {Boolean(expense.receipt_photo_uri) && (
             <Pressable onPress={() => setViewingUri(expense.receipt_photo_uri)} hitSlop={Spacing.two}>
               <ThemedText type="small">📷</ThemedText>
             </Pressable>
