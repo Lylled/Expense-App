@@ -11,11 +11,16 @@ import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { usePersistedChoice } from '@/hooks/use-persisted-choice';
 import {
+  RECEIPT_RETENTION_LABELS,
+  RECEIPT_RETENTION_MODES,
+  RECEIPT_RETENTION_STORAGE_KEY,
   RECEIPT_STORAGE_LABELS,
   RECEIPT_STORAGE_MODES,
   RECEIPT_STORAGE_STORAGE_KEY,
   deleteReceiptPhoto,
+  expiredReceiptPhotos,
   listReceiptPhotos,
+  type ReceiptRetention,
   type ReceiptStorageMode,
   type SavedReceiptPhoto,
 } from '@/lib/receipt-storage';
@@ -27,16 +32,38 @@ export default function SettingsReceiptsScreen() {
     RECEIPT_STORAGE_MODES,
     'none'
   );
+  const [receiptRetention, setReceiptRetention] = usePersistedChoice<ReceiptRetention>(
+    RECEIPT_RETENTION_STORAGE_KEY,
+    RECEIPT_RETENTION_MODES,
+    '24months'
+  );
   const [photos, setPhotos] = useState<SavedReceiptPhoto[]>([]);
   const [viewingUri, setViewingUri] = useState<string | null>(null);
 
   // Independent of the current storage mode selection - photos saved while
   // "Sovelluksen muisti" was active stay listed here even after switching
-  // away from it.
+  // away from it. Expired ones (per the retention setting, also independent
+  // of the current mode) are purged on every visit rather than needing a
+  // background task: the retention setting is only changed from this same
+  // screen, so this is the one place guaranteed to run again afterwards.
   useFocusEffect(
     useCallback(() => {
-      setPhotos(listReceiptPhotos());
-    }, [])
+      const current = listReceiptPhotos();
+      const expired = expiredReceiptPhotos(current, receiptRetention);
+
+      if (expired.length > 0) {
+        for (const photo of expired) deleteReceiptPhoto(photo.uri);
+        const expiredUris = new Set(expired.map((photo) => photo.uri));
+        supabase
+          .from('expenses')
+          .update({ receipt_photo_uri: null })
+          .in('receipt_photo_uri', [...expiredUris])
+          .then(() => {}, () => {});
+        setPhotos(current.filter((photo) => !expiredUris.has(photo.uri)));
+      } else {
+        setPhotos(current);
+      }
+    }, [receiptRetention])
   );
 
   async function handleDeletePhoto(uri: string) {
@@ -79,6 +106,25 @@ export default function SettingsReceiptsScreen() {
             onSelect={setReceiptStorageMode}
           />
         </ThemedView>
+
+        <ThemedView type="backgroundElement" style={styles.section}>
+          <ThemedText type="small" themeColor="textSecondary">
+            Kuinka kauan sovelluksen muistiin tallennetut kuittikuvat säilytetään. Ei koske
+            laitteen muistiin tallennettuja kuvia.
+          </ThemedText>
+          <ChipSelect
+            options={(Object.keys(RECEIPT_RETENTION_LABELS) as ReceiptRetention[]).map(
+              (retention) => ({ value: retention, label: RECEIPT_RETENTION_LABELS[retention] })
+            )}
+            selectedValue={receiptRetention}
+            onSelect={setReceiptRetention}
+          />
+        </ThemedView>
+
+        <ThemedText type="small" themeColor="textSecondary" style={styles.disclaimer}>
+          Sovellus ei ole kirjanpidollinen kuittiarkisto eikä vastaa kuittien lakisääteisestä
+          säilyttämisestä - tarkista oman kirjanpitosi tai verottajan vaatimukset erikseen.
+        </ThemedText>
 
         <ThemedView type="backgroundElement" style={styles.section}>
           <ThemedText type="smallBold">Tallennetut kuittikuvat ({photos.length})</ThemedText>
@@ -130,6 +176,9 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   title: {
+    textAlign: 'center',
+  },
+  disclaimer: {
     textAlign: 'center',
   },
   section: {
