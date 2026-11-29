@@ -1,14 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CategoryActionMenu } from '@/components/category-action-menu';
@@ -24,6 +16,7 @@ import {
 } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
+import { alert } from '@/lib/alert';
 import { groupByParent, type Category } from '@/lib/categories';
 import { supabase } from '@/lib/supabase';
 
@@ -215,7 +208,7 @@ export default function CategoriesScreen() {
   }
 
   function confirmDelete(id: string, name: string, childCount: number) {
-    Alert.alert('Poista luokka', `Haluatko varmasti poistaa luokan "${name}"?`, [
+    alert('Poista luokka', `Haluatko varmasti poistaa luokan "${name}"?`, [
       { text: 'Peruuta', style: 'cancel' },
       {
         text: 'Poista',
@@ -232,7 +225,7 @@ export default function CategoriesScreen() {
   }
 
   function confirmDeleteWithChildren(id: string, name: string) {
-    Alert.alert(
+    alert(
       'Alaluokat poistuvat myös',
       `Luokan "${name}" poistaminen poistaa myös kaikki sen alaluokat. Oletko varma?`,
       [

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, TextInput } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -8,6 +8,7 @@ import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
+import { alert } from '@/lib/alert';
 import { describeFunctionError } from '@/lib/edge-functions';
 import { supabase } from '@/lib/supabase';
 
@@ -88,7 +89,7 @@ export default function SettingsProfileScreen() {
   }
 
   function confirmDeleteAccount() {
-    Alert.alert(
+    alert(
       'Poista profiili',
       'Tämä poistaa tilisi ja kaikki tietosi pysyvästi. Tätä ei voi perua.',
       [

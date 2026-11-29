@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { flattenCategories } from '@/components/category-dropdown.shared';
@@ -11,6 +11,7 @@ import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
+import { alert } from '@/lib/alert';
 import {
   BUDGET_PERIOD_KINDS,
   fetchBudgets,
@@ -143,7 +144,7 @@ export default function BudgetsScreen() {
   }
 
   function confirmDelete(budget: Budget) {
-    Alert.alert('Poista budjetti', 'Haluatko varmasti poistaa tämän budjetin?', [
+    alert('Poista budjetti', 'Haluatko varmasti poistaa tämän budjetin?', [
       { text: 'Peruuta', style: 'cancel' },
       {
         text: 'Poista',

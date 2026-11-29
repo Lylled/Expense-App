@@ -1,9 +1,10 @@
-import { Alert, Pressable } from 'react-native';
+import { Pressable } from 'react-native';
 
 import { categoryDropdownStyles as styles } from '@/components/category-dropdown.styles';
 import { findSelectedName, type CategoryDropdownProps } from '@/components/category-dropdown.shared';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { alert } from '@/lib/alert';
 import type { CategoryWithChildren } from '@/lib/categories';
 
 // Fallback for platforms other than Android (iOS, web): a chain of native
@@ -14,7 +15,7 @@ export function CategoryDropdown({ categories, selectedCategoryId, onSelect }: C
   const theme = useTheme();
 
   function openParentMenu() {
-    Alert.alert('Valitse pääluokka', undefined, [
+    alert('Valitse pääluokka', undefined, [
       ...categories.map((category) => ({
         text: category.name,
         onPress: () => {
@@ -30,7 +31,7 @@ export function CategoryDropdown({ categories, selectedCategoryId, onSelect }: C
   }
 
   function openChildMenu(parent: CategoryWithChildren) {
-    Alert.alert(parent.name, undefined, [
+    alert(parent.name, undefined, [
       ...parent.children.map((child) => ({
         text: child.name,
         onPress: () => onSelect(child.id),

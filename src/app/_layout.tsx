@@ -2,6 +2,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import type { PropsWithChildren } from 'react';
 
+import { AlertHost } from '@/components/alert-host';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { AuthProvider, useAuth } from '@/hooks/use-auth';
 import { ThemePreferenceProvider, useThemePreference } from '@/hooks/use-theme-preference';
@@ -45,6 +46,7 @@ export default function RootLayout() {
         <NavigationTheme>
           <AnimatedSplashOverlay />
           <RootNavigator />
+          <AlertHost />
         </NavigationTheme>
       </AuthProvider>
     </ThemePreferenceProvider>

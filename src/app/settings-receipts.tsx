@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ChipSelect } from '@/components/chip-select';
@@ -10,6 +10,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { usePersistedChoice } from '@/hooks/use-persisted-choice';
+import { alert } from '@/lib/alert';
 import {
   RECEIPT_RETENTION_LABELS,
   RECEIPT_RETENTION_MODES,
@@ -76,7 +77,7 @@ export default function SettingsReceiptsScreen() {
   }
 
   function confirmDeletePhoto(uri: string) {
-    Alert.alert('Poista kuittikuva', 'Tätä ei voi perua.', [
+    alert('Poista kuittikuva', 'Tätä ei voi perua.', [
       { text: 'Peruuta', style: 'cancel' },
       { text: 'Poista', style: 'destructive', onPress: () => handleDeletePhoto(uri) },
     ]);
