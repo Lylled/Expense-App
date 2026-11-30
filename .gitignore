@@ -7,7 +7,10 @@ node_modules/
 .expo/
 dist/
 web-build/
-expo-env.d.ts
+# expo-env.d.ts is intentionally committed (not ignored) - its content is
+# a static, auto-regenerated reference triplet, and CI needs it present
+# for `tsc` to resolve the global.css side-effect import in theme.ts
+# without first running a full `expo start`.
 
 # Native
 .kotlin/
