@@ -42,6 +42,51 @@ function addPeriod(isoDate: string, frequency: RecurringFrequency): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
+// How far ahead a series is kept materialized, so a recurring expense shows
+// up in Koosteet for upcoming months too - not just once that month's date
+// actually arrives. Matches the 24kk retention convention already used for
+// kuittikuvat.
+const GENERATION_HORIZON_MONTHS = 24;
+
+function horizonIso(): string {
+  const [year, month, day] = todayIso().split('-').map(Number);
+  const date = new Date(year, month - 1, day);
+  date.setMonth(date.getMonth() + GENERATION_HORIZON_MONTHS);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+/** Inserts whatever occurrences of `series` fall between its
+ * last_generated_date and the generation horizon, advancing
+ * last_generated_date as it goes. A series with nothing new due does
+ * nothing. */
+async function materializeUpcomingOccurrences(series: RecurringExpense): Promise<void> {
+  const horizon = horizonIso();
+
+  const dueDates: string[] = [];
+  let next = addPeriod(series.last_generated_date, series.frequency);
+  while (next <= horizon && (!series.end_date || next < series.end_date)) {
+    dueDates.push(next);
+    next = addPeriod(next, series.frequency);
+  }
+  if (dueDates.length === 0) return;
+
+  await supabase.from('expenses').insert(
+    dueDates.map((expense_date) => ({
+      user_id: series.user_id,
+      category_id: series.category_id,
+      amount: series.amount,
+      description: series.description,
+      expense_date,
+      recurring_expense_id: series.id,
+    }))
+  );
+
+  await supabase
+    .from('recurring_expenses')
+    .update({ last_generated_date: dueDates[dueDates.length - 1] })
+    .eq('id', series.id);
+}
+
 export type NewRecurringExpense = {
   userId: string;
   categoryId: string;
@@ -52,7 +97,10 @@ export type NewRecurringExpense = {
 };
 
 /** Creates a new recurring series along with its first occurrence (the
- * expense row the user is adding right now). */
+ * expense row the user is adding right now), and immediately materializes
+ * the rest of the series up to the generation horizon - so it shows up in
+ * Koosteet for upcoming months too, not just once this one occurrence
+ * exists. */
 export async function createRecurringExpense(values: NewRecurringExpense): Promise<string | null> {
   const { data: series, error: seriesError } = await supabase
     .from('recurring_expenses')
@@ -65,7 +113,7 @@ export async function createRecurringExpense(values: NewRecurringExpense): Promi
       start_date: values.startDate,
       last_generated_date: values.startDate,
     })
-    .select('id')
+    .select('*')
     .single();
 
   if (seriesError || !series) return seriesError?.message ?? 'Toistuvan kulun luonti epäonnistui.';
@@ -79,49 +127,31 @@ export async function createRecurringExpense(values: NewRecurringExpense): Promi
     recurring_expense_id: series.id,
   });
 
-  return expenseError?.message ?? null;
+  if (expenseError) return expenseError.message;
+
+  await materializeUpcomingOccurrences(series as RecurringExpense);
+  return null;
 }
 
-/** Inserts any expense rows that have become due (occurrence date <= today)
- * for the user's active recurring series, advancing each series'
- * last_generated_date as it goes. Safe to call every time the Menot screen
- * is opened - a series with nothing new due does nothing. */
-export async function generateDueRecurringExpenses(userId: string): Promise<void> {
-  const today = todayIso();
+/** Tops up every one of the user's active recurring series up to the
+ * generation horizon, advancing each one's last_generated_date as it goes.
+ * Safe to call every time the Menot screen is opened - a series with
+ * nothing new due does nothing. Mainly a safety net for a series that was
+ * last topped up more than GENERATION_HORIZON_MONTHS ago (the app wasn't
+ * opened for a long time) - createRecurringExpense/splitRecurringSeries
+ * already materialize a fresh series up to the horizon immediately. */
+export async function syncRecurringExpenses(userId: string): Promise<void> {
+  const horizon = horizonIso();
 
   const { data } = await supabase
     .from('recurring_expenses')
     .select('*')
     .eq('user_id', userId)
-    .lt('last_generated_date', today);
+    .lt('last_generated_date', horizon);
 
   const series = (data ?? []) as RecurringExpense[];
-  if (series.length === 0) return;
-
   for (const item of series) {
-    const dueDates: string[] = [];
-    let next = addPeriod(item.last_generated_date, item.frequency);
-    while (next <= today && (!item.end_date || next < item.end_date)) {
-      dueDates.push(next);
-      next = addPeriod(next, item.frequency);
-    }
-    if (dueDates.length === 0) continue;
-
-    await supabase.from('expenses').insert(
-      dueDates.map((expense_date) => ({
-        user_id: userId,
-        category_id: item.category_id,
-        amount: item.amount,
-        description: item.description,
-        expense_date,
-        recurring_expense_id: item.id,
-      }))
-    );
-
-    await supabase
-      .from('recurring_expenses')
-      .update({ last_generated_date: dueDates[dueDates.length - 1] })
-      .eq('id', item.id);
+    await materializeUpcomingOccurrences(item);
   }
 }
 
@@ -169,13 +199,14 @@ export async function splitRecurringSeries(
       end_date: oldSeries.end_date,
       last_generated_date: occurrenceDate,
     })
-    .select('id')
+    .select('*')
     .single();
 
   if (insertError || !newSeries) {
     return { newSeriesId: null, error: insertError?.message ?? 'Toistuvan kulun jakaminen epäonnistui.' };
   }
 
+  await materializeUpcomingOccurrences(newSeries as RecurringExpense);
   return { newSeriesId: newSeries.id, error: null };
 }
 

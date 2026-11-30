@@ -370,7 +370,11 @@ export default function SummaryScreen() {
                 <View style={styles.section}>
                   <ThemedText type="smallBold">Suurimmat menot</ThemedText>
                   {topExpenses.map((expense) => (
-                    <ExpenseListItem key={expense.id} expense={expense} />
+                    <Pressable
+                      key={expense.id}
+                      onPress={() => router.push({ pathname: '/', params: { editId: expense.id } })}>
+                      <ExpenseListItem expense={expense} />
+                    </Pressable>
                   ))}
                 </View>
               )}

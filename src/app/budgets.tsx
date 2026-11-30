@@ -242,7 +242,7 @@ export default function BudgetsScreen() {
                   </View>
                   <View style={styles.budgetRowActions}>
                     <Pressable onPress={() => startEditingBudget(budget)} hitSlop={Spacing.two}>
-                      <ThemedText type="small">✏️</ThemedText>
+                      <ThemedText type="small">✎</ThemedText>
                     </Pressable>
                     <Pressable onPress={() => confirmDelete(budget)} hitSlop={Spacing.two}>
                       <ThemedText type="small" themeColor="textSecondary">

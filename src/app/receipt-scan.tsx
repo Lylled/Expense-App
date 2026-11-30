@@ -439,7 +439,7 @@ export default function ReceiptScanScreen() {
 
                             <Pressable onPress={() => toggleEditing(item.key)} hitSlop={Spacing.two}>
                               <ThemedText type="small" themeColor="textSecondary">
-                                {isEditing ? '✓' : '✏️'}
+                                {isEditing ? '✓' : '✎'}
                               </ThemedText>
                             </Pressable>
                           </View>

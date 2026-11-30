@@ -1,12 +1,13 @@
-import { Link, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Link, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CategoryActionMenu } from '@/components/category-action-menu';
-import { CategoryDropdown } from '@/components/category-dropdown';
+import { CategorySearchPicker } from '@/components/category-search-picker';
 import { Checkbox } from '@/components/checkbox';
 import { ChipSelect } from '@/components/chip-select';
+import { DatePickerModal } from '@/components/date-picker-modal';
 import { ExpenseListItem } from '@/components/expense-list-item';
 import { expenseListStyles as sharedStyles } from '@/components/expense-list.styles';
 import { ThemedText } from '@/components/themed-text';
@@ -28,8 +29,8 @@ import {
   createRecurringExpense,
   deleteRecurringFromDate,
   deleteRecurringSeries,
-  generateDueRecurringExpenses,
   splitRecurringSeries,
+  syncRecurringExpenses,
   type RecurringFrequency,
 } from '@/lib/recurring-expenses';
 import { supabase } from '@/lib/supabase';
@@ -44,11 +45,16 @@ type EditableValues = {
 export default function ExpensesScreen() {
   const { session } = useAuth();
   const theme = useTheme();
+  const params = useLocalSearchParams<{ editId?: string }>();
 
   const [expenses, setExpenses] = useState<ExpenseWithCategory[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
+
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
+  const [handledEditParam, setHandledEditParam] = useState<string | null>(null);
 
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
@@ -63,11 +69,25 @@ export default function ExpensesScreen() {
     useCallback(() => {
       setIsLoading(true);
       const refresh = session
-        ? generateDueRecurringExpenses(session.user.id).then(fetchExpenses)
+        ? syncRecurringExpenses(session.user.id).then(fetchExpenses)
         : fetchExpenses();
       Promise.all([refresh, fetchCategories()]).finally(() => setIsLoading(false));
     }, [session])
   );
+
+  // Arriving from Koosteet's "Suurimmat menot" (a click there opens this
+  // same expense for editing) - waits for `expenses` to actually be loaded,
+  // and the handledEditParam guard means this only fires once per param
+  // value even if the user then cancels out of editing.
+  useEffect(() => {
+    if (!params.editId || params.editId === handledEditParam) return;
+    const target = expenses.find((expense) => expense.id === params.editId);
+    if (target) {
+      startEditingExpense(target);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setHandledEditParam(params.editId);
+    }
+  }, [params.editId, expenses, handledEditParam]);
 
   async function fetchExpenses() {
     const { data, error } = await supabase
@@ -98,6 +118,17 @@ export default function ExpensesScreen() {
     setEditingRecurringId(null);
     setIsRecurring(false);
     setFrequency('monthly');
+    setErrorMessage('');
+  }
+
+  function openAddForm() {
+    resetForm();
+    setIsFormOpen(true);
+  }
+
+  function closeForm() {
+    resetForm();
+    setIsFormOpen(false);
   }
 
   function startEditingExpense(expense: ExpenseWithCategory) {
@@ -107,6 +138,7 @@ export default function ExpensesScreen() {
     setDescription(expense.description ?? '');
     setDateText(isoDateToFinnish(expense.expense_date));
     setCategoryId(expense.category_id);
+    setIsFormOpen(true);
   }
 
   async function applyEditThisOnly(values: EditableValues, id: string) {
@@ -115,7 +147,7 @@ export default function ExpensesScreen() {
       setErrorMessage(error.message);
       return;
     }
-    resetForm();
+    closeForm();
     fetchExpenses();
   }
 
@@ -141,7 +173,7 @@ export default function ExpensesScreen() {
       return;
     }
 
-    resetForm();
+    closeForm();
     fetchExpenses();
   }
 
@@ -191,7 +223,7 @@ export default function ExpensesScreen() {
         setErrorMessage(error);
         return;
       }
-      resetForm();
+      closeForm();
       fetchExpenses();
       return;
     }
@@ -220,7 +252,7 @@ export default function ExpensesScreen() {
       setErrorMessage(error.message);
       return;
     }
-    if (editingId === id) resetForm();
+    if (editingId === id) closeForm();
     fetchExpenses();
   }
 
@@ -230,7 +262,7 @@ export default function ExpensesScreen() {
       setErrorMessage(error);
       return;
     }
-    if (editingId === id) resetForm();
+    if (editingId === id) closeForm();
     fetchExpenses();
   }
 
@@ -240,7 +272,7 @@ export default function ExpensesScreen() {
       setErrorMessage(error);
       return;
     }
-    if (editingId === id) resetForm();
+    if (editingId === id) closeForm();
     fetchExpenses();
   }
 
@@ -279,86 +311,22 @@ export default function ExpensesScreen() {
               Menot
             </ThemedText>
 
-            <Link href="/receipt-scan" asChild>
-              <Pressable style={({ pressed }) => pressed && styles.pressed}>
+            <View style={styles.titleButtons}>
+              <Pressable onPress={openAddForm} style={({ pressed }) => pressed && styles.pressed}>
                 <ThemedView type="backgroundElement" style={styles.scanButton}>
-                  <ThemedText type="link">Kuvaa kuitti</ThemedText>
+                  <ThemedText type="link">Lisää meno</ThemedText>
                 </ThemedView>
               </Pressable>
-            </Link>
-          </View>
 
-          <ThemedView type="backgroundElement" style={styles.form}>
-            <TextInput
-              style={[TextFieldStyle, inputColors(theme)]}
-              placeholder="Summa (€)"
-              placeholderTextColor="#8A8A8E"
-              keyboardType="decimal-pad"
-              value={amount}
-              onChangeText={setAmount}
-            />
-            <TextInput
-              style={[TextFieldStyle, inputColors(theme)]}
-              placeholder="Kuvaus (valinnainen)"
-              placeholderTextColor="#8A8A8E"
-              value={description}
-              onChangeText={setDescription}
-            />
-            <TextInput
-              style={[TextFieldStyle, inputColors(theme)]}
-              placeholder="pp.kk.vvvv"
-              placeholderTextColor="#8A8A8E"
-              value={dateText}
-              onChangeText={setDateText}
-            />
-
-            <CategoryDropdown
-              categories={grouped}
-              selectedCategoryId={categoryId}
-              onSelect={setCategoryId}
-            />
-
-            {!editingId && (
-              <>
-                <Pressable
-                  onPress={() => setIsRecurring((current) => !current)}
-                  style={styles.recurringRow}>
-                  <Checkbox checked={isRecurring} onToggle={() => setIsRecurring((current) => !current)} />
-                  <ThemedText type="small">Toistuva meno</ThemedText>
+              <Link href="/receipt-scan" asChild>
+                <Pressable style={({ pressed }) => pressed && styles.pressed}>
+                  <ThemedView type="backgroundElement" style={styles.scanButton}>
+                    <ThemedText type="link">Kuvaa kuitti</ThemedText>
+                  </ThemedView>
                 </Pressable>
-
-                {isRecurring && (
-                  <ChipSelect
-                    options={RECURRING_FREQUENCIES.map((value) => ({
-                      value,
-                      label: RECURRING_FREQUENCY_LABELS[value],
-                    }))}
-                    selectedValue={frequency}
-                    onSelect={setFrequency}
-                  />
-                )}
-              </>
-            )}
-
-            <View style={styles.formActions}>
-              <Pressable onPress={handleSubmit} style={({ pressed }) => pressed && styles.pressed}>
-                <ThemedView type="backgroundSelected" style={styles.scanButton}>
-                  <ThemedText type="link">{editingId ? 'Tallenna muutokset' : 'Lisää meno'}</ThemedText>
-                </ThemedView>
-              </Pressable>
-              {editingId && (
-                <Pressable onPress={resetForm}>
-                  <ThemedText type="small">Peruuta muokkaus</ThemedText>
-                </Pressable>
-              )}
+              </Link>
             </View>
-          </ThemedView>
-
-          {errorMessage !== '' && (
-            <ThemedText type="small" style={sharedStyles.centerText}>
-              {errorMessage}
-            </ThemedText>
-          )}
+          </View>
         </View>
 
         {isLoading ? (
@@ -389,6 +357,91 @@ export default function ExpensesScreen() {
           />
         )}
       </SafeAreaView>
+
+      <Modal visible={isFormOpen} transparent animationType="slide" onRequestClose={closeForm}>
+        <Pressable style={styles.backdrop} onPress={closeForm} />
+        <View style={styles.formModalWrap}>
+          <ThemedView type="backgroundElement" style={styles.form}>
+            <ThemedText type="smallBold" style={sharedStyles.centerText}>
+              {editingId ? 'Muokkaa menoa' : 'Uusi meno'}
+            </ThemedText>
+
+            <TextInput
+              style={[TextFieldStyle, inputColors(theme)]}
+              placeholder="Summa (€)"
+              placeholderTextColor="#8A8A8E"
+              keyboardType="decimal-pad"
+              value={amount}
+              onChangeText={setAmount}
+            />
+            <TextInput
+              style={[TextFieldStyle, inputColors(theme)]}
+              placeholder="Kuvaus (valinnainen)"
+              placeholderTextColor="#8A8A8E"
+              value={description}
+              onChangeText={setDescription}
+            />
+
+            <Pressable onPress={() => setIsDatePickerOpen(true)}>
+              <View style={[TextFieldStyle, inputColors(theme), styles.dateField]}>
+                <ThemedText>{dateText}</ThemedText>
+              </View>
+            </Pressable>
+
+            <CategorySearchPicker
+              categories={grouped}
+              selectedCategoryId={categoryId}
+              onSelect={setCategoryId}
+            />
+
+            {!editingId && (
+              <>
+                <Pressable
+                  onPress={() => setIsRecurring((current) => !current)}
+                  style={styles.recurringRow}>
+                  <Checkbox checked={isRecurring} onToggle={() => setIsRecurring((current) => !current)} />
+                  <ThemedText type="small">Toistuva meno</ThemedText>
+                </Pressable>
+
+                {isRecurring && (
+                  <ChipSelect
+                    options={RECURRING_FREQUENCIES.map((value) => ({
+                      value,
+                      label: RECURRING_FREQUENCY_LABELS[value],
+                    }))}
+                    selectedValue={frequency}
+                    onSelect={setFrequency}
+                  />
+                )}
+              </>
+            )}
+
+            {errorMessage !== '' && (
+              <ThemedText type="small" style={sharedStyles.centerText}>
+                {errorMessage}
+              </ThemedText>
+            )}
+
+            <View style={styles.formActions}>
+              <Pressable onPress={handleSubmit} style={({ pressed }) => pressed && styles.pressed}>
+                <ThemedView type="backgroundSelected" style={styles.scanButton}>
+                  <ThemedText type="link">{editingId ? 'Tallenna muutokset' : 'Lisää meno'}</ThemedText>
+                </ThemedView>
+              </Pressable>
+              <Pressable onPress={closeForm}>
+                <ThemedText type="small">Peruuta</ThemedText>
+              </Pressable>
+            </View>
+          </ThemedView>
+        </View>
+      </Modal>
+
+      <DatePickerModal
+        visible={isDatePickerOpen}
+        value={parseFinnishDate(dateText)}
+        onSelect={(iso) => setDateText(isoDateToFinnish(iso))}
+        onClose={() => setIsDatePickerOpen(false)}
+      />
     </ThemedView>
   );
 }
@@ -398,10 +451,31 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
     marginTop: WebTabBarClearance,
+  },
+  titleButtons: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
   },
   pressed: {
     opacity: 0.7,
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+  },
+  formModalWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.four,
+    pointerEvents: 'box-none',
+  },
+  dateField: {
+    alignSelf: 'stretch',
   },
   scanButton: {
     paddingHorizontal: Spacing.three,
@@ -412,6 +486,8 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.three,
     padding: Spacing.three,
     gap: Spacing.three,
+    maxWidth: 480,
+    width: '100%',
   },
   recurringRow: {
     flexDirection: 'row',
