@@ -5,6 +5,7 @@ import { Pressable } from 'react-native';
 import { categoryDropdownStyles as styles } from '@/components/category-dropdown.styles';
 import { findSelectedName, type CategoryDropdownProps } from '@/components/category-dropdown.shared';
 import { ThemedText } from '@/components/themed-text';
+import { useTheme } from '@/hooks/use-theme';
 import type { CategoryWithChildren } from '@/lib/categories';
 
 type MenuItem = { kind: 'back' } | { kind: 'category'; id: string; label: string };
@@ -14,6 +15,7 @@ type MenuItem = { kind: 'back' } | { kind: 'category'; id: string; label: string
 // Host/DropdownMenu next to this one - two sibling Hosts turned out to be
 // unreliable to touch input on Android.
 export function CategoryDropdown({ categories, selectedCategoryId, onSelect }: CategoryDropdownProps) {
+  const theme = useTheme();
   const [isOpen, setIsOpen] = useState(false);
   const [openParent, setOpenParent] = useState<CategoryWithChildren | null>(null);
 
@@ -54,10 +56,10 @@ export function CategoryDropdown({ categories, selectedCategoryId, onSelect }: C
           setOpenParent(null);
         }}>
         <DropdownMenu.Trigger>
-          <Pressable onPress={() => setIsOpen(true)} style={styles.trigger}>
-            <ThemedText type="small" style={styles.triggerText}>
-              {label}
-            </ThemedText>
+          <Pressable
+            onPress={() => setIsOpen(true)}
+            style={[styles.trigger, { backgroundColor: theme.inputBackground }]}>
+            <ThemedText type="small">{label}</ThemedText>
             <ThemedText type="small" style={styles.chevron}>
               ⌄
             </ThemedText>

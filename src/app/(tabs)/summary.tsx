@@ -7,7 +7,7 @@ import { ExpenseListItem } from '@/components/expense-list-item';
 import { SelectDropdown } from '@/components/select-dropdown';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing, TextFieldStyle } from '@/constants/theme';
+import { MaxContentWidth, Spacing, TextFieldStyle, WebTabBarClearance, inputColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { budgetPeriodKindFor, fetchBudgets, findBudget, type Budget } from '@/lib/budgets';
 import { fetchCategories, groupByParent, type Category } from '@/lib/categories';
@@ -127,6 +127,10 @@ export default function SummaryScreen() {
   }, [range, periodKind]);
 
   useEffect(() => {
+    // Refetches when the chosen period/range changes while already focused -
+    // useFocusEffect below only covers mount and refocus, not an in-place
+    // period change.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchExpenses();
   }, [fetchExpenses]);
 
@@ -206,14 +210,14 @@ export default function SummaryScreen() {
           ) : (
             <View style={styles.customRangeRow}>
               <TextInput
-                style={[TextFieldStyle, styles.customDateInput]}
+                style={[TextFieldStyle, inputColors(theme), styles.customDateInput]}
                 placeholder="Alku pp.kk.vvvv"
                 placeholderTextColor="#8A8A8E"
                 value={customStartText}
                 onChangeText={setCustomStartText}
               />
               <TextInput
-                style={[TextFieldStyle, styles.customDateInput]}
+                style={[TextFieldStyle, inputColors(theme), styles.customDateInput]}
                 placeholder="Loppu pp.kk.vvvv"
                 placeholderTextColor="#8A8A8E"
                 value={customEndText}
@@ -228,7 +232,7 @@ export default function SummaryScreen() {
             </ThemedText>
           )}
 
-          {errorMessage && (
+          {errorMessage !== '' && (
             <ThemedText type="small" style={styles.centerText}>
               {errorMessage}
             </ThemedText>
@@ -366,7 +370,11 @@ export default function SummaryScreen() {
                 <View style={styles.section}>
                   <ThemedText type="smallBold">Suurimmat menot</ThemedText>
                   {topExpenses.map((expense) => (
-                    <ExpenseListItem key={expense.id} expense={expense} />
+                    <Pressable
+                      key={expense.id}
+                      onPress={() => router.push({ pathname: '/', params: { editId: expense.id } })}>
+                      <ExpenseListItem expense={expense} />
+                    </Pressable>
                   ))}
                 </View>
               )}
@@ -388,16 +396,20 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
+  },
+  // Full width (not centered) so the ScrollView measures its web scrollbar
+  // against the real viewport edge; alignSelf/maxWidth below centers its
+  // contents within that full-width scroll area instead.
+  scroll: {
+    gap: Spacing.three,
+    paddingBottom: Spacing.six,
     alignSelf: 'center',
     maxWidth: MaxContentWidth,
     width: '100%',
   },
-  scroll: {
-    gap: Spacing.three,
-    paddingBottom: Spacing.six,
-  },
   title: {
     textAlign: 'center',
+    marginTop: WebTabBarClearance,
   },
   centerText: {
     textAlign: 'center',

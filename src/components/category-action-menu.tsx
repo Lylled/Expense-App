@@ -1,8 +1,9 @@
-import { Alert, Pressable } from 'react-native';
+import { Pressable } from 'react-native';
 
 import { categoryActionMenuStyles as styles } from '@/components/category-action-menu.styles';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import { alert } from '@/lib/alert';
 
 export type CategoryActionMenuProps = {
   label: string;
@@ -15,7 +16,7 @@ export type CategoryActionMenuProps = {
 // the anchored dropdown-menu version used on Android.
 export function CategoryActionMenu({ label, onEdit, onDelete }: CategoryActionMenuProps) {
   function openMenu() {
-    Alert.alert(label, undefined, [
+    alert(label, undefined, [
       { text: 'Muokkaa', onPress: onEdit },
       { text: 'Poista', style: 'destructive', onPress: onDelete },
       { text: 'Peruuta', style: 'cancel' },

@@ -11,10 +11,6 @@ export const categoryDropdownStyles = StyleSheet.create({
     borderRadius: Spacing.two,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
-    backgroundColor: '#ffffff',
-  },
-  triggerText: {
-    color: '#000000',
   },
   chevron: {
     color: '#8A8A8E',

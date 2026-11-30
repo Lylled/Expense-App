@@ -9,7 +9,8 @@ import {
 } from '@/components/category-dropdown.shared';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing, TextFieldStyle } from '@/constants/theme';
+import { Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import type { CategoryWithChildren } from '@/lib/categories';
 
 type FlatOption = {
@@ -55,6 +56,7 @@ export function CategorySearchPicker({
   triggerLabel,
   extraRootOption,
 }: CategorySearchPickerProps) {
+  const theme = useTheme();
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [openParent, setOpenParent] = useState<CategoryWithChildren | null>(null);
@@ -136,10 +138,10 @@ export function CategorySearchPicker({
 
   return (
     <>
-      <Pressable onPress={() => setIsOpen(true)} style={triggerStyles.trigger}>
-        <ThemedText type="small" style={triggerStyles.triggerText}>
-          {label}
-        </ThemedText>
+      <Pressable
+        onPress={() => setIsOpen(true)}
+        style={[triggerStyles.trigger, { backgroundColor: theme.inputBackground }]}>
+        <ThemedText type="small">{label}</ThemedText>
         <ThemedText type="small" style={triggerStyles.chevron}>
           ⌄
         </ThemedText>
@@ -150,7 +152,7 @@ export function CategorySearchPicker({
         <ThemedView type="backgroundElement" style={styles.sheet}>
           <ThemedText type="smallBold">Valitse luokka</ThemedText>
           <TextInput
-            style={TextFieldStyle}
+            style={[TextFieldStyle, inputColors(theme)]}
             placeholder="Etsi luokka…"
             placeholderTextColor="#8A8A8E"
             value={query}

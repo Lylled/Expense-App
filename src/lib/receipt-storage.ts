@@ -9,8 +9,23 @@ export const RECEIPT_STORAGE_STORAGE_KEY = 'receipt-storage-mode';
 export const RECEIPT_STORAGE_LABELS: Record<ReceiptStorageMode, string> = {
   none: 'Ei tallenneta',
   app: 'Sovelluksen muisti',
-  device: 'Puhelimen muisti',
+  device: 'Laitteen muisti',
 };
+
+// How long a photo kept in the app's own storage survives before it's
+// cleaned up automatically - doesn't apply to "Laitteen muisti" (the phone's
+// gallery), which the app has no control over once saved there.
+export type ReceiptRetention = '24months' | 'forever';
+
+export const RECEIPT_RETENTION_MODES: readonly ReceiptRetention[] = ['24months', 'forever'];
+export const RECEIPT_RETENTION_STORAGE_KEY = 'receipt-retention-mode';
+
+export const RECEIPT_RETENTION_LABELS: Record<ReceiptRetention, string> = {
+  '24months': '24 kuukautta',
+  forever: 'Ikuisesti',
+};
+
+const RETENTION_MONTHS = 24;
 
 function receiptsDirectory(): Directory {
   return new Directory(Paths.document, 'kuitit');
@@ -60,4 +75,20 @@ export function listReceiptPhotos(): SavedReceiptPhoto[] {
 
 export function deleteReceiptPhoto(uri: string): void {
   new File(uri).delete();
+}
+
+/** Of the given app-stored photos, the ones past the retention cutoff - a
+ * photo with no known lastModified is never considered expired, since there's
+ * no safe way to tell how old it actually is. */
+export function expiredReceiptPhotos(
+  photos: SavedReceiptPhoto[],
+  retention: ReceiptRetention
+): SavedReceiptPhoto[] {
+  if (retention === 'forever') return [];
+
+  const cutoff = new Date();
+  cutoff.setMonth(cutoff.getMonth() - RETENTION_MONTHS);
+  const cutoffMs = cutoff.getTime();
+
+  return photos.filter((photo) => photo.lastModified !== null && photo.lastModified < cutoffMs);
 }

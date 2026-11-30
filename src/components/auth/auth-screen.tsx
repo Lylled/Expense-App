@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { AuthMaxWidth, Spacing } from '@/constants/theme';
 
 export function AuthScreen({ title, children }: PropsWithChildren<{ title: string }>) {
   return (
@@ -29,7 +29,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: Spacing.four,
     alignSelf: 'center',
-    maxWidth: MaxContentWidth,
+    maxWidth: AuthMaxWidth,
     width: '100%',
   },
   title: {

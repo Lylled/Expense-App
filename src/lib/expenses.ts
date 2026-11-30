@@ -7,6 +7,7 @@ export type Expense = {
   expense_date: string;
   created_at: string;
   receipt_photo_uri: string | null;
+  recurring_expense_id: string | null;
 };
 
 export type ExpenseWithCategory = Expense & {
@@ -20,6 +21,13 @@ export function todayAsFinnishDate(): string {
   const day = String(now.getDate()).padStart(2, '0');
   const month = String(now.getMonth() + 1).padStart(2, '0');
   return `${day}.${month}.${now.getFullYear()}`;
+}
+
+/** Today as an ISO "YYYY-MM-DD" date, using local calendar date components
+ * (no UTC conversion - see recurring-expenses.ts for why that matters). */
+export function todayAsIsoDate(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
 /** Parses a "pp.kk.vvvv" string into an ISO "YYYY-MM-DD" date, or null if invalid. */

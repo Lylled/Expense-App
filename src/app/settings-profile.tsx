@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, TextInput } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing, TextFieldStyle } from '@/constants/theme';
+import { MaxContentWidth, Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
+import { alert } from '@/lib/alert';
 import { describeFunctionError } from '@/lib/edge-functions';
 import { supabase } from '@/lib/supabase';
 
@@ -88,7 +89,7 @@ export default function SettingsProfileScreen() {
   }
 
   function confirmDeleteAccount() {
-    Alert.alert(
+    alert(
       'Poista profiili',
       'Tämä poistaa tilisi ja kaikki tietosi pysyvästi. Tätä ei voi perua.',
       [
@@ -113,7 +114,7 @@ export default function SettingsProfileScreen() {
           <ThemedView type="backgroundElement" style={styles.section}>
             <ThemedText type="smallBold">Vaihda salasana</ThemedText>
             <TextInput
-              style={TextFieldStyle}
+              style={[TextFieldStyle, inputColors(theme)]}
               placeholder="Nykyinen salasana"
               placeholderTextColor="#8A8A8E"
               secureTextEntry
@@ -121,7 +122,7 @@ export default function SettingsProfileScreen() {
               onChangeText={setCurrentPassword}
             />
             <TextInput
-              style={TextFieldStyle}
+              style={[TextFieldStyle, inputColors(theme)]}
               placeholder="Uusi salasana"
               placeholderTextColor="#8A8A8E"
               secureTextEntry
@@ -129,14 +130,14 @@ export default function SettingsProfileScreen() {
               onChangeText={setNewPassword}
             />
             <TextInput
-              style={TextFieldStyle}
+              style={[TextFieldStyle, inputColors(theme)]}
               placeholder="Vahvista uusi salasana"
               placeholderTextColor="#8A8A8E"
               secureTextEntry
               value={confirmPassword}
               onChangeText={setConfirmPassword}
             />
-            {passwordMessage && <ThemedText type="small">{passwordMessage}</ThemedText>}
+            {passwordMessage !== '' && <ThemedText type="small">{passwordMessage}</ThemedText>}
             <Pressable
               style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
               onPress={handleChangePassword}
@@ -152,7 +153,7 @@ export default function SettingsProfileScreen() {
             <ThemedText type="small" themeColor="textSecondary">
               Poistaa tilisi ja kaikki menosi ja kategoriasi pysyvästi.
             </ThemedText>
-            {deleteMessage && <ThemedText type="small">{deleteMessage}</ThemedText>}
+            {deleteMessage !== '' && <ThemedText type="small">{deleteMessage}</ThemedText>}
             <Pressable
               style={[styles.button, styles.destructiveButton]}
               onPress={confirmDeleteAccount}
@@ -176,13 +177,16 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
-    alignSelf: 'center',
-    maxWidth: MaxContentWidth,
-    width: '100%',
   },
+  // Full width (not centered) so the ScrollView measures its web scrollbar
+  // against the real viewport edge; alignSelf/maxWidth below centers its
+  // contents within that full-width scroll area instead.
   scroll: {
     gap: Spacing.three,
     paddingBottom: Spacing.six,
+    alignSelf: 'center',
+    maxWidth: MaxContentWidth,
+    width: '100%',
   },
   closeButton: {
     alignSelf: 'flex-start',

@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { flattenCategories } from '@/components/category-dropdown.shared';
@@ -8,9 +8,10 @@ import { CategorySearchPicker } from '@/components/category-search-picker';
 import { ChipSelect } from '@/components/chip-select';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing, TextFieldStyle } from '@/constants/theme';
+import { MaxContentWidth, Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
+import { alert } from '@/lib/alert';
 import {
   BUDGET_PERIOD_KINDS,
   fetchBudgets,
@@ -110,6 +111,8 @@ export default function BudgetsScreen() {
     );
 
     if (existing) {
+      // startEditingBudget only sets form state - nothing async or side-effecting.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       startEditingBudget(existing);
     } else {
       setFormCategoryId(categoryId);
@@ -143,7 +146,7 @@ export default function BudgetsScreen() {
   }
 
   function confirmDelete(budget: Budget) {
-    Alert.alert('Poista budjetti', 'Haluatko varmasti poistaa tämän budjetin?', [
+    alert('Poista budjetti', 'Haluatko varmasti poistaa tämän budjetin?', [
       { text: 'Peruuta', style: 'cancel' },
       {
         text: 'Poista',
@@ -189,7 +192,7 @@ export default function BudgetsScreen() {
             />
 
             <TextInput
-              style={TextFieldStyle}
+              style={[TextFieldStyle, inputColors(theme)]}
               placeholder="Summa (€)"
               placeholderTextColor="#8A8A8E"
               keyboardType="decimal-pad"
@@ -197,7 +200,7 @@ export default function BudgetsScreen() {
               onChangeText={setFormAmountText}
             />
 
-            {formMessage && <ThemedText type="small">{formMessage}</ThemedText>}
+            {formMessage !== '' && <ThemedText type="small">{formMessage}</ThemedText>}
 
             <View style={styles.formActions}>
               <Pressable style={styles.saveButton} onPress={handleSubmit} disabled={isSaving}>
@@ -213,7 +216,7 @@ export default function BudgetsScreen() {
             </View>
           </ThemedView>
 
-          {errorMessage && (
+          {errorMessage !== '' && (
             <ThemedText type="small" style={styles.centerText}>
               {errorMessage}
             </ThemedText>
@@ -239,7 +242,7 @@ export default function BudgetsScreen() {
                   </View>
                   <View style={styles.budgetRowActions}>
                     <Pressable onPress={() => startEditingBudget(budget)} hitSlop={Spacing.two}>
-                      <ThemedText type="small">✏️</ThemedText>
+                      <ThemedText type="small">✎</ThemedText>
                     </Pressable>
                     <Pressable onPress={() => confirmDelete(budget)} hitSlop={Spacing.two}>
                       <ThemedText type="small" themeColor="textSecondary">
@@ -265,13 +268,16 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
-    alignSelf: 'center',
-    maxWidth: MaxContentWidth,
-    width: '100%',
   },
+  // Full width (not centered) so the ScrollView measures its web scrollbar
+  // against the real viewport edge; alignSelf/maxWidth below centers its
+  // contents within that full-width scroll area instead.
   scroll: {
     gap: Spacing.three,
     paddingBottom: Spacing.six,
+    alignSelf: 'center',
+    maxWidth: MaxContentWidth,
+    width: '100%',
   },
   closeButton: {
     alignSelf: 'flex-start',

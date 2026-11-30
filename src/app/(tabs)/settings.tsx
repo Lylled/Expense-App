@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing, WebTabBarClearance } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -72,16 +72,20 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
+  },
+  // Full width (not centered) so the ScrollView measures its web scrollbar
+  // against the real viewport edge; alignSelf/maxWidth below centers its
+  // contents within that full-width scroll area instead.
+  scroll: {
+    gap: Spacing.three,
+    paddingBottom: Spacing.six,
     alignSelf: 'center',
     maxWidth: MaxContentWidth,
     width: '100%',
   },
-  scroll: {
-    gap: Spacing.three,
-    paddingBottom: Spacing.six,
-  },
   title: {
     textAlign: 'center',
+    marginTop: WebTabBarClearance,
   },
   section: {
     borderRadius: Spacing.three,

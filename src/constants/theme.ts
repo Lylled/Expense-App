@@ -14,6 +14,7 @@ export const Colors = {
     backgroundElement: '#F0F0F3',
     backgroundSelected: '#E0E1E6',
     textSecondary: '#60646C',
+    inputBackground: '#ffffff',
   },
   dark: {
     text: '#ffffff',
@@ -21,10 +22,19 @@ export const Colors = {
     backgroundElement: '#212225',
     backgroundSelected: '#2E3135',
     textSecondary: '#B0B4BA',
+    inputBackground: '#2E3135',
   },
 } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
+export type ThemeColors = { [K in ThemeColor]: string };
+
+// backgroundColor/color for a plain text input, following the color scheme
+// (dark theme gets a gray field instead of a plain white one). Combine with
+// TextFieldStyle for the rest of the input's layout.
+export function inputColors(theme: ThemeColors) {
+  return { backgroundColor: theme.inputBackground, color: theme.text };
+}
 
 export const Fonts = Platform.select({
   ios: {
@@ -63,16 +73,24 @@ export const Spacing = {
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
+// Auth screens (login/register) hold a single narrow form, not a list or
+// dashboard - the app-wide MaxContentWidth would stretch their fields
+// absurdly wide on a desktop browser.
+export const AuthMaxWidth = 420;
 
-// Shared base for every plain text input in the app (forms, search fields):
-// always white/black regardless of theme, since these are small bordered
-// fields rather than theme-following surfaces. Spread it and add layout
-// props (e.g. flex) per call site as needed.
+// On web the floating tab bar overlaps the top of the screen instead of
+// reserving its own space; a (tabs) screen's heading needs this much extra
+// top clearance so it doesn't end up hidden (and unclickable, for anything
+// interactive) underneath it.
+export const WebTabBarClearance = Platform.select({ web: 64 }) ?? 0;
+
+// Shared layout for every plain text input in the app (forms, search
+// fields). Combine with inputColors(theme) for the background/text color,
+// which follows the color scheme. Spread it and add layout props (e.g.
+// flex) per call site as needed.
 export const TextFieldStyle = {
   borderRadius: Spacing.two,
   paddingHorizontal: Spacing.three,
   paddingVertical: Spacing.two,
   fontSize: 16,
-  backgroundColor: '#ffffff',
-  color: '#000000',
 } as const;

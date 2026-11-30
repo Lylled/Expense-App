@@ -1,4 +1,3 @@
-import { File } from 'expo-file-system';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
@@ -19,7 +18,7 @@ import { CategorySearchPicker } from '@/components/category-search-picker';
 import { Checkbox } from '@/components/checkbox';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing, TextFieldStyle } from '@/constants/theme';
+import { MaxContentWidth, Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { usePersistedChoice } from '@/hooks/use-persisted-choice';
 import { useTheme } from '@/hooks/use-theme';
@@ -108,29 +107,45 @@ export default function ReceiptScanScreen() {
 
   const grouped = useMemo(() => groupByParent(categories), [categories]);
 
-  async function handleScan() {
+  async function handlePickImage(source: 'camera' | 'library') {
     try {
       setStatus('scanning');
 
-      const permission = await ImagePicker.requestCameraPermissionsAsync();
-      if (!permission.granted) {
-        setErrorMessage('Kameran käyttöoikeus puuttuu.');
-        setStatus('error');
-        return;
+      if (source === 'camera') {
+        const permission = await ImagePicker.requestCameraPermissionsAsync();
+        if (!permission.granted) {
+          setErrorMessage('Kameran käyttöoikeus puuttuu.');
+          setStatus('error');
+          return;
+        }
       }
 
-      // A plain camera photo, not a cropped/deskewed scan: the AI model reads
-      // the whole image directly and copes with background and skew far
-      // better than the old OCR + row-reconstruction pipeline did, so the
-      // document scanner's slower edge-detection UI isn't worth it anymore.
-      const result = await ImagePicker.launchCameraAsync({ quality: 0.8 });
+      // A plain photo, not a cropped/deskewed scan: the AI model reads the
+      // whole image directly and copes with background and skew far better
+      // than the old OCR + row-reconstruction pipeline did, so the document
+      // scanner's slower edge-detection UI isn't worth it anymore.
+      const result =
+        source === 'camera'
+          ? await ImagePicker.launchCameraAsync({ quality: 0.8, base64: true })
+          : await ImagePicker.launchImageLibraryAsync({
+              mediaTypes: ['images'],
+              quality: 0.8,
+              base64: true,
+            });
+
       if (result.canceled || !result.assets.length) {
         setStatus('idle');
         return;
       }
 
-      const uri = result.assets[0].uri;
-      setPhotoUri(uri);
+      const asset = result.assets[0];
+      if (!asset.base64) {
+        setErrorMessage('Kuvan lukeminen epäonnistui.');
+        setStatus('error');
+        return;
+      }
+
+      setPhotoUri(asset.uri);
       setStatus('recognizing');
 
       // Kept independent of whether the AI read below succeeds - the user's
@@ -138,14 +153,18 @@ export default function ReceiptScanScreen() {
       // awaited, so it doesn't delay the scan; by the time the user actually
       // taps "Tallenna menot" (after reviewing the result), this has long
       // since resolved and receiptPhotoUri is ready to attach to the rows.
-      saveReceiptPhoto(receiptStorageMode, uri)
+      saveReceiptPhoto(receiptStorageMode, asset.uri)
         .then(setReceiptPhotoUri)
         .catch(() => {});
 
-      const imageBase64 = await new File(uri).base64();
       const categoryOptions = flattenCategories(grouped);
       const { data, error } = await supabase.functions.invoke<AiParsedReceipt>('parse-receipt', {
-        body: { imageBase64, mimeType: 'image/jpeg', categories: categoryOptions, history },
+        body: {
+          imageBase64: asset.base64,
+          mimeType: asset.mimeType ?? 'image/jpeg',
+          categories: categoryOptions,
+          history,
+        },
       });
 
       if (error || !data) {
@@ -289,20 +308,6 @@ export default function ReceiptScanScreen() {
     </Pressable>
   );
 
-  if (Platform.OS === 'web') {
-    return (
-      <ThemedView style={styles.container}>
-        <SafeAreaView style={styles.safeArea}>
-          {closeButton}
-          <ThemedText type="subtitle">Kuvaa kuitti</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>
-            Kuitin kuvaaminen toimii vain natiivissa Android- tai iOS-kehitysversiossa, ei webissä.
-          </ThemedText>
-        </SafeAreaView>
-      </ThemedView>
-    );
-  }
-
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
@@ -310,17 +315,34 @@ export default function ReceiptScanScreen() {
 
         {!photoUri && (
           <>
-            <ThemedText type="subtitle">Kuvaa kuitti</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>
-              Ota kuva kuitista niin, että koko kuitti näkyy kuvassa. Tekoäly lukee kuvan
-              sellaisenaan, joten kuvaa ei tarvitse rajata tai suoristaa erikseen.
+            <ThemedText type="subtitle">
+              {Platform.OS === 'web' ? 'Lataa kuitin kuva' : 'Kuvaa kuitti'}
             </ThemedText>
-            <Pressable
-              style={[styles.button, { backgroundColor: theme.backgroundElement }]}
-              onPress={handleScan}
-              disabled={status === 'scanning'}>
-              <ThemedText type="smallBold">Ota kuva</ThemedText>
-            </Pressable>
+            <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>
+              {Platform.OS === 'web'
+                ? 'Lataa kuva kuitista niin, että koko kuitti näkyy kuvassa. Tekoäly lukee kuvan sellaisenaan, joten kuvaa ei tarvitse rajata tai suoristaa erikseen.'
+                : 'Ota kuva kuitista tai valitse jo olemassa oleva kuva niin, että koko kuitti näkyy kuvassa. Tekoäly lukee kuvan sellaisenaan, joten kuvaa ei tarvitse rajata tai suoristaa erikseen.'}
+            </ThemedText>
+
+            <View style={styles.pickButtonsRow}>
+              {Platform.OS !== 'web' && (
+                <Pressable
+                  style={[styles.button, { backgroundColor: theme.backgroundElement }]}
+                  onPress={() => handlePickImage('camera')}
+                  disabled={status === 'scanning'}>
+                  <ThemedText type="smallBold">Ota kuva</ThemedText>
+                </Pressable>
+              )}
+              <Pressable
+                style={[styles.button, { backgroundColor: theme.backgroundElement }]}
+                onPress={() => handlePickImage('library')}
+                disabled={status === 'scanning'}>
+                <ThemedText type="smallBold">
+                  {Platform.OS === 'web' ? 'Lataa kuva kuitista' : 'Valitse kuvista'}
+                </ThemedText>
+              </Pressable>
+            </View>
+
             {status === 'scanning' && <ActivityIndicator />}
             {status === 'error' && (
               <ThemedText style={styles.centerText}>Virhe: {errorMessage}</ThemedText>
@@ -346,10 +368,12 @@ export default function ReceiptScanScreen() {
 
             {(status === 'reviewing' || status === 'saving') && (
               <>
-                {storeName && <ThemedText type="smallBold">{storeName}</ThemedText>}
+                {storeName !== null && storeName !== '' && (
+                  <ThemedText type="smallBold">{storeName}</ThemedText>
+                )}
 
                 <TextInput
-                  style={TextFieldStyle}
+                  style={[TextFieldStyle, inputColors(theme)]}
                   placeholder="pp.kk.vvvv"
                   placeholderTextColor="#8A8A8E"
                   value={dateText}
@@ -390,12 +414,12 @@ export default function ReceiptScanScreen() {
                             {isEditing ? (
                               <>
                                 <TextInput
-                                  style={[TextFieldStyle, styles.itemNameInput]}
+                                  style={[TextFieldStyle, inputColors(theme), styles.itemNameInput]}
                                   value={item.name}
                                   onChangeText={(name) => setItemName(item.key, name)}
                                 />
                                 <TextInput
-                                  style={[TextFieldStyle, styles.itemPriceInput]}
+                                  style={[TextFieldStyle, inputColors(theme), styles.itemPriceInput]}
                                   keyboardType="decimal-pad"
                                   value={item.priceText}
                                   onChangeText={(priceText) => setItemPriceText(item.key, priceText)}
@@ -415,7 +439,7 @@ export default function ReceiptScanScreen() {
 
                             <Pressable onPress={() => toggleEditing(item.key)} hitSlop={Spacing.two}>
                               <ThemedText type="small" themeColor="textSecondary">
-                                {isEditing ? '✓' : '✏️'}
+                                {isEditing ? '✓' : '✎'}
                               </ThemedText>
                             </Pressable>
                           </View>
@@ -435,7 +459,7 @@ export default function ReceiptScanScreen() {
                   </>
                 )}
 
-                {errorMessage && (
+                {errorMessage !== '' && (
                   <ThemedText type="small" style={styles.centerText}>
                     {errorMessage}
                   </ThemedText>
@@ -453,7 +477,7 @@ export default function ReceiptScanScreen() {
                 <Pressable
                   style={[styles.button, { backgroundColor: theme.backgroundElement }]}
                   onPress={handleReset}>
-                  <ThemedText type="smallBold">Ota uusi kuva</ThemedText>
+                  <ThemedText type="smallBold">Valitse toinen kuva</ThemedText>
                 </Pressable>
               </>
             )}
@@ -483,6 +507,12 @@ const styles = StyleSheet.create({
   },
   closeButton: {
     alignSelf: 'flex-start',
+  },
+  pickButtonsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: Spacing.three,
   },
   button: {
     paddingHorizontal: Spacing.four,
