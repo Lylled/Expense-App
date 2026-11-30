@@ -111,6 +111,8 @@ export default function BudgetsScreen() {
     );
 
     if (existing) {
+      // startEditingBudget only sets form state - nothing async or side-effecting.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       startEditingBudget(existing);
     } else {
       setFormCategoryId(categoryId);

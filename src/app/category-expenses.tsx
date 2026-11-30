@@ -21,10 +21,6 @@ export default function CategoryExpensesScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
 
-  useEffect(() => {
-    fetchExpenses();
-  }, [categoryId]);
-
   async function fetchExpenses() {
     setIsLoading(true);
     setErrorMessage('');
@@ -54,6 +50,11 @@ export default function CategoryExpensesScreen() {
     else setExpenses(data ?? []);
     setIsLoading(false);
   }
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchExpenses();
+  }, [categoryId]);
 
   const total = expenses.reduce((sum, expense) => sum + expense.amount, 0);
 

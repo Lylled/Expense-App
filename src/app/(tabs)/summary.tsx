@@ -127,6 +127,10 @@ export default function SummaryScreen() {
   }, [range, periodKind]);
 
   useEffect(() => {
+    // Refetches when the chosen period/range changes while already focused -
+    // useFocusEffect below only covers mount and refocus, not an in-place
+    // period change.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchExpenses();
   }, [fetchExpenses]);
 
