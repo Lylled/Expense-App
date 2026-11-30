@@ -47,7 +47,8 @@
           "photosPermission": "Sovellus tallentaa kuitin kuvan puhelimen kuviin, jos valitset niin Asetukset-välilehdeltä",
           "savePhotosPermission": "Sovellus tallentaa kuitin kuvan puhelimen kuviin, jos valitset niin Asetukset-välilehdeltä"
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

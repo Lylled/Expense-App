@@ -11,7 +11,9 @@ import { MaxContentWidth, Spacing, TextFieldStyle, WebTabBarClearance, inputColo
 import { useTheme } from '@/hooks/use-theme';
 import { budgetPeriodKindFor, fetchBudgets, findBudget, type Budget } from '@/lib/budgets';
 import { fetchCategories, groupByParent, type Category } from '@/lib/categories';
+import { expensesToCsv } from '@/lib/csv-export';
 import { formatAmount, isoDateToFinnish, parseFinnishDate, type ExpenseWithCategory } from '@/lib/expenses';
+import { saveTextFile } from '@/lib/export-file';
 import {
   countDaysInRange,
   elapsedPercentage,
@@ -52,6 +54,7 @@ export default function SummaryScreen() {
   );
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isExporting, setIsExporting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   const grouped = useMemo(() => groupByParent(categories), [categories]);
@@ -142,9 +145,10 @@ export default function SummaryScreen() {
     }, [fetchCategoriesList, fetchExpenses, fetchBudgetsList])
   );
 
-  const { total, previousTotal, breakdown, topExpenses } = useMemo(() => {
+  const { total, previousTotal, breakdown, topExpenses, scopedExpenses } = useMemo(() => {
     const scopedExpenses = expensesInScope(grouped, expenses, scopeCategoryId);
     return {
+      scopedExpenses,
       total: scopedExpenses.reduce((sum, expense) => sum + expense.amount, 0),
       previousTotal: totalForScope(grouped, previousExpenses, scopeCategoryId),
       breakdown: buildBreakdown(grouped, expenses, scopeCategoryId),
@@ -169,6 +173,21 @@ export default function SummaryScreen() {
   const budgetSpentPercentage = budget ? (total / budget.amount) * 100 : null;
   const budgetElapsedPercentage =
     range && budgetPeriodKind === 'month' ? elapsedPercentage(range) : null;
+
+  async function handleExportCsv() {
+    if (!range) return;
+
+    setIsExporting(true);
+    setErrorMessage('');
+    try {
+      const periodPart = periodKind === 'allTime' ? 'kaikki' : `${range.startIso}_${range.endIso}`;
+      await saveTextFile(`menot_${periodPart}.csv`, expensesToCsv(scopedExpenses), 'text/csv');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Vienti epäonnistui.');
+    } finally {
+      setIsExporting(false);
+    }
+  }
 
   return (
     <ThemedView style={styles.container}>
@@ -265,6 +284,17 @@ export default function SummaryScreen() {
                   </ThemedText>
                 )}
               </ThemedView>
+
+              {scopedExpenses.length > 0 && (
+                <Pressable
+                  onPress={handleExportCsv}
+                  disabled={isExporting}
+                  style={({ pressed }) => pressed && styles.pressed}>
+                  <ThemedView type="backgroundElement" style={styles.exportButton}>
+                    <ThemedText type="link">{isExporting ? 'Viedään…' : 'Vie CSV'}</ThemedText>
+                  </ThemedView>
+                </Pressable>
+              )}
 
               {budgetPeriodKind && (
                 <Pressable
@@ -413,6 +443,15 @@ const styles = StyleSheet.create({
   },
   centerText: {
     textAlign: 'center',
+  },
+  pressed: {
+    opacity: 0.7,
+  },
+  exportButton: {
+    alignSelf: 'center',
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    borderRadius: Spacing.five,
   },
   periodNavRow: {
     flexDirection: 'row',
