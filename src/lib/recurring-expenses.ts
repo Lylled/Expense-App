@@ -1,3 +1,4 @@
+import { todayAsIsoDate } from '@/lib/expenses';
 import { supabase } from '@/lib/supabase';
 
 export type RecurringFrequency = 'weekly' | 'monthly' | 'yearly';
@@ -28,11 +29,6 @@ export type RecurringExpense = {
 // plain calendar dates with no timezone attached, so mixing in UTC-based
 // arithmetic here could shift "today" by a day depending on the user's
 // timezone and the time of day.
-function todayIso(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
-
 function addPeriod(isoDate: string, frequency: RecurringFrequency): string {
   const [year, month, day] = isoDate.split('-').map(Number);
   const date = new Date(year, month - 1, day);
@@ -49,7 +45,7 @@ function addPeriod(isoDate: string, frequency: RecurringFrequency): string {
 const GENERATION_HORIZON_MONTHS = 24;
 
 function horizonIso(): string {
-  const [year, month, day] = todayIso().split('-').map(Number);
+  const [year, month, day] = todayAsIsoDate().split('-').map(Number);
   const date = new Date(year, month - 1, day);
   date.setMonth(date.getMonth() + GENERATION_HORIZON_MONTHS);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;

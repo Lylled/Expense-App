@@ -21,6 +21,7 @@ import {
   isoDateToFinnish,
   parseFinnishDate,
   todayAsFinnishDate,
+  todayAsIsoDate,
   type ExpenseWithCategory,
 } from '@/lib/expenses';
 import {
@@ -108,6 +109,17 @@ export default function ExpensesScreen() {
   }
 
   const grouped = useMemo(() => groupByParent(categories), [categories]);
+
+  // Expenses are fetched in full (including recurring occurrences
+  // materialized up to 24 months ahead, so Koosteet can show them once that
+  // future month comes into view) - but the Menot list itself should only
+  // show what's actually happened so far, not clutter up with next year's
+  // rent. `expenses` (unfiltered) stays around for the editId-from-Koosteet
+  // lookup above, which does need to find a future occurrence.
+  const visibleExpenses = useMemo(() => {
+    const today = todayAsIsoDate();
+    return expenses.filter((expense) => expense.expense_date <= today);
+  }, [expenses]);
 
   function resetForm() {
     setAmount('');
@@ -333,7 +345,7 @@ export default function ExpensesScreen() {
           <ActivityIndicator />
         ) : (
           <FlatList
-            data={expenses}
+            data={visibleExpenses}
             keyExtractor={(item) => item.id}
             contentContainerStyle={sharedStyles.listContent}
             ListEmptyComponent={

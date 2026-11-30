@@ -23,6 +23,13 @@ export function todayAsFinnishDate(): string {
   return `${day}.${month}.${now.getFullYear()}`;
 }
 
+/** Today as an ISO "YYYY-MM-DD" date, using local calendar date components
+ * (no UTC conversion - see recurring-expenses.ts for why that matters). */
+export function todayAsIsoDate(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
 /** Parses a "pp.kk.vvvv" string into an ISO "YYYY-MM-DD" date, or null if invalid. */
 export function parseFinnishDate(value: string): string | null {
   const match = value.trim().match(DATE_INPUT_PATTERN);
