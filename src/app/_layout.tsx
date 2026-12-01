@@ -4,6 +4,7 @@ import type { PropsWithChildren } from 'react';
 
 import { AlertHost } from '@/components/alert-host';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import { AppLockGate } from '@/components/app-lock-gate';
 import { AuthProvider, useAuth } from '@/hooks/use-auth';
 import { ThemePreferenceProvider, useThemePreference } from '@/hooks/use-theme-preference';
 
@@ -26,6 +27,7 @@ function RootNavigator() {
         <Stack.Screen name="settings-profile" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings-theme" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings-receipts" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="settings-security" options={{ presentation: 'modal' }} />
         <Stack.Screen name="budgets" options={{ presentation: 'modal' }} />
       </Stack.Protected>
     </Stack>
@@ -45,7 +47,9 @@ export default function RootLayout() {
       <AuthProvider>
         <NavigationTheme>
           <AnimatedSplashOverlay />
-          <RootNavigator />
+          <AppLockGate>
+            <RootNavigator />
+          </AppLockGate>
           <AlertHost />
         </NavigationTheme>
       </AuthProvider>

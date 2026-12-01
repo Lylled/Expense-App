@@ -11,6 +11,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { translateAuthError } from '@/lib/auth-errors';
+import { checkPasswordBreached } from '@/lib/password-breach';
 
 export default function RegisterScreen() {
   const { signUp } = useAuth();
@@ -30,6 +31,16 @@ export default function RegisterScreen() {
     }
 
     setIsSubmitting(true);
+
+    const breachResult = await checkPasswordBreached(password);
+    if (breachResult.status === 'checked' && breachResult.breached) {
+      setIsSubmitting(false);
+      setErrorMessage(
+        `Tämä salasana on esiintynyt tietovuodoissa (${breachResult.count} kertaa) - valitse toinen salasana.`
+      );
+      return;
+    }
+
     const { error, needsEmailConfirmation } = await signUp(email.trim(), password);
     setIsSubmitting(false);
 

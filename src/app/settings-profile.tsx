@@ -10,6 +10,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { alert } from '@/lib/alert';
 import { describeFunctionError } from '@/lib/edge-functions';
+import { checkPasswordBreached } from '@/lib/password-breach';
 import { supabase } from '@/lib/supabase';
 
 export default function SettingsProfileScreen() {
@@ -42,6 +43,16 @@ export default function SettingsProfileScreen() {
     }
 
     setIsChangingPassword(true);
+
+    const breachResult = await checkPasswordBreached(newPassword);
+    if (breachResult.status === 'checked' && breachResult.breached) {
+      setIsChangingPassword(false);
+      setPasswordMessage(
+        `Tämä salasana on esiintynyt tietovuodoissa (${breachResult.count} kertaa) - valitse toinen salasana.`
+      );
+      return;
+    }
+
 
     const { error: reauthError } = await supabase.auth.signInWithPassword({
       email: session.user.email,
