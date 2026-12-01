@@ -42,6 +42,10 @@ type ReviewItem = {
   checked: boolean;
 };
 
+function hasCategoryId(item: ReviewItem): item is ReviewItem & { categoryId: string } {
+  return item.categoryId !== null;
+}
+
 export default function ReceiptScanScreen() {
   const { session } = useAuth();
   const theme = useTheme();
@@ -213,7 +217,7 @@ export default function ReceiptScanScreen() {
       return;
     }
 
-    if (items.some((item) => !item.categoryId)) {
+    if (!items.every(hasCategoryId)) {
       setErrorMessage('Valitse luokka jokaiselle riville.');
       return;
     }

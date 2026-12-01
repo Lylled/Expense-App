@@ -1,0 +1,184 @@
+// Hand-written to match supabase/sql/*.sql (no CLI/project access from this
+// environment to run `supabase gen types typescript`). Keep in sync with the
+// migrations when the schema changes. Shaped the same way the real
+// generator output is (Row/Insert/Update/Relationships per table, empty
+// Views/Functions) so it's a drop-in replacement if real codegen is wired
+// up later - postgrest-js's GenericTable/GenericSchema require exactly this
+// shape, not just Row/Insert/Update, for the generic to resolve at all.
+export type Database = {
+  public: {
+    Tables: {
+      categories: {
+        Row: {
+          id: string;
+          user_id: string;
+          parent_id: string | null;
+          name: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          parent_id?: string | null;
+          name: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          parent_id?: string | null;
+          name?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'categories_parent_id_fkey';
+            columns: ['parent_id'];
+            isOneToOne: false;
+            referencedRelation: 'categories';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      expenses: {
+        Row: {
+          id: string;
+          user_id: string;
+          category_id: string;
+          amount: number;
+          description: string | null;
+          expense_date: string;
+          created_at: string;
+          receipt_photo_uri: string | null;
+          recurring_expense_id: string | null;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          category_id: string;
+          amount: number;
+          description?: string | null;
+          expense_date?: string;
+          created_at?: string;
+          receipt_photo_uri?: string | null;
+          recurring_expense_id?: string | null;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          category_id?: string;
+          amount?: number;
+          description?: string | null;
+          expense_date?: string;
+          created_at?: string;
+          receipt_photo_uri?: string | null;
+          recurring_expense_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'expenses_category_id_fkey';
+            columns: ['category_id'];
+            isOneToOne: false;
+            referencedRelation: 'categories';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'expenses_recurring_expense_id_fkey';
+            columns: ['recurring_expense_id'];
+            isOneToOne: false;
+            referencedRelation: 'recurring_expenses';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      budgets: {
+        Row: {
+          id: string;
+          user_id: string;
+          category_id: string | null;
+          period_kind: 'month' | 'all_time';
+          amount: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          category_id?: string | null;
+          period_kind?: 'month' | 'all_time';
+          amount: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          category_id?: string | null;
+          period_kind?: 'month' | 'all_time';
+          amount?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'budgets_category_id_fkey';
+            columns: ['category_id'];
+            isOneToOne: false;
+            referencedRelation: 'categories';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      recurring_expenses: {
+        Row: {
+          id: string;
+          user_id: string;
+          category_id: string;
+          amount: number;
+          description: string | null;
+          frequency: 'weekly' | 'monthly' | 'yearly';
+          start_date: string;
+          end_date: string | null;
+          last_generated_date: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          category_id: string;
+          amount: number;
+          description?: string | null;
+          frequency?: 'weekly' | 'monthly' | 'yearly';
+          start_date: string;
+          end_date?: string | null;
+          last_generated_date: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          category_id?: string;
+          amount?: number;
+          description?: string | null;
+          frequency?: 'weekly' | 'monthly' | 'yearly';
+          start_date?: string;
+          end_date?: string | null;
+          last_generated_date?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'recurring_expenses_category_id_fkey';
+            columns: ['category_id'];
+            isOneToOne: false;
+            referencedRelation: 'categories';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+    };
+    Views: {
+      [_ in never]: never;
+    };
+    Functions: {
+      [_ in never]: never;
+    };
+  };
+};

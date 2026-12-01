@@ -1,7 +1,9 @@
+import type { Database } from '@/lib/database.types';
 import { todayAsIsoDate } from '@/lib/expenses';
 import { supabase } from '@/lib/supabase';
 
-export type RecurringFrequency = 'weekly' | 'monthly' | 'yearly';
+export type RecurringExpense = Database['public']['Tables']['recurring_expenses']['Row'];
+export type RecurringFrequency = RecurringExpense['frequency'];
 
 export const RECURRING_FREQUENCIES: readonly RecurringFrequency[] = ['weekly', 'monthly', 'yearly'];
 
@@ -9,19 +11,6 @@ export const RECURRING_FREQUENCY_LABELS: Record<RecurringFrequency, string> = {
   weekly: 'Viikoittain',
   monthly: 'Kuukausittain',
   yearly: 'Vuosittain',
-};
-
-export type RecurringExpense = {
-  id: string;
-  user_id: string;
-  category_id: string;
-  amount: number;
-  description: string | null;
-  frequency: RecurringFrequency;
-  start_date: string;
-  end_date: string | null;
-  last_generated_date: string;
-  created_at: string;
 };
 
 // Local-calendar date math throughout (no UTC conversions): expense_date
@@ -140,7 +129,7 @@ export async function createRecurringExpense(values: NewRecurringExpense): Promi
   // first occurrence) already succeeded above. syncRecurringExpenses runs
   // on every Menot open and retries materializing future occurrences if
   // this fails.
-  await materializeUpcomingOccurrences(series as RecurringExpense);
+  await materializeUpcomingOccurrences(series);
   return null;
 }
 
@@ -160,7 +149,7 @@ export async function syncRecurringExpenses(userId: string): Promise<void> {
     .eq('user_id', userId)
     .lt('last_generated_date', horizon);
 
-  const series = (data ?? []) as RecurringExpense[];
+  const series = data ?? [];
   for (const item of series) {
     const error = await materializeUpcomingOccurrences(item);
     // Non-fatal and silent by design - this is a background top-up, and a
@@ -222,7 +211,7 @@ export async function splitRecurringSeries(
 
   // Non-fatal, same reasoning as createRecurringExpense - the split itself
   // (closing the old series, creating the new one) already succeeded.
-  await materializeUpcomingOccurrences(newSeries as RecurringExpense);
+  await materializeUpcomingOccurrences(newSeries);
   return { newSeriesId: newSeries.id, error: null };
 }
 

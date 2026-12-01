@@ -1,14 +1,6 @@
-export type Expense = {
-  id: string;
-  user_id: string;
-  category_id: string;
-  amount: number;
-  description: string | null;
-  expense_date: string;
-  created_at: string;
-  receipt_photo_uri: string | null;
-  recurring_expense_id: string | null;
-};
+import type { Database } from '@/lib/database.types';
+
+export type Expense = Database['public']['Tables']['expenses']['Row'];
 
 export type ExpenseWithCategory = Expense & {
   category: { name: string } | null;
