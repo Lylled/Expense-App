@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ChangePasswordForm } from '@/components/change-password-form';
 import { Checkbox } from '@/components/checkbox';
 import { PinSetupForm } from '@/components/pin-setup-form';
 import { ThemedText } from '@/components/themed-text';
@@ -20,7 +21,14 @@ import {
   verifyPin,
 } from '@/lib/app-lock';
 
-type Status = 'loading' | 'off' | 'settingUp' | 'on' | 'disabling';
+type Status = 'loading' | 'off' | 'settingUp' | 'on' | 'authenticating' | 'changingPin';
+type PendingAction = 'toggleBiometrics' | 'changePin' | 'disable';
+
+const PENDING_ACTION_PROMPTS: Record<PendingAction, string> = {
+  toggleBiometrics: 'Vahvista Face ID/sormenjälki-asetuksen muutos',
+  changePin: 'Vahvista PIN-koodin vaihto',
+  disable: 'Vahvista lukituksen poisto',
+};
 
 export default function SettingsSecurityScreen() {
   const theme = useTheme();
@@ -28,8 +36,9 @@ export default function SettingsSecurityScreen() {
   const [hasBiometrics, setHasBiometrics] = useState(false);
   const [biometricsEnabled, setBiometricsEnabledState] = useState(true);
 
-  const [disablePin, setDisablePin] = useState('');
-  const [disableError, setDisableError] = useState('');
+  const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
+  const [authPin, setAuthPin] = useState('');
+  const [authError, setAuthError] = useState('');
   const [isVerifying, setIsVerifying] = useState(false);
 
   useEffect(() => {
@@ -52,133 +61,187 @@ export default function SettingsSecurityScreen() {
     setStatus('on');
   }
 
-  async function handleToggleBiometrics() {
-    const next = !biometricsEnabled;
-    await setBiometricsEnabled(next);
-    setBiometricsEnabledState(next);
+  // Every change here (toggling biometrics, changing the PIN, disabling the
+  // lock) goes through this same re-authentication gate first - nobody
+  // should be able to weaken the lock just by having the phone unlocked and
+  // Asetukset open.
+  function requestAuthFor(action: PendingAction) {
+    setPendingAction(action);
+    setAuthPin('');
+    setAuthError('');
+    setStatus('authenticating');
   }
 
-  async function handleConfirmDisable() {
-    setDisableError('');
-    setIsVerifying(true);
-    const correct = await verifyPin(disablePin);
-    setIsVerifying(false);
-    if (!correct) {
-      setDisableError('Väärä PIN-koodi.');
-      return;
-    }
-    await disableAppLock();
-    setDisablePin('');
-    setStatus('off');
-  }
-
-  async function handleDisableWithBiometrics() {
-    const success = await authenticateWithBiometrics('Vahvista lukituksen poisto');
-    if (success) {
+  async function runPendingAction(action: PendingAction) {
+    if (action === 'toggleBiometrics') {
+      const next = !biometricsEnabled;
+      await setBiometricsEnabled(next);
+      setBiometricsEnabledState(next);
+      setStatus('on');
+    } else if (action === 'changePin') {
+      setStatus('changingPin');
+    } else {
       await disableAppLock();
       setStatus('off');
     }
   }
 
+  async function handleAuthWithPin() {
+    if (!pendingAction) return;
+    setAuthError('');
+    setIsVerifying(true);
+    const correct = await verifyPin(authPin);
+    setIsVerifying(false);
+    if (!correct) {
+      setAuthError('Väärä PIN-koodi.');
+      return;
+    }
+    await runPendingAction(pendingAction);
+  }
+
+  async function handleAuthWithBiometrics() {
+    if (!pendingAction) return;
+    const success = await authenticateWithBiometrics(PENDING_ACTION_PROMPTS[pendingAction]);
+    if (success) await runPendingAction(pendingAction);
+  }
+
+  async function handleChangePin(pin: string) {
+    await setPin(pin);
+    setStatus('on');
+  }
+
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <Pressable onPress={() => router.back()} style={styles.closeButton} hitSlop={Spacing.two}>
-          <ThemedText type="link">Sulje</ThemedText>
-        </Pressable>
+        <ScrollView contentContainerStyle={styles.scroll}>
+          <Pressable onPress={() => router.back()} style={styles.closeButton} hitSlop={Spacing.two}>
+            <ThemedText type="link">Sulje</ThemedText>
+          </Pressable>
 
-        <ThemedText type="title" style={styles.title}>
-          Lukitus
-        </ThemedText>
+          <ThemedText type="title" style={styles.title}>
+            Lukitus
+          </ThemedText>
 
-        {status === 'loading' && <ActivityIndicator />}
+          {status === 'loading' && <ActivityIndicator />}
 
-        {status === 'off' && (
-          <ThemedView type="backgroundElement" style={styles.section}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Vaadi PIN-koodi (ja Face ID/sormenjälki jos laitteessasi on sellainen käytössä) sovelluksen
-              avaamiseen.
-            </ThemedText>
-            <Pressable
-              style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
-              onPress={() => setStatus('settingUp')}>
-              <ThemedText type="smallBold">Ota lukitus käyttöön</ThemedText>
-            </Pressable>
-          </ThemedView>
-        )}
-
-        {status === 'settingUp' && (
-          <ThemedView type="backgroundElement" style={styles.section}>
-            <ThemedText type="smallBold">Aseta PIN-koodi</ThemedText>
-            <PinSetupForm onSave={handleSavePin} onCancel={() => setStatus('off')} />
-          </ThemedView>
-        )}
-
-        {status === 'on' && (
-          <ThemedView type="backgroundElement" style={styles.section}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Lukitus on käytössä.
-            </ThemedText>
-
-            {hasBiometrics && (
-              <Pressable onPress={handleToggleBiometrics} style={styles.checkboxRow}>
-                <Checkbox checked={biometricsEnabled} onToggle={handleToggleBiometrics} />
-                <ThemedText type="small">Käytä Face ID:tä / sormenjälkeä</ThemedText>
-              </Pressable>
-            )}
-
-            <Pressable
-              style={[styles.button, styles.destructiveButton]}
-              onPress={() => setStatus('disabling')}>
-              <ThemedText type="smallBold" style={styles.destructiveButtonText}>
-                Poista lukitus käytöstä
+          {status === 'off' && (
+            <ThemedView type="backgroundElement" style={styles.section}>
+              <ThemedText type="small" themeColor="textSecondary">
+                Vaadi PIN-koodi (ja Face ID/sormenjälki jos laitteessasi on sellainen käytössä)
+                sovelluksen avaamiseen.
               </ThemedText>
-            </Pressable>
-          </ThemedView>
-        )}
-
-        {status === 'disabling' && (
-          <ThemedView type="backgroundElement" style={styles.section}>
-            <ThemedText type="smallBold">Vahvista PIN-koodilla poistaaksesi lukituksen</ThemedText>
-            {hasBiometrics && biometricsEnabled && (
               <Pressable
                 style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
-                onPress={handleDisableWithBiometrics}>
-                <ThemedText type="smallBold">Vahvista Face ID:llä / sormenjäljellä</ThemedText>
+                onPress={() => setStatus('settingUp')}>
+                <ThemedText type="smallBold">Ota lukitus käyttöön</ThemedText>
               </Pressable>
-            )}
-            <TextInput
-              style={[TextFieldStyle, inputColors(theme)]}
-              placeholder="PIN-koodi"
-              placeholderTextColor="#8A8A8E"
-              keyboardType="number-pad"
-              secureTextEntry
-              value={disablePin}
-              onChangeText={setDisablePin}
-              onSubmitEditing={handleConfirmDisable}
-              editable={!isVerifying}
-            />
-            {disableError !== '' && <ThemedText type="small">{disableError}</ThemedText>}
-            <View style={styles.formActions}>
+            </ThemedView>
+          )}
+
+          {status === 'settingUp' && (
+            <ThemedView type="backgroundElement" style={styles.section}>
+              <ThemedText type="smallBold">Aseta PIN-koodi</ThemedText>
+              <PinSetupForm onSave={handleSavePin} onCancel={() => setStatus('off')} />
+            </ThemedView>
+          )}
+
+          {status === 'on' && (
+            <ThemedView type="backgroundElement" style={styles.section}>
+              <ThemedText type="small" themeColor="textSecondary">
+                Lukitus on käytössä.
+              </ThemedText>
+
+              {hasBiometrics && (
+                <Pressable
+                  onPress={() => requestAuthFor('toggleBiometrics')}
+                  style={styles.checkboxRow}>
+                  <Checkbox
+                    checked={biometricsEnabled}
+                    onToggle={() => requestAuthFor('toggleBiometrics')}
+                  />
+                  <ThemedText type="small">Käytä Face ID:tä / sormenjälkeä</ThemedText>
+                </Pressable>
+              )}
+
+              <Pressable
+                style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
+                onPress={() => requestAuthFor('changePin')}>
+                <ThemedText type="smallBold">Vaihda PIN-koodi</ThemedText>
+              </Pressable>
+
               <Pressable
                 style={[styles.button, styles.destructiveButton]}
-                onPress={handleConfirmDisable}
-                disabled={isVerifying || !disablePin}>
+                onPress={() => requestAuthFor('disable')}>
                 <ThemedText type="smallBold" style={styles.destructiveButtonText}>
-                  {isVerifying ? 'Tarkistetaan…' : 'Poista lukitus'}
+                  Poista lukitus käytöstä
                 </ThemedText>
               </Pressable>
-              <Pressable
-                onPress={() => {
-                  setStatus('on');
-                  setDisablePin('');
-                  setDisableError('');
-                }}>
-                <ThemedText type="small">Peruuta</ThemedText>
-              </Pressable>
-            </View>
-          </ThemedView>
-        )}
+            </ThemedView>
+          )}
+
+          {status === 'authenticating' && pendingAction && (
+            <ThemedView type="backgroundElement" style={styles.section}>
+              <ThemedText type="smallBold">{PENDING_ACTION_PROMPTS[pendingAction]}</ThemedText>
+              {hasBiometrics && biometricsEnabled && (
+                <Pressable
+                  style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
+                  onPress={handleAuthWithBiometrics}>
+                  <ThemedText type="smallBold">Vahvista Face ID:llä / sormenjäljellä</ThemedText>
+                </Pressable>
+              )}
+              <TextInput
+                style={[TextFieldStyle, inputColors(theme)]}
+                placeholder="PIN-koodi"
+                placeholderTextColor="#8A8A8E"
+                keyboardType="number-pad"
+                secureTextEntry
+                value={authPin}
+                onChangeText={setAuthPin}
+                onSubmitEditing={handleAuthWithPin}
+                editable={!isVerifying}
+              />
+              {authError !== '' && <ThemedText type="small">{authError}</ThemedText>}
+              <View style={styles.formActions}>
+                <Pressable
+                  style={[
+                    styles.button,
+                    pendingAction === 'disable'
+                      ? styles.destructiveButton
+                      : { backgroundColor: theme.backgroundSelected },
+                  ]}
+                  onPress={handleAuthWithPin}
+                  disabled={isVerifying || !authPin}>
+                  <ThemedText
+                    type="smallBold"
+                    style={pendingAction === 'disable' ? styles.destructiveButtonText : undefined}>
+                    {isVerifying ? 'Tarkistetaan…' : 'Vahvista'}
+                  </ThemedText>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    setStatus('on');
+                    setPendingAction(null);
+                  }}>
+                  <ThemedText type="small">Peruuta</ThemedText>
+                </Pressable>
+              </View>
+            </ThemedView>
+          )}
+
+          {status === 'changingPin' && (
+            <ThemedView type="backgroundElement" style={styles.section}>
+              <ThemedText type="smallBold">Aseta uusi PIN-koodi</ThemedText>
+              <PinSetupForm onSave={handleChangePin} onCancel={() => setStatus('on')} saveLabel="Vaihda" />
+            </ThemedView>
+          )}
+
+          {(status === 'off' || status === 'on') && (
+            <ThemedView type="backgroundElement" style={styles.section}>
+              <ThemedText type="smallBold">Vaihda salasana</ThemedText>
+              <ChangePasswordForm />
+            </ThemedView>
+          )}
+        </ScrollView>
       </SafeAreaView>
     </ThemedView>
   );
@@ -192,7 +255,13 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
+  },
+  // Full width (not centered) so the ScrollView measures its web scrollbar
+  // against the real viewport edge; alignSelf/maxWidth below centers its
+  // contents within that full-width scroll area instead.
+  scroll: {
     gap: Spacing.three,
+    paddingBottom: Spacing.six,
     alignSelf: 'center',
     maxWidth: MaxContentWidth,
     width: '100%',
