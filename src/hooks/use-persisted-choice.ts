@@ -15,7 +15,9 @@ export function usePersistedChoice<T extends string>(
     AsyncStorage.getItem(storageKey).then((stored) => {
       if (stored && (validValues as readonly string[]).includes(stored)) setValue(stored as T);
     });
-  }, [storageKey]);
+    // Every call site passes a module-level constant array for validValues,
+    // so this is safe to depend on without re-running on every render.
+  }, [storageKey, validValues]);
 
   function update(next: T) {
     setValue(next);
