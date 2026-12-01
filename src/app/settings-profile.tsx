@@ -120,6 +120,7 @@ export default function SettingsProfileScreen() {
               secureTextEntry
               value={currentPassword}
               onChangeText={setCurrentPassword}
+              onSubmitEditing={() => !isChangingPassword && handleChangePassword()}
             />
             <TextInput
               style={[TextFieldStyle, inputColors(theme)]}
@@ -128,6 +129,7 @@ export default function SettingsProfileScreen() {
               secureTextEntry
               value={newPassword}
               onChangeText={setNewPassword}
+              onSubmitEditing={() => !isChangingPassword && handleChangePassword()}
             />
             <TextInput
               style={[TextFieldStyle, inputColors(theme)]}
@@ -136,6 +138,7 @@ export default function SettingsProfileScreen() {
               secureTextEntry
               value={confirmPassword}
               onChangeText={setConfirmPassword}
+              onSubmitEditing={() => !isChangingPassword && handleChangePassword()}
             />
             {passwordMessage !== '' && <ThemedText type="small">{passwordMessage}</ThemedText>}
             <Pressable

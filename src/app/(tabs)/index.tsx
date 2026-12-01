@@ -385,6 +385,7 @@ export default function ExpensesScreen() {
               keyboardType="decimal-pad"
               value={amount}
               onChangeText={setAmount}
+              onSubmitEditing={handleSubmit}
             />
             <TextInput
               style={[TextFieldStyle, inputColors(theme)]}
@@ -392,6 +393,7 @@ export default function ExpensesScreen() {
               placeholderTextColor="#8A8A8E"
               value={description}
               onChangeText={setDescription}
+              onSubmitEditing={handleSubmit}
             />
 
             <Pressable onPress={() => setIsDatePickerOpen(true)}>

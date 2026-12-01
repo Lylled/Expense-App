@@ -198,6 +198,7 @@ export default function BudgetsScreen() {
               keyboardType="decimal-pad"
               value={formAmountText}
               onChangeText={setFormAmountText}
+              onSubmitEditing={() => !isSaving && handleSubmit()}
             />
 
             {formMessage !== '' && <ThemedText type="small">{formMessage}</ThemedText>}

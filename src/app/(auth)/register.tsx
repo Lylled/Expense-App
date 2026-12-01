@@ -70,6 +70,7 @@ export default function RegisterScreen() {
           keyboardType="email-address"
           value={email}
           onChangeText={setEmail}
+          onSubmitEditing={() => canSubmit && handleRegister()}
         />
         <AuthPasswordField
           placeholder="Salasana"
@@ -77,6 +78,7 @@ export default function RegisterScreen() {
           autoComplete="new-password"
           value={password}
           onChangeText={setPassword}
+          onSubmitEditing={() => canSubmit && handleRegister()}
         />
         <ThemedText type="small" themeColor="textSecondary" style={styles.hintText}>
           Vähintään 6 merkkiä
@@ -87,6 +89,7 @@ export default function RegisterScreen() {
           autoComplete="new-password"
           value={confirmPassword}
           onChangeText={setConfirmPassword}
+          onSubmitEditing={() => canSubmit && handleRegister()}
         />
       </AuthForm>
 

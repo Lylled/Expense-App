@@ -38,6 +38,7 @@ export default function LoginScreen() {
           keyboardType="email-address"
           value={email}
           onChangeText={setEmail}
+          onSubmitEditing={() => canSubmit && handleLogin()}
         />
         <AuthPasswordField
           placeholder="Salasana"
@@ -45,6 +46,7 @@ export default function LoginScreen() {
           autoComplete="password"
           value={password}
           onChangeText={setPassword}
+          onSubmitEditing={() => canSubmit && handleLogin()}
         />
       </AuthForm>
 
