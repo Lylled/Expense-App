@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -6,6 +6,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { shouldOfferBiometrics } from '@/lib/app-lock';
 
 type AppLockScreenProps = {
   onUnlockWithPin: (pin: string) => Promise<boolean>;
@@ -17,6 +18,11 @@ export function AppLockScreen({ onUnlockWithPin, onRetryBiometrics }: AppLockScr
   const [pin, setPin] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [isChecking, setIsChecking] = useState(false);
+  const [showBiometricsOption, setShowBiometricsOption] = useState(false);
+
+  useEffect(() => {
+    shouldOfferBiometrics().then(setShowBiometricsOption);
+  }, []);
 
   async function handleSubmitPin() {
     if (!pin) return;
@@ -37,15 +43,19 @@ export function AppLockScreen({ onUnlockWithPin, onRetryBiometrics }: AppLockScr
           Sovellus on lukittu
         </ThemedText>
 
-        <Pressable
-          style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
-          onPress={onRetryBiometrics}>
-          <ThemedText type="smallBold">Avaa Face ID:llä / sormenjäljellä</ThemedText>
-        </Pressable>
+        {showBiometricsOption && (
+          <>
+            <Pressable
+              style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
+              onPress={onRetryBiometrics}>
+              <ThemedText type="smallBold">Avaa Face ID:llä / sormenjäljellä</ThemedText>
+            </Pressable>
 
-        <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>
-          tai PIN-koodilla
-        </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>
+              tai PIN-koodilla
+            </ThemedText>
+          </>
+        )}
 
         <TextInput
           style={[TextFieldStyle, inputColors(theme), styles.pinInput]}

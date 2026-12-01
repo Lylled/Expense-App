@@ -9,9 +9,38 @@ import * as SecureStore from 'expo-secure-store';
 
 const ENABLED_KEY = 'app-lock-enabled';
 const PIN_HASH_KEY = 'app-lock-pin-hash';
+const BIOMETRICS_ENABLED_KEY = 'app-lock-biometrics-enabled';
+const ONBOARDING_SEEN_KEY = 'app-lock-onboarding-seen';
+
+export const PIN_PATTERN = /^[0-9]{4,6}$/;
 
 export async function isAppLockEnabled(): Promise<boolean> {
   return (await AsyncStorage.getItem(ENABLED_KEY)) === 'true';
+}
+
+export async function isBiometricsEnabled(): Promise<boolean> {
+  // Defaults to true (used whenever available) until the user explicitly
+  // opts out, either during onboarding or from Asetukset.
+  return (await AsyncStorage.getItem(BIOMETRICS_ENABLED_KEY)) !== 'false';
+}
+
+export async function setBiometricsEnabled(enabled: boolean): Promise<void> {
+  await AsyncStorage.setItem(BIOMETRICS_ENABLED_KEY, enabled ? 'true' : 'false');
+}
+
+/** Whether a biometric prompt should actually be offered right now - both
+ * the user's preference and the device's own hardware/enrollment state. */
+export async function shouldOfferBiometrics(): Promise<boolean> {
+  const [preferred, available] = await Promise.all([isBiometricsEnabled(), canUseBiometrics()]);
+  return preferred && available;
+}
+
+export async function hasSeenAppLockOnboarding(): Promise<boolean> {
+  return (await AsyncStorage.getItem(ONBOARDING_SEEN_KEY)) === 'true';
+}
+
+export async function markAppLockOnboardingSeen(): Promise<void> {
+  await AsyncStorage.setItem(ONBOARDING_SEEN_KEY, 'true');
 }
 
 async function hashPin(pin: string): Promise<string> {

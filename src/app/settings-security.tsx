@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Checkbox } from '@/components/checkbox';
+import { PinSetupForm } from '@/components/pin-setup-form';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
@@ -12,48 +14,48 @@ import {
   canUseBiometrics,
   disableAppLock,
   isAppLockEnabled,
+  isBiometricsEnabled,
+  setBiometricsEnabled,
   setPin,
   verifyPin,
 } from '@/lib/app-lock';
 
 type Status = 'loading' | 'off' | 'settingUp' | 'on' | 'disabling';
 
-const PIN_PATTERN = /^[0-9]{4,6}$/;
-
 export default function SettingsSecurityScreen() {
   const theme = useTheme();
   const [status, setStatus] = useState<Status>('loading');
   const [hasBiometrics, setHasBiometrics] = useState(false);
-
-  const [newPin, setNewPin] = useState('');
-  const [confirmPin, setConfirmPin] = useState('');
-  const [setupError, setSetupError] = useState('');
+  const [biometricsEnabled, setBiometricsEnabledState] = useState(true);
 
   const [disablePin, setDisablePin] = useState('');
   const [disableError, setDisableError] = useState('');
   const [isVerifying, setIsVerifying] = useState(false);
 
   useEffect(() => {
-    Promise.all([isAppLockEnabled(), canUseBiometrics()]).then(([enabled, biometricsAvailable]) => {
-      setStatus(enabled ? 'on' : 'off');
-      setHasBiometrics(biometricsAvailable);
-    });
+    Promise.all([isAppLockEnabled(), canUseBiometrics(), isBiometricsEnabled()]).then(
+      ([enabled, biometricsAvailable, biometricsPreferred]) => {
+        setStatus(enabled ? 'on' : 'off');
+        setHasBiometrics(biometricsAvailable);
+        setBiometricsEnabledState(biometricsPreferred);
+      }
+    );
   }, []);
 
-  async function handleSavePin() {
-    setSetupError('');
-    if (!PIN_PATTERN.test(newPin)) {
-      setSetupError('PIN-koodin pitää olla 4-6 numeroa.');
-      return;
-    }
-    if (newPin !== confirmPin) {
-      setSetupError('PIN-koodit eivät täsmää.');
-      return;
-    }
-    await setPin(newPin);
-    setNewPin('');
-    setConfirmPin('');
+  async function handleSavePin(pin: string) {
+    await setPin(pin);
+    // Defaults biometrics to on the first time a PIN is set from here (the
+    // onboarding prompt sets this explicitly instead) - only matters when
+    // the hardware is actually available.
+    await setBiometricsEnabled(true);
+    setBiometricsEnabledState(true);
     setStatus('on');
+  }
+
+  async function handleToggleBiometrics() {
+    const next = !biometricsEnabled;
+    await setBiometricsEnabled(next);
+    setBiometricsEnabledState(next);
   }
 
   async function handleConfirmDisable() {
@@ -108,42 +110,7 @@ export default function SettingsSecurityScreen() {
         {status === 'settingUp' && (
           <ThemedView type="backgroundElement" style={styles.section}>
             <ThemedText type="smallBold">Aseta PIN-koodi</ThemedText>
-            <TextInput
-              style={[TextFieldStyle, inputColors(theme)]}
-              placeholder="Uusi PIN (4-6 numeroa)"
-              placeholderTextColor="#8A8A8E"
-              keyboardType="number-pad"
-              secureTextEntry
-              value={newPin}
-              onChangeText={setNewPin}
-            />
-            <TextInput
-              style={[TextFieldStyle, inputColors(theme)]}
-              placeholder="Vahvista PIN"
-              placeholderTextColor="#8A8A8E"
-              keyboardType="number-pad"
-              secureTextEntry
-              value={confirmPin}
-              onChangeText={setConfirmPin}
-              onSubmitEditing={handleSavePin}
-            />
-            {setupError !== '' && <ThemedText type="small">{setupError}</ThemedText>}
-            <View style={styles.formActions}>
-              <Pressable
-                style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
-                onPress={handleSavePin}>
-                <ThemedText type="smallBold">Tallenna</ThemedText>
-              </Pressable>
-              <Pressable
-                onPress={() => {
-                  setStatus('off');
-                  setNewPin('');
-                  setConfirmPin('');
-                  setSetupError('');
-                }}>
-                <ThemedText type="small">Peruuta</ThemedText>
-              </Pressable>
-            </View>
+            <PinSetupForm onSave={handleSavePin} onCancel={() => setStatus('off')} />
           </ThemedView>
         )}
 
@@ -152,6 +119,14 @@ export default function SettingsSecurityScreen() {
             <ThemedText type="small" themeColor="textSecondary">
               Lukitus on käytössä.
             </ThemedText>
+
+            {hasBiometrics && (
+              <Pressable onPress={handleToggleBiometrics} style={styles.checkboxRow}>
+                <Checkbox checked={biometricsEnabled} onToggle={handleToggleBiometrics} />
+                <ThemedText type="small">Käytä Face ID:tä / sormenjälkeä</ThemedText>
+              </Pressable>
+            )}
+
             <Pressable
               style={[styles.button, styles.destructiveButton]}
               onPress={() => setStatus('disabling')}>
@@ -165,7 +140,7 @@ export default function SettingsSecurityScreen() {
         {status === 'disabling' && (
           <ThemedView type="backgroundElement" style={styles.section}>
             <ThemedText type="smallBold">Vahvista PIN-koodilla poistaaksesi lukituksen</ThemedText>
-            {hasBiometrics && (
+            {hasBiometrics && biometricsEnabled && (
               <Pressable
                 style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
                 onPress={handleDisableWithBiometrics}>
@@ -249,5 +224,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
+  },
+  checkboxRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
   },
 });
