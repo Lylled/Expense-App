@@ -193,9 +193,30 @@ export default function SummaryScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ScrollView contentContainerStyle={styles.scroll}>
-          <ThemedText type="title" style={styles.title}>
-            Koosteet
-          </ThemedText>
+          <View style={styles.headerRow}>
+            <View style={styles.headerSpacer} />
+            <ThemedText type="title" style={styles.title}>
+              Koosteet
+            </ThemedText>
+            {range && !isLoading && scopedExpenses.length > 0 ? (
+              <Pressable
+                onPress={handleExportCsv}
+                disabled={isExporting}
+                hitSlop={Spacing.two}
+                accessibilityLabel="Vie CSV"
+                style={({ pressed }) => [styles.exportIconButton, pressed && styles.pressed]}>
+                {isExporting ? (
+                  <ActivityIndicator size="small" />
+                ) : (
+                  <ThemedText type="title" style={styles.exportIcon}>
+                    ↓
+                  </ThemedText>
+                )}
+              </Pressable>
+            ) : (
+              <View style={styles.headerSpacer} />
+            )}
+          </View>
 
           <SelectDropdown
             options={(Object.keys(PERIOD_LABELS) as PeriodKind[]).map((kind) => ({
@@ -284,17 +305,6 @@ export default function SummaryScreen() {
                   </ThemedText>
                 )}
               </ThemedView>
-
-              {scopedExpenses.length > 0 && (
-                <Pressable
-                  onPress={handleExportCsv}
-                  disabled={isExporting}
-                  style={({ pressed }) => pressed && styles.pressed}>
-                  <ThemedView type="backgroundElement" style={styles.exportButton}>
-                    <ThemedText type="link">{isExporting ? 'Viedään…' : 'Vie CSV'}</ThemedText>
-                  </ThemedView>
-                </Pressable>
-              )}
 
               {budgetPeriodKind && (
                 <Pressable
@@ -437,21 +447,32 @@ const styles = StyleSheet.create({
     maxWidth: MaxContentWidth,
     width: '100%',
   },
-  title: {
-    textAlign: 'center',
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     marginTop: WebTabBarClearance,
+  },
+  headerSpacer: {
+    width: 32,
+  },
+  title: {
+    flex: 1,
+    textAlign: 'center',
+  },
+  exportIconButton: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  exportIcon: {
+    fontSize: 20,
   },
   centerText: {
     textAlign: 'center',
   },
   pressed: {
     opacity: 0.7,
-  },
-  exportButton: {
-    alignSelf: 'center',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
   },
   periodNavRow: {
     flexDirection: 'row',
