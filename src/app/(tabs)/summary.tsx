@@ -235,7 +235,8 @@ export default function SummaryScreen() {
             <View style={styles.periodNavRow}>
               <Pressable
                 onPress={() => setReferenceDate((current) => shiftReferenceDate(periodKind, current, -1))}
-                hitSlop={Spacing.two}>
+                hitSlop={Spacing.two}
+                accessibilityLabel="Edellinen ajanjakso">
                 <ThemedText type="smallBold">‹</ThemedText>
               </Pressable>
               <ThemedText type="smallBold">
@@ -243,7 +244,8 @@ export default function SummaryScreen() {
               </ThemedText>
               <Pressable
                 onPress={() => setReferenceDate((current) => shiftReferenceDate(periodKind, current, 1))}
-                hitSlop={Spacing.two}>
+                hitSlop={Spacing.two}
+                accessibilityLabel="Seuraava ajanjakso">
                 <ThemedText type="smallBold">›</ThemedText>
               </Pressable>
             </View>

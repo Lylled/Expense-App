@@ -242,10 +242,16 @@ export default function BudgetsScreen() {
                     </ThemedText>
                   </View>
                   <View style={styles.budgetRowActions}>
-                    <Pressable onPress={() => startEditingBudget(budget)} hitSlop={Spacing.two}>
+                    <Pressable
+                      onPress={() => startEditingBudget(budget)}
+                      hitSlop={Spacing.two}
+                      accessibilityLabel={`Muokkaa budjettia: ${categoryLabel(budget.category_id)}`}>
                       <ThemedText type="small">✎</ThemedText>
                     </Pressable>
-                    <Pressable onPress={() => confirmDelete(budget)} hitSlop={Spacing.two}>
+                    <Pressable
+                      onPress={() => confirmDelete(budget)}
+                      hitSlop={Spacing.two}
+                      accessibilityLabel={`Poista budjetti: ${categoryLabel(budget.category_id)}`}>
                       <ThemedText type="small" themeColor="textSecondary">
                         ✕
                       </ThemedText>

@@ -1,5 +1,4 @@
 import { Image } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -23,9 +22,14 @@ import { useAuth } from '@/hooks/use-auth';
 import { usePersistedChoice } from '@/hooks/use-persisted-choice';
 import { useTheme } from '@/hooks/use-theme';
 import { fetchCategories, groupByParent, type Category } from '@/lib/categories';
-import { describeFunctionError } from '@/lib/edge-functions';
 import { parseAmountInput, parseFinnishDate, todayAsFinnishDate } from '@/lib/expenses';
 import { RECEIPT_STORAGE_MODES, RECEIPT_STORAGE_STORAGE_KEY, saveReceiptPhoto } from '@/lib/receipt-storage';
+import {
+  fetchRecentExpenseHistory,
+  pickReceiptImage,
+  recognizeReceipt,
+  type HistoryEntry,
+} from '@/lib/receipt-scan';
 import { supabase } from '@/lib/supabase';
 
 type Status = 'idle' | 'scanning' | 'recognizing' | 'reviewing' | 'saving' | 'error';
@@ -37,33 +41,6 @@ type ReviewItem = {
   categoryId: string | null;
   checked: boolean;
 };
-
-type AiParsedReceipt = {
-  storeName: string | null;
-  date: string | null;
-  items: { name: string; price: number; suggestedCategoryId?: string | null }[];
-  total: number | null;
-};
-
-type HistoryEntry = { description: string; categoryId: string };
-
-// Keeps only the most recent entry per distinct product description (the AI
-// prompt weighs these as precedent for category suggestions), capped so the
-// prompt doesn't grow unbounded as the user's expense history grows.
-function dedupeHistory(rows: { description: string | null; category_id: string }[]): HistoryEntry[] {
-  const seen = new Set<string>();
-  const result: HistoryEntry[] = [];
-  for (const row of rows) {
-    const description = row.description?.trim();
-    if (!description) continue;
-    const key = description.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    result.push({ description, categoryId: row.category_id });
-    if (result.length >= 150) break;
-  }
-  return result;
-}
 
 export default function ReceiptScanScreen() {
   const { session } = useAuth();
@@ -86,112 +63,80 @@ export default function ReceiptScanScreen() {
   const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
-    Promise.all([
-      fetchCategories(),
-      // Recent purchases, newest first - sent along with the scan so the AI
-      // can suggest "same product -> same category as last time" (see
-      // dedupeHistory), weighed above guessing from category names alone.
-      supabase
-        .from('expenses')
-        .select('description, category_id')
-        .order('created_at', { ascending: false })
-        .limit(500),
-    ]).then(([categoriesResult, expensesResult]) => {
-      if (categoriesResult.error) setErrorMessage(categoriesResult.error);
-      else setCategories(categoriesResult.data);
+    // Recent purchases, newest first - sent along with the scan so the AI
+    // can suggest "same product -> same category as last time", weighed
+    // above guessing from category names alone.
+    Promise.all([fetchCategories(), fetchRecentExpenseHistory()]).then(
+      ([categoriesResult, historyResult]) => {
+        if (categoriesResult.error) setErrorMessage(categoriesResult.error);
+        else setCategories(categoriesResult.data);
 
-      if (expensesResult.error) setErrorMessage(expensesResult.error.message);
-      else setHistory(dedupeHistory(expensesResult.data ?? []));
-    });
+        if (historyResult.error) setErrorMessage(historyResult.error);
+        else setHistory(historyResult.data);
+      }
+    );
   }, []);
 
   const grouped = useMemo(() => groupByParent(categories), [categories]);
 
   async function handlePickImage(source: 'camera' | 'library') {
-    try {
-      setStatus('scanning');
+    setStatus('scanning');
 
-      if (source === 'camera') {
-        const permission = await ImagePicker.requestCameraPermissionsAsync();
-        if (!permission.granted) {
-          setErrorMessage('Kameran käyttöoikeus puuttuu.');
-          setStatus('error');
-          return;
-        }
-      }
-
-      // A plain photo, not a cropped/deskewed scan: the AI model reads the
-      // whole image directly and copes with background and skew far better
-      // than the old OCR + row-reconstruction pipeline did, so the document
-      // scanner's slower edge-detection UI isn't worth it anymore.
-      const result =
-        source === 'camera'
-          ? await ImagePicker.launchCameraAsync({ quality: 0.8, base64: true })
-          : await ImagePicker.launchImageLibraryAsync({
-              mediaTypes: ['images'],
-              quality: 0.8,
-              base64: true,
-            });
-
-      if (result.canceled || !result.assets.length) {
-        setStatus('idle');
-        return;
-      }
-
-      const asset = result.assets[0];
-      if (!asset.base64) {
-        setErrorMessage('Kuvan lukeminen epäonnistui.');
-        setStatus('error');
-        return;
-      }
-
-      setPhotoUri(asset.uri);
-      setStatus('recognizing');
-
-      // Kept independent of whether the AI read below succeeds - the user's
-      // storage preference is about keeping a copy of the photo itself. Not
-      // awaited, so it doesn't delay the scan; by the time the user actually
-      // taps "Tallenna menot" (after reviewing the result), this has long
-      // since resolved and receiptPhotoUri is ready to attach to the rows.
-      saveReceiptPhoto(receiptStorageMode, asset.uri)
-        .then(setReceiptPhotoUri)
-        .catch(() => {});
-
-      const categoryOptions = flattenCategories(grouped);
-      const { data, error } = await supabase.functions.invoke<AiParsedReceipt>('parse-receipt', {
-        body: {
-          imageBase64: asset.base64,
-          mimeType: asset.mimeType ?? 'image/jpeg',
-          categories: categoryOptions,
-          history,
-        },
-      });
-
-      if (error || !data) {
-        throw new Error(error ? await describeFunctionError(error) : 'Kuitin lukeminen epäonnistui.');
-      }
-
-      const validCategoryIds = new Set(categoryOptions.map((option) => option.id));
-
-      setStoreName(data.storeName);
-      setDateText(data.date ?? todayAsFinnishDate());
-      setItems(
-        data.items.map((item, index) => ({
-          key: String(index),
-          name: item.name,
-          priceText: item.price.toFixed(2).replace('.', ','),
-          categoryId:
-            item.suggestedCategoryId && validCategoryIds.has(item.suggestedCategoryId)
-              ? item.suggestedCategoryId
-              : null,
-          checked: true,
-        }))
-      );
-      setStatus('reviewing');
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : String(error));
-      setStatus('error');
+    const picked = await pickReceiptImage(source);
+    if (picked.status === 'canceled') {
+      setStatus('idle');
+      return;
     }
+    if (picked.status === 'error') {
+      setErrorMessage(picked.error);
+      setStatus('error');
+      return;
+    }
+
+    setPhotoUri(picked.image.uri);
+    setStatus('recognizing');
+
+    // Kept independent of whether the AI read below succeeds - the user's
+    // storage preference is about keeping a copy of the photo itself. Not
+    // awaited, so it doesn't delay the scan; by the time the user actually
+    // taps "Tallenna menot" (after reviewing the result), this has long
+    // since resolved and receiptPhotoUri is ready to attach to the rows.
+    saveReceiptPhoto(receiptStorageMode, picked.image.uri)
+      .then(setReceiptPhotoUri)
+      .catch(() => {});
+
+    const categoryOptions = flattenCategories(grouped);
+    const recognized = await recognizeReceipt({
+      imageBase64: picked.image.base64,
+      mimeType: picked.image.mimeType,
+      categoryOptions,
+      history,
+    });
+
+    if (recognized.status === 'error') {
+      setErrorMessage(recognized.error);
+      setStatus('error');
+      return;
+    }
+
+    const validCategoryIds = new Set(categoryOptions.map((option) => option.id));
+    const data = recognized.data;
+
+    setStoreName(data.storeName);
+    setDateText(data.date ?? todayAsFinnishDate());
+    setItems(
+      data.items.map((item, index) => ({
+        key: String(index),
+        name: item.name,
+        priceText: item.price.toFixed(2).replace('.', ','),
+        categoryId:
+          item.suggestedCategoryId && validCategoryIds.has(item.suggestedCategoryId)
+            ? item.suggestedCategoryId
+            : null,
+        checked: true,
+      }))
+    );
+    setStatus('reviewing');
   }
 
   function handleReset() {
@@ -437,7 +382,10 @@ export default function ReceiptScanScreen() {
                               </>
                             )}
 
-                            <Pressable onPress={() => toggleEditing(item.key)} hitSlop={Spacing.two}>
+                            <Pressable
+                              onPress={() => toggleEditing(item.key)}
+                              hitSlop={Spacing.two}
+                              accessibilityLabel={isEditing ? 'Vahvista muokkaus' : `Muokkaa riviä: ${item.name}`}>
                               <ThemedText type="small" themeColor="textSecondary">
                                 {isEditing ? '✓' : '✎'}
                               </ThemedText>
@@ -447,7 +395,10 @@ export default function ReceiptScanScreen() {
                             <ThemedText type="small" themeColor="textSecondary">
                               Luokka: {categoryName}
                             </ThemedText>
-                            <Pressable onPress={() => removeItem(item.key)} hitSlop={Spacing.two}>
+                            <Pressable
+                              onPress={() => removeItem(item.key)}
+                              hitSlop={Spacing.two}
+                              accessibilityLabel={`Poista rivi: ${item.name}`}>
                               <ThemedText type="small" themeColor="textSecondary">
                                 ✕ Poista
                               </ThemedText>
