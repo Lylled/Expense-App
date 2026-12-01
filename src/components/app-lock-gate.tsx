@@ -14,6 +14,11 @@ import {
 
 type GateMode = 'checking' | 'locked' | 'unlocked' | 'onboarding';
 
+// How long the app can sit in the background before returning to it
+// re-locks - a brief app switch (checking a notification, copy-pasting a
+// code) shouldn't force a fresh PIN/biometric prompt every time.
+const GRACE_PERIOD_MS = 60_000;
+
 // Gates the authenticated app behind a PIN/biometric check - a native-only
 // feature (expo-local-authentication/expo-secure-store have no web
 // implementation), so this is a pass-through on web and while signed out.
@@ -23,6 +28,7 @@ export function AppLockGate({ children }: PropsWithChildren) {
 
   const [mode, setMode] = useState<GateMode>('checking');
   const appState = useRef(AppState.currentState);
+  const backgroundedAt = useRef<number | null>(null);
 
   const tryBiometricUnlock = useCallback(async () => {
     if (await shouldOfferBiometrics()) {
@@ -61,15 +67,27 @@ export function AppLockGate({ children }: PropsWithChildren) {
     if (!shouldGate) return;
 
     const subscription = AppState.addEventListener('change', (nextState: AppStateStatus) => {
-      // Only ever tightens security on return from background - never
-      // interrupts onboarding or re-opens it once already dismissed.
-      if (appState.current.match(/inactive|background/) && nextState === 'active') {
-        isAppLockEnabled().then((enabled) => {
-          if (enabled) {
-            setMode('locked');
-            tryBiometricUnlock();
-          }
-        });
+      const wasInBackground = appState.current.match(/inactive|background/);
+      const isNowActive = nextState === 'active';
+
+      if (appState.current === 'active' && !isNowActive) {
+        backgroundedAt.current = Date.now();
+      } else if (wasInBackground && isNowActive) {
+        const elapsed = backgroundedAt.current ? Date.now() - backgroundedAt.current : Infinity;
+        backgroundedAt.current = null;
+
+        // Only ever tightens security on return from background - never
+        // interrupts onboarding or re-opens it once already dismissed. A
+        // quick switch away and back within the grace period doesn't
+        // re-lock at all.
+        if (elapsed >= GRACE_PERIOD_MS) {
+          isAppLockEnabled().then((enabled) => {
+            if (enabled) {
+              setMode('locked');
+              tryBiometricUnlock();
+            }
+          });
+        }
       }
       appState.current = nextState;
     });

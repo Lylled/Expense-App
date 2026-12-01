@@ -4,7 +4,6 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInp
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ChangePasswordForm } from '@/components/change-password-form';
-import { Checkbox } from '@/components/checkbox';
 import { PinSetupForm } from '@/components/pin-setup-form';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -160,13 +159,11 @@ export default function SettingsSecurityScreen() {
 
               {hasBiometrics && (
                 <Pressable
-                  onPress={() => requestAuthFor('toggleBiometrics')}
-                  style={styles.checkboxRow}>
-                  <Checkbox
-                    checked={biometricsEnabled}
-                    onToggle={() => requestAuthFor('toggleBiometrics')}
-                  />
-                  <ThemedText type="small">Käytä Face ID:tä / sormenjälkeä</ThemedText>
+                  style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
+                  onPress={() => requestAuthFor('toggleBiometrics')}>
+                  <ThemedText type="smallBold">
+                    Face ID / sormenjälki: {biometricsEnabled ? 'Käytössä' : 'Ei käytössä'}
+                  </ThemedText>
                 </Pressable>
               )}
 
@@ -300,10 +297,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
-  },
-  checkboxRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
   },
 });
