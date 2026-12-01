@@ -55,7 +55,7 @@ export function AppLockOnboarding({ onDone }: AppLockOnboardingProps) {
       <SafeAreaView style={styles.safeArea}>
         {step === 'choice' ? (
           <>
-            <ThemedText type="title" style={styles.centerText}>
+            <ThemedText type="subtitle" style={[styles.centerText, styles.heading]}>
               Paranna turvallisuutta?
             </ThemedText>
             <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>
@@ -87,9 +87,15 @@ export function AppLockOnboarding({ onDone }: AppLockOnboardingProps) {
           </>
         ) : (
           <>
-            <ThemedText type="title" style={styles.centerText}>
+            <ThemedText type="subtitle" style={[styles.centerText, styles.heading]}>
               Aseta PIN-koodi
             </ThemedText>
+            {useBiometrics && (
+              <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>
+                PIN tarvitaan silti varakeinoksi - Face ID/sormenjälki ei aina tunnista (esim. märkä sormi
+                tai huono valaistus), joten sovellukseen pitää päästä sisään silloinkin.
+              </ThemedText>
+            )}
             <PinSetupForm onSave={handleSavePin} onCancel={() => setStep('choice')} />
           </>
         )}
@@ -110,6 +116,10 @@ const styles = StyleSheet.create({
   },
   centerText: {
     textAlign: 'center',
+  },
+  heading: {
+    fontSize: 26,
+    lineHeight: 32,
   },
   button: {
     paddingHorizontal: Spacing.four,
