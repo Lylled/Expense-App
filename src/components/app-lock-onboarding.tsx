@@ -56,7 +56,7 @@ export function AppLockOnboarding({ onDone }: AppLockOnboardingProps) {
         {step === 'choice' ? (
           <>
             <ThemedText type="title" style={styles.centerText}>
-              Lukitse sovellus?
+              Paranna turvallisuutta?
             </ThemedText>
             <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>
               Vaadi PIN-koodi (ja halutessasi Face ID/sormenjälki) sovelluksen avaamiseen, jotta
