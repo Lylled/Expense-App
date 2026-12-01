@@ -60,6 +60,65 @@ type RequestBody = {
   history?: HistoryEntry[];
 };
 
+// Bounds on an otherwise-trusted-but-client-supplied request: a signed-in
+// user can only hurt their own Gemini quota/bill by sending something
+// outside these, but validating still keeps a malformed or huge payload
+// from reaching the Gemini API at all (cost/latency, not a security
+// boundary - RLS/auth already stop cross-user access everywhere else).
+const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
+// ~15 MB of decoded image data (base64 is ~4/3 the size of the raw bytes) -
+// comfortably above a quality-0.8 JPEG from a phone camera.
+const MAX_IMAGE_BASE64_LENGTH = 20_000_000;
+const MAX_CATEGORIES = 200;
+const MAX_HISTORY_ENTRIES = 150;
+const MAX_DESCRIPTION_LENGTH = 200;
+
+function isCategoryOption(value: unknown): value is CategoryOption {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as CategoryOption).id === 'string' &&
+    typeof (value as CategoryOption).label === 'string'
+  );
+}
+
+function isHistoryEntry(value: unknown): value is HistoryEntry {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as HistoryEntry).description === 'string' &&
+    typeof (value as HistoryEntry).categoryId === 'string'
+  );
+}
+
+/** Validates and clamps the parts of the request body that get forwarded to
+ * Gemini (as the image payload or interpolated into the prompt text).
+ * Returns an error message, or null if `body` is safe to use as-is. */
+function validateRequestBody(body: RequestBody): string | null {
+  if (typeof body.imageBase64 !== 'string' || body.imageBase64.length === 0) {
+    return 'imageBase64 puuttuu pyynnöstä.';
+  }
+  if (body.imageBase64.length > MAX_IMAGE_BASE64_LENGTH) {
+    return 'Kuva on liian suuri.';
+  }
+  if (body.mimeType !== undefined && !ALLOWED_MIME_TYPES.includes(body.mimeType)) {
+    return 'Kuvatyyppiä ei tueta.';
+  }
+  if (body.categories !== undefined) {
+    if (!Array.isArray(body.categories) || body.categories.length > MAX_CATEGORIES) {
+      return 'categories-kenttä on virheellinen.';
+    }
+    if (!body.categories.every(isCategoryOption)) return 'categories-kenttä on virheellinen.';
+  }
+  if (body.history !== undefined) {
+    if (!Array.isArray(body.history) || body.history.length > MAX_HISTORY_ENTRIES) {
+      return 'history-kenttä on virheellinen.';
+    }
+    if (!body.history.every(isHistoryEntry)) return 'history-kenttä on virheellinen.';
+  }
+  return null;
+}
+
 function buildCategorySection(categories: CategoryOption[]): string {
   if (!categories.length) return '';
   const lines = categories.map((c) => `${c.id}: ${c.label}`).join('\n');
@@ -68,7 +127,12 @@ function buildCategorySection(categories: CategoryOption[]): string {
 
 function buildHistorySection(history: HistoryEntry[]): string {
   if (!history.length) return '';
-  const lines = history.map((h) => `"${h.description}" -> ${h.categoryId}`).join('\n');
+  // Truncating each description bounds how much of the prompt a single
+  // crafted expense description (the user's own data - entered by
+  // themselves elsewhere in the app) can influence.
+  const lines = history
+    .map((h) => `"${h.description.slice(0, MAX_DESCRIPTION_LENGTH).replace(/"/g, "'")}" -> ${h.categoryId}`)
+    .join('\n');
   return `\n\nKäyttäjän aiemmin tallentamia tuote -> luokka-id -pareja (uusimmat ensin). Painota näitä VOIMAKKAASTI luokkien nimiin perustuvan päättelyn sijaan: jos uusi tuote on sama tai hyvin samankaltainen kuin jokin näistä, käytä samaa luokkaa kuin silloin. Käytä luokkien nimiä vain jos sopivaa vastaavuutta ei löydy täältä:\n${lines}`;
 }
 
@@ -109,8 +173,9 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: 'Pyynnön JSON-sisältö on virheellinen.' }, 400);
   }
 
-  if (!body.imageBase64) {
-    return jsonResponse({ error: 'imageBase64 puuttuu pyynnöstä.' }, 400);
+  const validationError = validateRequestBody(body);
+  if (validationError) {
+    return jsonResponse({ error: validationError }, 400);
   }
 
   const prompt =
