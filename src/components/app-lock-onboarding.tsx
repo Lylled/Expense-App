@@ -92,8 +92,7 @@ export function AppLockOnboarding({ onDone }: AppLockOnboardingProps) {
             </ThemedText>
             {useBiometrics && (
               <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>
-                PIN tarvitaan silti varakeinoksi - Face ID/sormenjälki ei aina tunnista (esim. märkä sormi
-                tai huono valaistus), joten sovellukseen pitää päästä sisään silloinkin.
+                Aseta PIN varakeinoksi, mikäli biometrinen tunnistautuminen epäonnistuu.
               </ThemedText>
             )}
             <PinSetupForm onSave={handleSavePin} onCancel={() => setStep('choice')} />
