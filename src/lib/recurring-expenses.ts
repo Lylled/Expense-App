@@ -54,8 +54,9 @@ function horizonIso(): string {
 /** Inserts whatever occurrences of `series` fall between its
  * last_generated_date and the generation horizon, advancing
  * last_generated_date as it goes. A series with nothing new due does
- * nothing. */
-async function materializeUpcomingOccurrences(series: RecurringExpense): Promise<void> {
+ * nothing. Returns an error message, or null on success (including the
+ * no-op case). */
+async function materializeUpcomingOccurrences(series: RecurringExpense): Promise<string | null> {
   const horizon = horizonIso();
 
   const dueDates: string[] = [];
@@ -64,9 +65,15 @@ async function materializeUpcomingOccurrences(series: RecurringExpense): Promise
     dueDates.push(next);
     next = addPeriod(next, series.frequency);
   }
-  if (dueDates.length === 0) return;
+  if (dueDates.length === 0) return null;
 
-  await supabase.from('expenses').insert(
+  // upsert + ignoreDuplicates (against the unique (recurring_expense_id,
+  // expense_date) index) rather than plain insert: if the update below
+  // previously failed after this insert had already succeeded,
+  // last_generated_date would still be stale and this same batch would be
+  // re-submitted - ignoreDuplicates makes that safe instead of creating
+  // duplicate expense rows.
+  const { error: insertError } = await supabase.from('expenses').upsert(
     dueDates.map((expense_date) => ({
       user_id: series.user_id,
       category_id: series.category_id,
@@ -74,13 +81,17 @@ async function materializeUpcomingOccurrences(series: RecurringExpense): Promise
       description: series.description,
       expense_date,
       recurring_expense_id: series.id,
-    }))
+    })),
+    { onConflict: 'recurring_expense_id,expense_date', ignoreDuplicates: true }
   );
+  if (insertError) return insertError.message;
 
-  await supabase
+  const { error: updateError } = await supabase
     .from('recurring_expenses')
     .update({ last_generated_date: dueDates[dueDates.length - 1] })
     .eq('id', series.id);
+
+  return updateError?.message ?? null;
 }
 
 export type NewRecurringExpense = {
@@ -125,6 +136,10 @@ export async function createRecurringExpense(values: NewRecurringExpense): Promi
 
   if (expenseError) return expenseError.message;
 
+  // Non-fatal: the action the user asked for (creating the series and its
+  // first occurrence) already succeeded above. syncRecurringExpenses runs
+  // on every Menot open and retries materializing future occurrences if
+  // this fails.
   await materializeUpcomingOccurrences(series as RecurringExpense);
   return null;
 }
@@ -147,7 +162,10 @@ export async function syncRecurringExpenses(userId: string): Promise<void> {
 
   const series = (data ?? []) as RecurringExpense[];
   for (const item of series) {
-    await materializeUpcomingOccurrences(item);
+    const error = await materializeUpcomingOccurrences(item);
+    // Non-fatal and silent by design - this is a background top-up, and a
+    // transient failure here just gets retried the next time Menot opens.
+    if (error) console.warn('syncRecurringExpenses:', error);
   }
 }
 
@@ -202,6 +220,8 @@ export async function splitRecurringSeries(
     return { newSeriesId: null, error: insertError?.message ?? 'Toistuvan kulun jakaminen epäonnistui.' };
   }
 
+  // Non-fatal, same reasoning as createRecurringExpense - the split itself
+  // (closing the old series, creating the new one) already succeeded.
   await materializeUpcomingOccurrences(newSeries as RecurringExpense);
   return { newSeriesId: newSeries.id, error: null };
 }

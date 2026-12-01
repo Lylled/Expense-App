@@ -38,7 +38,17 @@ export function parseFinnishDate(value: string): string | null {
   const [, day, month, year] = match;
   const dayNum = Number(day);
   const monthNum = Number(month);
+  const yearNum = Number(year);
   if (monthNum < 1 || monthNum > 12 || dayNum < 1 || dayNum > 31) return null;
+
+  // Rejects dates that don't actually exist (31.02, 31.04, 29.02 outside a
+  // leap year) - Date normalizes an out-of-range day by rolling over into
+  // the next month instead of throwing, so round-tripping the components
+  // back out is what catches it.
+  const date = new Date(yearNum, monthNum - 1, dayNum);
+  const isRealDate =
+    date.getFullYear() === yearNum && date.getMonth() === monthNum - 1 && date.getDate() === dayNum;
+  if (!isRealDate) return null;
 
   return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
 }

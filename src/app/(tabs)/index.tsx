@@ -16,7 +16,7 @@ import { Spacing, TextFieldStyle, WebTabBarClearance, inputColors } from '@/cons
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { alert } from '@/lib/alert';
-import { groupByParent, type Category } from '@/lib/categories';
+import { fetchCategories, groupByParent, type Category } from '@/lib/categories';
 import {
   isoDateToFinnish,
   parseFinnishDate,
@@ -72,7 +72,7 @@ export default function ExpensesScreen() {
       const refresh = session
         ? syncRecurringExpenses(session.user.id).then(fetchExpenses)
         : fetchExpenses();
-      Promise.all([refresh, fetchCategories()]).finally(() => setIsLoading(false));
+      Promise.all([refresh, fetchCategoriesList()]).finally(() => setIsLoading(false));
     }, [session])
   );
 
@@ -101,11 +101,11 @@ export default function ExpensesScreen() {
     else setExpenses(data ?? []);
   }
 
-  async function fetchCategories() {
-    const { data, error } = await supabase.from('categories').select('*');
-
-    if (error) setErrorMessage(error.message);
-    else setCategories((data ?? []) as Category[]);
+  function fetchCategoriesList() {
+    return fetchCategories().then(({ data, error }) => {
+      if (error) setErrorMessage(error);
+      else setCategories(data);
+    });
   }
 
   const grouped = useMemo(() => groupByParent(categories), [categories]);
@@ -163,8 +163,13 @@ export default function ExpensesScreen() {
     fetchExpenses();
   }
 
-  async function applyEditThisAndFuture(values: EditableValues, id: string, seriesId: string) {
-    const { newSeriesId, error } = await splitRecurringSeries(seriesId, session!.user.id, values.expense_date, {
+  async function applyEditThisAndFuture(
+    values: EditableValues,
+    id: string,
+    seriesId: string,
+    userId: string
+  ) {
+    const { newSeriesId, error } = await splitRecurringSeries(seriesId, userId, values.expense_date, {
       categoryId: values.category_id,
       amount: values.amount,
       description: values.description,
@@ -249,7 +254,10 @@ export default function ExpensesScreen() {
         [
           { text: 'Peruuta', style: 'cancel' },
           { text: 'Vain tälle', onPress: () => applyEditThisOnly(values, id) },
-          { text: 'Tälle ja tuleville', onPress: () => applyEditThisAndFuture(values, id, seriesId) },
+          {
+            text: 'Tälle ja tuleville',
+            onPress: () => applyEditThisAndFuture(values, id, seriesId, session.user.id),
+          },
         ]
       );
       return;
