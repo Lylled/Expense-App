@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -15,10 +15,10 @@ const SETTINGS_LINKS: { pathname: SettingsPathname; label: string }[] = [
   { pathname: '/settings-theme', label: 'Teema' },
   { pathname: '/settings-receipts', label: 'Kuittikuvat' },
   // PIN/biometrinen lukitus on natiivi-ominaisuus (expo-local-authentication/
-  // expo-secure-store eivät toimi webissä).
-  ...(Platform.OS !== 'web'
-    ? [{ pathname: '/settings-security' as const, label: 'Lukitus' }]
-    : []),
+  // expo-secure-store eivät toimi webissä), mutta tämä näyttö pitää myös
+  // salasanan vaihdon, joten linkki näkyy kaikilla alustoilla -
+  // settings-security.tsx piilottaa itse lukitusosuuden webissä.
+  { pathname: '/settings-security', label: 'Lukitus' },
 ];
 
 export default function SettingsScreen() {

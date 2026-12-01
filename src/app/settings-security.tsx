@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ChangePasswordForm } from '@/components/change-password-form';
@@ -30,6 +30,12 @@ const PENDING_ACTION_PROMPTS: Record<PendingAction, string> = {
   disable: 'Vahvista lukituksen poisto',
 };
 
+// PIN/biometrinen lukitus on natiivi-ominaisuus (expo-local-authentication/
+// expo-secure-store eivät toimi webissä) - tämä näyttö on silti webissäkin
+// reitin takana, koska sillä on myös salasanan vaihto, joten koko
+// lukitusosuus piilotetaan täällä sen sijaan että koko näyttö piilotettaisiin.
+const IS_WEB = Platform.OS === 'web';
+
 export default function SettingsSecurityScreen() {
   const theme = useTheme();
   const [status, setStatus] = useState<Status>('loading');
@@ -42,6 +48,7 @@ export default function SettingsSecurityScreen() {
   const [isVerifying, setIsVerifying] = useState(false);
 
   useEffect(() => {
+    if (IS_WEB) return;
     Promise.all([isAppLockEnabled(), canUseBiometrics(), isBiometricsEnabled()]).then(
       ([enabled, biometricsAvailable, biometricsPreferred]) => {
         setStatus(enabled ? 'on' : 'off');
@@ -122,9 +129,9 @@ export default function SettingsSecurityScreen() {
             Lukitus
           </ThemedText>
 
-          {status === 'loading' && <ActivityIndicator />}
+          {!IS_WEB && status === 'loading' && <ActivityIndicator />}
 
-          {status === 'off' && (
+          {!IS_WEB && status === 'off' && (
             <ThemedView type="backgroundElement" style={styles.section}>
               <ThemedText type="small" themeColor="textSecondary">
                 Vaadi PIN-koodi (ja Face ID/sormenjälki jos laitteessasi on sellainen käytössä)
@@ -138,14 +145,14 @@ export default function SettingsSecurityScreen() {
             </ThemedView>
           )}
 
-          {status === 'settingUp' && (
+          {!IS_WEB && status === 'settingUp' && (
             <ThemedView type="backgroundElement" style={styles.section}>
               <ThemedText type="smallBold">Aseta PIN-koodi</ThemedText>
               <PinSetupForm onSave={handleSavePin} onCancel={() => setStatus('off')} />
             </ThemedView>
           )}
 
-          {status === 'on' && (
+          {!IS_WEB && status === 'on' && (
             <ThemedView type="backgroundElement" style={styles.section}>
               <ThemedText type="small" themeColor="textSecondary">
                 Lukitus on käytössä.
@@ -179,7 +186,7 @@ export default function SettingsSecurityScreen() {
             </ThemedView>
           )}
 
-          {status === 'authenticating' && pendingAction && (
+          {!IS_WEB && status === 'authenticating' && pendingAction && (
             <ThemedView type="backgroundElement" style={styles.section}>
               <ThemedText type="smallBold">{PENDING_ACTION_PROMPTS[pendingAction]}</ThemedText>
               {hasBiometrics && biometricsEnabled && (
@@ -228,14 +235,14 @@ export default function SettingsSecurityScreen() {
             </ThemedView>
           )}
 
-          {status === 'changingPin' && (
+          {!IS_WEB && status === 'changingPin' && (
             <ThemedView type="backgroundElement" style={styles.section}>
               <ThemedText type="smallBold">Aseta uusi PIN-koodi</ThemedText>
               <PinSetupForm onSave={handleChangePin} onCancel={() => setStatus('on')} saveLabel="Vaihda" />
             </ThemedView>
           )}
 
-          {(status === 'off' || status === 'on') && (
+          {(IS_WEB || status === 'off' || status === 'on') && (
             <ThemedView type="backgroundElement" style={styles.section}>
               <ThemedText type="smallBold">Vaihda salasana</ThemedText>
               <ChangePasswordForm />

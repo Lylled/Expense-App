@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ChangePasswordForm } from '@/components/change-password-form';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
@@ -61,11 +60,6 @@ export default function SettingsProfileScreen() {
           <ThemedText type="title" style={styles.title}>
             Profiili
           </ThemedText>
-
-          <ThemedView type="backgroundElement" style={styles.section}>
-            <ThemedText type="smallBold">Vaihda salasana</ThemedText>
-            <ChangePasswordForm />
-          </ThemedView>
 
           <ThemedView type="backgroundElement" style={styles.section}>
             <ThemedText type="smallBold">Poista profiili</ThemedText>
