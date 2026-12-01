@@ -18,7 +18,7 @@ export const RECURRING_FREQUENCY_LABELS: Record<RecurringFrequency, string> = {
 // plain calendar dates with no timezone attached, so mixing in UTC-based
 // arithmetic here could shift "today" by a day depending on the user's
 // timezone and the time of day.
-function addPeriod(isoDate: string, frequency: RecurringFrequency): string {
+export function addPeriod(isoDate: string, frequency: RecurringFrequency): string {
   const [year, month, day] = isoDate.split('-').map(Number);
   const date = new Date(year, month - 1, day);
   if (frequency === 'weekly') date.setDate(date.getDate() + 7);
