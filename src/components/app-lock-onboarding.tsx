@@ -59,15 +59,15 @@ export function AppLockOnboarding({ onDone }: AppLockOnboardingProps) {
               Paranna turvallisuutta?
             </ThemedText>
             <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>
-              Vaadi PIN-koodi (ja halutessasi Face ID/sormenjälki) sovelluksen avaamiseen, jotta
-              taloustietosi pysyvät suojassa.
+              Vaadi PIN-koodi (ja halutessasi biometrinen tunnistautuminen) sovelluksen
+              avaamiseen, jotta taloustietosi pysyvät suojassa.
             </ThemedText>
 
             {hasBiometrics && (
               <Pressable
                 style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
                 onPress={() => chooseSetup(true)}>
-                <ThemedText type="smallBold">Käytä Face ID:tä / sormenjälkeä</ThemedText>
+                <ThemedText type="smallBold">Käytä biometrista tunnistautumista</ThemedText>
               </Pressable>
             )}
             <Pressable

@@ -48,7 +48,7 @@ export function AppLockScreen({ onUnlockWithPin, onRetryBiometrics }: AppLockScr
             <Pressable
               style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
               onPress={onRetryBiometrics}>
-              <ThemedText type="smallBold">Avaa Face ID:llä / sormenjäljellä</ThemedText>
+              <ThemedText type="smallBold">Avaa biometrisellä tunnistautumisella</ThemedText>
             </Pressable>
 
             <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>

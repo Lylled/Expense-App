@@ -29,8 +29,8 @@ type PendingAction = 'toggleBiometrics' | 'changePin' | 'disable';
 function pendingActionPrompt(action: PendingAction, biometricsEnabled: boolean): string {
   if (action === 'toggleBiometrics') {
     return biometricsEnabled
-      ? 'Vahvista: Face ID/sormenjälki pois käytöstä'
-      : 'Vahvista: Face ID/sormenjälki käyttöön';
+      ? 'Vahvista: Biometrinen tunnistautuminen pois käytöstä'
+      : 'Vahvista: Biometrinen tunnistautuminen käyttöön';
   }
   if (action === 'changePin') return 'Vahvista PIN-koodin vaihto';
   return 'Vahvista lukituksen poisto';
@@ -140,8 +140,8 @@ export default function SettingsSecurityScreen() {
           {!IS_WEB && status === 'off' && (
             <ThemedView type="backgroundElement" style={styles.section}>
               <ThemedText type="small" themeColor="textSecondary">
-                Vaadi PIN-koodi (ja Face ID/sormenjälki jos laitteessasi on sellainen käytössä)
-                sovelluksen avaamiseen.
+                Vaadi PIN-koodi (ja biometrinen tunnistautuminen jos laitteessasi on sellainen
+                käytössä) sovelluksen avaamiseen.
               </ThemedText>
               <Pressable
                 style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
@@ -169,7 +169,7 @@ export default function SettingsSecurityScreen() {
                   style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
                   onPress={() => requestAuthFor('toggleBiometrics')}>
                   <ThemedText type="smallBold">
-                    Face ID / sormenjälki: {biometricsEnabled ? 'Käytössä' : 'Ei käytössä'}
+                    Biometrinen tunnistautuminen: {biometricsEnabled ? 'Käytössä' : 'Ei käytössä'}
                   </ThemedText>
                 </Pressable>
               )}
@@ -199,7 +199,7 @@ export default function SettingsSecurityScreen() {
                 <Pressable
                   style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
                   onPress={handleAuthWithBiometrics}>
-                  <ThemedText type="smallBold">Vahvista Face ID:llä / sormenjäljellä</ThemedText>
+                  <ThemedText type="smallBold">Vahvista biometrisellä tunnistautumisella</ThemedText>
                 </Pressable>
               )}
               <TextInput
