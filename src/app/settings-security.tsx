@@ -23,11 +23,18 @@ import {
 type Status = 'loading' | 'off' | 'settingUp' | 'on' | 'authenticating' | 'changingPin';
 type PendingAction = 'toggleBiometrics' | 'changePin' | 'disable';
 
-const PENDING_ACTION_PROMPTS: Record<PendingAction, string> = {
-  toggleBiometrics: 'Vahvista Face ID/sormenjälki-asetuksen muutos',
-  changePin: 'Vahvista PIN-koodin vaihto',
-  disable: 'Vahvista lukituksen poisto',
-};
+// toggleBiometrics needs the current value to say which direction it's
+// headed - "Vahvista asetuksen muutos" alone doesn't tell the user whether
+// confirming turns it on or off.
+function pendingActionPrompt(action: PendingAction, biometricsEnabled: boolean): string {
+  if (action === 'toggleBiometrics') {
+    return biometricsEnabled
+      ? 'Vahvista: Face ID/sormenjälki pois käytöstä'
+      : 'Vahvista: Face ID/sormenjälki käyttöön';
+  }
+  if (action === 'changePin') return 'Vahvista PIN-koodin vaihto';
+  return 'Vahvista lukituksen poisto';
+}
 
 // PIN/biometrinen lukitus on natiivi-ominaisuus (expo-local-authentication/
 // expo-secure-store eivät toimi webissä) - tämä näyttö on silti webissäkin
@@ -107,7 +114,7 @@ export default function SettingsSecurityScreen() {
 
   async function handleAuthWithBiometrics() {
     if (!pendingAction) return;
-    const success = await authenticateWithBiometrics(PENDING_ACTION_PROMPTS[pendingAction]);
+    const success = await authenticateWithBiometrics(pendingActionPrompt(pendingAction, biometricsEnabled));
     if (success) await runPendingAction(pendingAction);
   }
 
@@ -185,7 +192,9 @@ export default function SettingsSecurityScreen() {
 
           {!IS_WEB && status === 'authenticating' && pendingAction && (
             <ThemedView type="backgroundElement" style={styles.section}>
-              <ThemedText type="smallBold">{PENDING_ACTION_PROMPTS[pendingAction]}</ThemedText>
+              <ThemedText type="smallBold">
+                {pendingActionPrompt(pendingAction, biometricsEnabled)}
+              </ThemedText>
               {hasBiometrics && biometricsEnabled && (
                 <Pressable
                   style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
