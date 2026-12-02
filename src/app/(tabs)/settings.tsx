@@ -8,7 +8,13 @@ import { MaxContentWidth, Spacing, WebTabBarClearance } from '@/constants/theme'
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 
-type SettingsPathname = '/settings-profile' | '/settings-theme' | '/settings-receipts' | '/settings-security';
+type SettingsPathname =
+  | '/settings-profile'
+  | '/settings-theme'
+  | '/settings-receipts'
+  | '/settings-security'
+  | '/settings-about'
+  | '/feedback';
 
 const SETTINGS_LINKS: { pathname: SettingsPathname; label: string }[] = [
   { pathname: '/settings-profile', label: 'Profiili' },
@@ -19,6 +25,8 @@ const SETTINGS_LINKS: { pathname: SettingsPathname; label: string }[] = [
   // salasanan vaihdon, joten linkki näkyy kaikilla alustoilla -
   // settings-security.tsx piilottaa itse lukitusosuuden webissä.
   { pathname: '/settings-security', label: 'Lukitus' },
+  { pathname: '/feedback', label: 'Anna palautetta' },
+  { pathname: '/settings-about', label: 'Tietoja' },
 ];
 
 export default function SettingsScreen() {

@@ -32,6 +32,9 @@ function RootNavigator() {
         <Stack.Screen name="settings-theme" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings-receipts" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings-security" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="settings-about" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="settings-security-info" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="feedback" options={{ presentation: 'modal' }} />
         <Stack.Screen name="budgets" options={{ presentation: 'modal' }} />
       </Stack.Protected>
     </Stack>
