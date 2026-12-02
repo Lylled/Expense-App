@@ -153,7 +153,7 @@ export default function ChatScreen() {
       <SafeAreaView style={styles.safeArea}>
         <KeyboardAvoidingView
           style={styles.keyboardAvoiding}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <ThemedText type="title" style={styles.title}>
             Avustaja
           </ThemedText>
