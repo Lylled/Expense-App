@@ -418,7 +418,11 @@ export default function CategoriesScreen() {
     fetchSharingInfo();
   }
 
-  const grouped = groupByParent(categories);
+  // A still-pending invite makes the category row readable (so the banner
+  // above can name it), but it shouldn't appear as a normal row in the list
+  // until actually accepted.
+  const pendingCategoryIds = new Set(pendingInvitesForMe.map((invite) => invite.category_id));
+  const grouped = groupByParent(categories.filter((category) => !pendingCategoryIds.has(category.id)));
 
   return (
     <ThemedView style={styles.container}>

@@ -83,13 +83,16 @@ drop policy if exists "Users can view their own categories" on public.categories
 create policy "Users can view categories they own, share, or are invited to"
   on public.categories for select
   using (
-    public.has_category_access(id)
+    public.has_category_access(categories.id)
     -- Also visible (name only matters here) to someone with a still-pending
     -- invite, so the accept/decline banner can say which category it's for
-    -- before they've accepted anything.
+    -- before they've accepted anything. category_invites also has its own
+    -- "id" column, so the outer table must be qualified explicitly here -
+    -- a bare "id" resolves to category_invites.id (the innermost match),
+    -- not categories.id, silently comparing the wrong columns.
     or exists (
       select 1 from public.category_invites ci
-      where ci.category_id = id and ci.invited_email = auth.jwt() ->> 'email'
+      where ci.category_id = categories.id and ci.invited_email = auth.jwt() ->> 'email'
     )
   );
 
