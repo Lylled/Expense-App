@@ -14,9 +14,12 @@ export type ExpenseListItemProps = {
   expense: ExpenseWithCategory;
   highlighted?: boolean;
   actions?: ReactNode;
+  // Who added this expense, shown only for a shared category's expenses
+  // that weren't added by the person looking at them.
+  addedByName?: string;
 };
 
-export function ExpenseListItem({ expense, highlighted, actions }: ExpenseListItemProps) {
+export function ExpenseListItem({ expense, highlighted, actions, addedByName }: ExpenseListItemProps) {
   const theme = useTheme();
   const [viewingUri, setViewingUri] = useState<string | null>(null);
 
@@ -45,6 +48,11 @@ export function ExpenseListItem({ expense, highlighted, actions }: ExpenseListIt
           <ThemedText type="small" themeColor="textSecondary">
             {expense.expense_date}
           </ThemedText>
+          {addedByName && (
+            <ThemedText type="small" themeColor="textSecondary">
+              Lisäsi: {addedByName}
+            </ThemedText>
+          )}
         </View>
         <ThemedText type="smallBold">
           {formatAmount(expense.amount)}

@@ -9,11 +9,18 @@ import { useTheme } from '@/hooks/use-theme';
 import { shouldOfferBiometrics } from '@/lib/app-lock';
 
 type AppLockScreenProps = {
+  displayName: string | null;
   onUnlockWithPin: (pin: string) => Promise<boolean>;
   onRetryBiometrics: () => void;
+  onSwitchAccount: () => void;
 };
 
-export function AppLockScreen({ onUnlockWithPin, onRetryBiometrics }: AppLockScreenProps) {
+export function AppLockScreen({
+  displayName,
+  onUnlockWithPin,
+  onRetryBiometrics,
+  onSwitchAccount,
+}: AppLockScreenProps) {
   const theme = useTheme();
   const [pin, setPin] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
@@ -42,6 +49,12 @@ export function AppLockScreen({ onUnlockWithPin, onRetryBiometrics }: AppLockScr
         <ThemedText type="title" style={styles.centerText}>
           Sovellus on lukittu
         </ThemedText>
+
+        {displayName && (
+          <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>
+            Kirjautuneena: {displayName}
+          </ThemedText>
+        )}
 
         {showBiometricsOption && (
           <>
@@ -80,6 +93,15 @@ export function AppLockScreen({ onUnlockWithPin, onRetryBiometrics }: AppLockScr
             <ThemedText type="link">{isChecking ? 'Tarkistetaan…' : 'Avaa'}</ThemedText>
           </ThemedView>
         </Pressable>
+
+        {displayName && (
+          <Pressable onPress={onSwitchAccount}>
+            <ThemedText type="small" style={styles.centerText}>
+              Etkö ole {displayName}?{' '}
+              <ThemedText type="linkPrimary">Kirjaudu toisella tunnuksella tästä</ThemedText>
+            </ThemedText>
+          </Pressable>
+        )}
       </SafeAreaView>
     </ThemedView>
   );

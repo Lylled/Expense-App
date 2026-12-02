@@ -21,8 +21,15 @@ import { MaxContentWidth, Spacing, TextFieldStyle, inputColors } from '@/constan
 import { useAuth } from '@/hooks/use-auth';
 import { usePersistedChoice } from '@/hooks/use-persisted-choice';
 import { useTheme } from '@/hooks/use-theme';
-import { fetchCategories, groupByParent, type Category } from '@/lib/categories';
+import {
+  decorateWithOwnerNames,
+  fetchCategories,
+  foreignOwnerIds,
+  groupByParent,
+  type Category,
+} from '@/lib/categories';
 import { parseAmountInput, parseFinnishDate, todayAsFinnishDate } from '@/lib/expenses';
+import { fetchDisplayNames } from '@/lib/profile';
 import { RECEIPT_STORAGE_MODES, RECEIPT_STORAGE_STORAGE_KEY, saveReceiptPhoto } from '@/lib/receipt-storage';
 import {
   fetchRecentExpenseHistory,
@@ -56,6 +63,7 @@ export default function ReceiptScanScreen() {
   );
 
   const [categories, setCategories] = useState<Category[]>([]);
+  const [ownerNames, setOwnerNames] = useState<Map<string, string>>(new Map());
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [receiptPhotoUri, setReceiptPhotoUri] = useState<string | null>(null);
@@ -81,7 +89,26 @@ export default function ReceiptScanScreen() {
     );
   }, []);
 
+  useEffect(() => {
+    if (!session) return;
+    const ownerIds = foreignOwnerIds(categories, session.user.id);
+    if (ownerIds.length === 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setOwnerNames(new Map());
+      return;
+    }
+    fetchDisplayNames(ownerIds).then(setOwnerNames);
+  }, [categories, session]);
+
+  // Kept separate from `grouped` (sent to the AI as-is, for the merchant ->
+  // category match) - this is only for the human-facing picker and result
+  // label below, where a category shared with the caller needs its
+  // owner's name to tell it apart from the caller's own same-named one.
   const grouped = useMemo(() => groupByParent(categories), [categories]);
+  const displayGrouped = useMemo(() => {
+    if (!session) return grouped;
+    return groupByParent(decorateWithOwnerNames(categories, session.user.id, ownerNames));
+  }, [categories, grouped, session, ownerNames]);
 
   async function handlePickImage(source: 'camera' | 'library') {
     setStatus('scanning');
@@ -341,7 +368,7 @@ export default function ReceiptScanScreen() {
                     </Pressable>
 
                     <CategorySearchPicker
-                      categories={grouped}
+                      categories={displayGrouped}
                       selectedCategoryId={null}
                       onSelect={assignCategoryToChecked}
                       triggerLabel={`Aseta luokka valituille (${checkedCount}/${items.length})`}
@@ -350,7 +377,7 @@ export default function ReceiptScanScreen() {
                     {items.map((item) => {
                       const isEditing = editingKeys.has(item.key);
                       const categoryName = item.categoryId
-                        ? (findSelectedName(grouped, item.categoryId) ?? 'Luokka poistettu')
+                        ? (findSelectedName(displayGrouped, item.categoryId) ?? 'Luokka poistettu')
                         : 'Ei luokkaa';
                       return (
                         <ThemedView key={item.key} type="backgroundElement" style={styles.itemCard}>

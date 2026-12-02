@@ -11,6 +11,7 @@ import {
   shouldOfferBiometrics,
   verifyPin,
 } from '@/lib/app-lock';
+import { fetchMyProfile } from '@/lib/profile';
 
 type GateMode = 'checking' | 'locked' | 'unlocked' | 'onboarding';
 
@@ -23,12 +24,25 @@ const GRACE_PERIOD_MS = 60_000;
 // feature (expo-local-authentication/expo-secure-store have no web
 // implementation), so this is a pass-through on web and while signed out.
 export function AppLockGate({ children }: PropsWithChildren) {
-  const { session } = useAuth();
+  const { session, signOut } = useAuth();
   const shouldGate = !!session && Platform.OS !== 'web';
 
   const [mode, setMode] = useState<GateMode>('checking');
+  const [displayName, setDisplayName] = useState<string | null>(null);
   const appState = useRef(AppState.currentState);
   const backgroundedAt = useRef<number | null>(null);
+
+  // Only needed to show "Kirjautuneena: {nimi}" on the lock screen itself -
+  // fetched once per session rather than kept in sync, since it can't
+  // change while the app is locked anyway.
+  useEffect(() => {
+    if (!session) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setDisplayName(null);
+      return;
+    }
+    fetchMyProfile(session.user.id).then(({ data }) => setDisplayName(data?.display_name ?? null));
+  }, [session]);
 
   const tryBiometricUnlock = useCallback(async () => {
     if (await shouldOfferBiometrics()) {
@@ -101,12 +115,14 @@ export function AppLockGate({ children }: PropsWithChildren) {
 
   return (
     <AppLockScreen
+      displayName={displayName}
       onUnlockWithPin={async (pin) => {
         const correct = await verifyPin(pin);
         if (correct) setMode('unlocked');
         return correct;
       }}
       onRetryBiometrics={tryBiometricUnlock}
+      onSwitchAccount={signOut}
     />
   );
 }

@@ -9,8 +9,15 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing, TextFieldStyle, WebTabBarClearance, inputColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useAuth } from '@/hooks/use-auth';
 import { budgetPeriodKindFor, fetchBudgets, findBudget, type Budget } from '@/lib/budgets';
-import { fetchCategories, groupByParent, type Category } from '@/lib/categories';
+import {
+  decorateWithOwnerNames,
+  fetchCategories,
+  foreignOwnerIds,
+  groupByParent,
+  type Category,
+} from '@/lib/categories';
 import { expensesToCsv } from '@/lib/csv-export';
 import { formatAmount, isoDateToFinnish, parseFinnishDate, type ExpenseWithCategory } from '@/lib/expenses';
 import { saveTextFile } from '@/lib/export-file';
@@ -24,6 +31,7 @@ import {
   type DateRange,
   type PeriodKind,
 } from '@/lib/period';
+import { fetchDisplayNames } from '@/lib/profile';
 import { buildBreakdown, expensesInScope, parentScopeId, totalForScope } from '@/lib/summary';
 import { supabase } from '@/lib/supabase';
 
@@ -41,8 +49,10 @@ const ALL_TIME_RANGE: DateRange = { startIso: '0001-01-01', endIso: '9999-12-31'
 
 export default function SummaryScreen() {
   const theme = useTheme();
+  const { session } = useAuth();
 
   const [categories, setCategories] = useState<Category[]>([]);
+  const [ownerNames, setOwnerNames] = useState<Map<string, string>>(new Map());
   const [periodKind, setPeriodKind] = useState<PeriodKind>('month');
   const [referenceDate, setReferenceDate] = useState(() => new Date());
   const [customStartText, setCustomStartText] = useState('');
@@ -57,7 +67,24 @@ export default function SummaryScreen() {
   const [isExporting, setIsExporting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  const grouped = useMemo(() => groupByParent(categories), [categories]);
+  useEffect(() => {
+    if (!session) return;
+    const ownerIds = foreignOwnerIds(categories, session.user.id);
+    if (ownerIds.length === 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setOwnerNames(new Map());
+      return;
+    }
+    fetchDisplayNames(ownerIds).then(setOwnerNames);
+  }, [categories, session]);
+
+  // Decorated with each category's owner, so a category shared with the
+  // caller that happens to share a name with one of the caller's own is
+  // still possible to tell apart in the breakdown below and in scopeName.
+  const displayCategories = useMemo(() => {
+    return session ? decorateWithOwnerNames(categories, session.user.id, ownerNames) : categories;
+  }, [categories, session, ownerNames]);
+  const grouped = useMemo(() => groupByParent(displayCategories), [displayCategories]);
 
   const range: DateRange | null = useMemo(() => {
     if (periodKind === 'allTime') return ALL_TIME_RANGE;
@@ -158,11 +185,11 @@ export default function SummaryScreen() {
   const averagePerDay = range && periodKind !== 'allTime' ? total / countDaysInRange(range) : null;
   const comparisonPercentage = previousTotal > 0 ? ((total - previousTotal) / previousTotal) * 100 : null;
   const scopeName = scopeCategoryId
-    ? (categories.find((category) => category.id === scopeCategoryId)?.name ?? 'Luokka poistettu')
+    ? (displayCategories.find((category) => category.id === scopeCategoryId)?.name ?? 'Luokka poistettu')
     : 'Kaikki';
   const backScopeId = parentScopeId(categories, scopeCategoryId);
   const backLabel = backScopeId
-    ? `← Takaisin: ${categories.find((category) => category.id === backScopeId)?.name ?? ''}`
+    ? `← Takaisin: ${displayCategories.find((category) => category.id === backScopeId)?.name ?? ''}`
     : '← Takaisin: Kaikki';
 
   // Budgets are either a flat monthly amount or a single all-time lump sum
