@@ -15,7 +15,15 @@ import { ActionConfirmCard } from '@/components/chat/action-confirm-card';
 import { ChartView } from '@/components/chat/chart-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing, TextFieldStyle, WebTabBarClearance, inputColors } from '@/constants/theme';
+import {
+  MaxContentWidth,
+  PillButtonDisabledStyle,
+  PillButtonStyle,
+  Spacing,
+  TextFieldStyle,
+  WebTabBarClearance,
+  inputColors,
+} from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { setBudget } from '@/lib/budgets';
@@ -173,7 +181,6 @@ export default function ChatScreen() {
                     <ActionConfirmCard
                       description={describeExpenseProposal(message.proposedExpense)}
                       onConfirm={() => handleConfirmExpense(message.proposedExpense!)}
-                      onDismiss={() => {}}
                     />
                   </View>
                 )}
@@ -182,7 +189,6 @@ export default function ChatScreen() {
                     <ActionConfirmCard
                       description={describeBudgetProposal(message.proposedBudget)}
                       onConfirm={() => handleConfirmBudget(message.proposedBudget!)}
-                      onDismiss={() => {}}
                     />
                   </View>
                 )}
@@ -278,15 +284,12 @@ const styles = StyleSheet.create({
     maxHeight: 120,
   },
   sendButton: {
+    ...PillButtonStyle,
     backgroundColor: '#208AEF',
     paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.three,
-    borderRadius: Spacing.five,
     justifyContent: 'center',
   },
-  sendButtonDisabled: {
-    opacity: 0.5,
-  },
+  sendButtonDisabled: PillButtonDisabledStyle,
   sendButtonText: {
     color: '#ffffff',
   },

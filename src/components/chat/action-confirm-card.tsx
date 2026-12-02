@@ -3,12 +3,11 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { PillButtonStyle, Spacing } from '@/constants/theme';
+import { PillButtonDisabledStyle, PillButtonStyle, Spacing } from '@/constants/theme';
 
 type ActionConfirmCardProps = {
   description: string;
   onConfirm: () => Promise<string | null>;
-  onDismiss: () => void;
 };
 
 type CardState = 'pending' | 'confirming' | 'done' | 'dismissed';
@@ -19,7 +18,7 @@ type CardState = 'pending' | 'confirming' | 'done' | 'dismissed';
  * write, via the same addExpense/setBudget calls the rest of the app
  * already uses (see chat.tsx). This is the actual security control, not
  * just UX: the AI's tools never touch the database themselves. */
-export function ActionConfirmCard({ description, onConfirm, onDismiss }: ActionConfirmCardProps) {
+export function ActionConfirmCard({ description, onConfirm }: ActionConfirmCardProps) {
   const [state, setState] = useState<CardState>('pending');
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -32,11 +31,6 @@ export function ActionConfirmCard({ description, onConfirm, onDismiss }: ActionC
       return;
     }
     setState('done');
-  }
-
-  function handleDismiss() {
-    setState('dismissed');
-    onDismiss();
   }
 
   if (state === 'done') {
@@ -76,7 +70,7 @@ export function ActionConfirmCard({ description, onConfirm, onDismiss }: ActionC
         <Pressable
           style={[styles.button, styles.cancelButton, state === 'confirming' && styles.buttonDisabled]}
           disabled={state === 'confirming'}
-          onPress={handleDismiss}>
+          onPress={() => setState('dismissed')}>
           <ThemedText type="smallBold">Hylkää</ThemedText>
         </Pressable>
       </View>
@@ -99,9 +93,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: Spacing.two,
   },
-  buttonDisabled: {
-    opacity: 0.5,
-  },
+  buttonDisabled: PillButtonDisabledStyle,
   confirmButton: {
     backgroundColor: '#208AEF',
   },

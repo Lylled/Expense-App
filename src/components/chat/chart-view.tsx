@@ -56,6 +56,9 @@ function AxisChart({
   const maxValue = Math.max(...spec.values.map((v) => Math.abs(v)), 1);
   const slotWidth = width / spec.values.length;
 
+  // Each value's plotted point - its y here doubles as a bar's top edge
+  // (bar height is simply plotHeight - y) and as a line point, so both
+  // chart types read off the same numbers instead of each re-deriving them.
   const points = spec.values.map((value, i) => ({
     x: slotWidth * i + slotWidth / 2,
     y: plotHeight - (Math.abs(value) / maxValue) * (plotHeight - 10),
@@ -66,16 +69,15 @@ function AxisChart({
       <Line x1={0} y1={plotHeight} x2={width} y2={plotHeight} stroke={secondaryTextColor} strokeOpacity={0.3} />
 
       {spec.type === 'bar' &&
-        spec.values.map((value, i) => {
+        points.map((point, i) => {
           const barWidth = slotWidth * 0.6;
-          const barHeight = (Math.abs(value) / maxValue) * (plotHeight - 10);
           return (
             <Rect
               key={i}
-              x={slotWidth * i + (slotWidth - barWidth) / 2}
-              y={plotHeight - barHeight}
+              x={point.x - barWidth / 2}
+              y={point.y}
               width={barWidth}
-              height={Math.max(barHeight, 1)}
+              height={Math.max(plotHeight - point.y, 1)}
               rx={4}
               fill={CHART_PALETTE[0]}
             />
@@ -97,15 +99,15 @@ function AxisChart({
       {spec.type === 'line' &&
         points.map((point, i) => <Circle key={i} cx={point.x} cy={point.y} r={3} fill={CHART_PALETTE[0]} />)}
 
-      {spec.labels.map((label, i) => (
+      {points.map((point, i) => (
         <SvgText
-          key={label + i}
-          x={slotWidth * i + slotWidth / 2}
+          key={spec.labels[i] + i}
+          x={point.x}
           y={CHART_HEIGHT - 4}
           fontSize={11}
           fill={secondaryTextColor}
           textAnchor="middle">
-          {label.length > 8 ? `${label.slice(0, 7)}…` : label}
+          {spec.labels[i].length > 8 ? `${spec.labels[i].slice(0, 7)}…` : spec.labels[i]}
         </SvgText>
       ))}
     </Svg>
@@ -119,18 +121,15 @@ function PieChart({ spec, width, textColor }: { spec: ChartSpec; width: number; 
   const cy = size / 2;
   const total = spec.values.reduce((sum, v) => sum + Math.abs(v), 0) || 1;
 
-  // Each slice's start angle is the previous slice's end angle - built as an
-  // array up front (rather than mutating a running total while mapping) so
+  // Each slice's start angle is the previous slice's end angle - built up
+  // in one pass (rather than mutating a running total while mapping) so
   // nothing here reassigns a render-scope variable.
-  const sliceAngles = spec.values.reduce<{ start: number; end: number }[]>((angles, value) => {
-    const start = angles.length ? angles[angles.length - 1].end : -Math.PI / 2;
+  const slices = spec.values.reduce<{ path: string; color: string; end: number }[]>((acc, value, i) => {
+    const start = acc.length ? acc[acc.length - 1].end : -Math.PI / 2;
     const end = start + (Math.abs(value) / total) * Math.PI * 2;
-    return [...angles, { start, end }];
+    const path = describeArcPath(cx, cy, radius, start, end);
+    return [...acc, { path, color: CHART_PALETTE[i % CHART_PALETTE.length], end }];
   }, []);
-  const slices = spec.values.map((value, i) => ({
-    path: describeArcPath(cx, cy, radius, sliceAngles[i].start, sliceAngles[i].end),
-    color: CHART_PALETTE[i % CHART_PALETTE.length],
-  }));
 
   return (
     <View style={styles.pieRow}>

@@ -23,7 +23,7 @@ export async function addExpense(
     category_id: categoryId,
     amount,
     description: options?.description ?? null,
-    ...(options?.expenseDate ? { expense_date: options.expenseDate } : {}),
+    expense_date: options?.expenseDate,
   };
   const { error } = await supabase.from('expenses').insert(insert);
   return error?.message ?? null;

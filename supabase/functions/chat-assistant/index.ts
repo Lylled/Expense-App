@@ -184,40 +184,46 @@ Deno.serve(async (req) => {
   if (userError || !userData.user) {
     return jsonResponse({ error: 'Kirjautumista ei voitu vahvistaa.' }, 401);
   }
-  const userId = userData.user.id;
   const today = toIsoDate(new Date());
 
   // --- Rate limiting ------------------------------------------------------
-  // One upsert "reads, then bumps" the day's row - a user can only ever
-  // raise their own count (RLS: auth.uid() = user_id), so this never races
-  // against anyone else's usage.
-  const { data: usageRow } = await userClient
-    .from('chat_usage')
-    .select('message_count')
-    .eq('user_id', userId)
-    .eq('day', today)
-    .maybeSingle();
-  const messageCountSoFar = usageRow?.message_count ?? 0;
-  if (messageCountSoFar >= DAILY_MESSAGE_LIMIT) {
+  // One atomic "insert or bump" call (migration 016) - a select-then-upsert
+  // here would let two concurrent messages both read the same pre-bump
+  // count and under-count each other.
+  const { data: messageCountToday, error: usageError } = await userClient.rpc('increment_chat_usage', {
+    p_day: today,
+  });
+  if (usageError) return jsonResponse({ error: usageError.message }, 500);
+  if (messageCountToday > DAILY_MESSAGE_LIMIT) {
     return jsonResponse(
       { error: 'Olet saavuttanut päivittäisen viestirajan avustajalle. Yritä huomenna uudelleen.' },
       429
     );
   }
-  await userClient
-    .from('chat_usage')
-    .upsert(
-      { user_id: userId, day: today, message_count: messageCountSoFar + 1 },
-      { onConflict: 'user_id,day' }
-    );
 
   // --- Tools ---------------------------------------------------------------
   // Everything Claude might want to show the user in a chart or proposal
   // card is collected here as the tools run, rather than parsed back out of
-  // the finished conversation - each tool's run() just appends to these.
-  let chartSpec: z.infer<typeof RenderChartInput> | null = null;
-  let proposedExpense: z.infer<typeof ProposeAddExpenseInput> | null = null;
-  let proposedBudget: z.infer<typeof ProposeSetBudgetInput> | null = null;
+  // the finished conversation - each tool's run() just fills in a field.
+  const collected: {
+    chart: z.infer<typeof RenderChartInput> | null;
+    proposedExpense: z.infer<typeof ProposeAddExpenseInput> | null;
+    proposedBudget: z.infer<typeof ProposeSetBudgetInput> | null;
+  } = { chart: null, proposedExpense: null, proposedBudget: null };
+
+  // get_categories's result reused by the propose_* tools below instead of
+  // each re-querying the single category it needs - in the common case
+  // Claude already called get_categories earlier in the same turn.
+  let categoriesCache: { id: string; name: string; parent_id: string | null; archived_at: string | null }[] | null =
+    null;
+  async function getCachedCategories() {
+    if (!categoriesCache) {
+      const { data, error } = await userClient.from('categories').select('id, name, parent_id, archived_at');
+      if (error) throw new Error(error.message);
+      categoriesCache = data;
+    }
+    return categoriesCache;
+  }
 
   const getExpenses = betaZodTool({
     name: 'get_expenses',
@@ -263,12 +269,9 @@ Deno.serve(async (req) => {
       'Hakee käyttäjän kaikki luokat ja alaluokat (myös arkistoidut, merkittynä isArchived-kentällä).',
     inputSchema: z.object({}),
     run: async () => {
-      const { data, error } = await userClient
-        .from('categories')
-        .select('id, name, parent_id, archived_at');
-      if (error) return JSON.stringify({ error: error.message });
+      const categories = await getCachedCategories();
       return JSON.stringify(
-        data.map((row) => ({
+        categories.map((row) => ({
           id: row.id,
           name: row.name,
           parentId: row.parent_id,
@@ -283,13 +286,11 @@ Deno.serve(async (req) => {
     description: 'Hakee käyttäjän asetetut budjetit (koko talous ja/tai yksittäiset luokat).',
     inputSchema: z.object({}),
     run: async () => {
-      const [{ data: budgets, error: budgetsError }, { data: categories, error: categoriesError }] =
-        await Promise.all([
-          userClient.from('budgets').select('category_id, period_kind, amount'),
-          userClient.from('categories').select('id, name'),
-        ]);
+      const [{ data: budgets, error: budgetsError }, categories] = await Promise.all([
+        userClient.from('budgets').select('category_id, period_kind, amount'),
+        getCachedCategories(),
+      ]);
       if (budgetsError) return JSON.stringify({ error: budgetsError.message });
-      if (categoriesError) return JSON.stringify({ error: categoriesError.message });
 
       const categoryNameById = new Map(categories.map((c) => [c.id, c.name]));
       return JSON.stringify(
@@ -315,15 +316,11 @@ Deno.serve(async (req) => {
       'EHDOTTAA uuden menon lisäämistä. Ei tallenna mitään - käyttäjä vahvistaa ehdotuksen itse sovelluksessa.',
     inputSchema: ProposeAddExpenseInput,
     run: async (input) => {
-      const { data: category, error } = await userClient
-        .from('categories')
-        .select('id, name, archived_at')
-        .eq('id', input.categoryId)
-        .maybeSingle();
-      if (error || !category) {
+      const category = (await getCachedCategories()).find((c) => c.id === input.categoryId);
+      if (!category) {
         return JSON.stringify({ ok: false, error: 'Luokkaa ei löytynyt.' });
       }
-      proposedExpense = input;
+      collected.proposedExpense = input;
       return JSON.stringify({
         ok: true,
         categoryName: category.name,
@@ -345,18 +342,14 @@ Deno.serve(async (req) => {
     inputSchema: ProposeSetBudgetInput,
     run: async (input) => {
       if (input.categoryId) {
-        const { data: category, error } = await userClient
-          .from('categories')
-          .select('id, name')
-          .eq('id', input.categoryId)
-          .maybeSingle();
-        if (error || !category) {
+        const category = (await getCachedCategories()).find((c) => c.id === input.categoryId);
+        if (!category) {
           return JSON.stringify({ ok: false, error: 'Luokkaa ei löytynyt.' });
         }
-        proposedBudget = input;
+        collected.proposedBudget = input;
         return JSON.stringify({ ok: true, categoryName: category.name, note: 'Ei tallennettu - odottaa vahvistusta.' });
       }
-      proposedBudget = input;
+      collected.proposedBudget = input;
       return JSON.stringify({ ok: true, categoryName: 'Koko talous', note: 'Ei tallennettu - odottaa vahvistusta.' });
     },
   });
@@ -377,7 +370,7 @@ Deno.serve(async (req) => {
       'Näyttää havainnollistavan kuvaajan käyttäjälle (esim. kulut kuukausittain tai luokittain). Käytä vain kun se oikeasti auttaa vastausta.',
     inputSchema: RenderChartInput,
     run: async (input) => {
-      chartSpec = input;
+      collected.chart = input;
       return JSON.stringify({ ok: true });
     },
   });
@@ -414,9 +407,9 @@ Deno.serve(async (req) => {
   return jsonResponse(
     {
       reply: replyText || 'En osannut muodostaa vastausta. Yritä muotoilla kysymys toisin.',
-      chart: chartSpec,
-      proposedExpense,
-      proposedBudget,
+      chart: collected.chart,
+      proposedExpense: collected.proposedExpense,
+      proposedBudget: collected.proposedBudget,
     },
     200
   );
