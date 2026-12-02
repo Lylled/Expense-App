@@ -306,17 +306,21 @@ export default function CategoriesScreen() {
     const memberIds = ownedAccepted
       .map((invite) => invite.invited_user_id)
       .filter((id): id is string => id !== null);
-    const memberNames = await fetchDisplayNames(memberIds);
+    const mine = pending.filter((invite) => invite.invited_email === session.user.email);
+
+    const [memberNames, inviterNames] = await Promise.all([
+      fetchDisplayNames(memberIds),
+      fetchDisplayNames(mine.map((invite) => invite.inviter_id)),
+    ]);
+
     const sharedWith = new Map<string, string[]>();
     for (const invite of ownedAccepted) {
       const name = (invite.invited_user_id && memberNames.get(invite.invited_user_id)) || invite.invited_email;
       sharedWith.set(invite.category_id, [...(sharedWith.get(invite.category_id) ?? []), name]);
     }
     setSharedWithByCategory(sharedWith);
-
-    const mine = pending.filter((invite) => invite.invited_email === session.user.email);
     setPendingInvitesForMe(mine);
-    setInviterNames(await fetchDisplayNames(mine.map((invite) => invite.inviter_id)));
+    setInviterNames(inviterNames);
   }, [session]);
 
   useEffect(() => {
@@ -554,22 +558,39 @@ export default function CategoriesScreen() {
   // appear as a normal row in the list until actually accepted. An archived
   // top-level category is excluded the same way - its own section below
   // handles it instead.
-  const pendingCategoryIds = new Set(pendingInvitesForMe.map((invite) => invite.category_id));
-  const grouped = groupedAll
-    .filter((category) => !pendingCategoryIds.has(category.id) && !isCategoryArchived(category))
-    .map((category) => ({
-      ...category,
-      children: category.children.filter((child) => !isCategoryArchived(child)),
-    }));
-  const pendingInviteCategoryNames = new Map(
-    categories.filter((category) => pendingCategoryIds.has(category.id)).map((category) => [category.id, category.name])
+  const pendingCategoryIds = useMemo(
+    () => new Set(pendingInvitesForMe.map((invite) => invite.category_id)),
+    [pendingInvitesForMe]
+  );
+  const grouped = useMemo(
+    () =>
+      groupedAll
+        .filter((category) => !pendingCategoryIds.has(category.id) && !isCategoryArchived(category))
+        .map((category) => ({
+          ...category,
+          children: category.children.filter((child) => !isCategoryArchived(child)),
+        })),
+    [groupedAll, pendingCategoryIds]
+  );
+  const pendingInviteCategoryNames = useMemo(
+    () =>
+      new Map(
+        categories
+          .filter((category) => pendingCategoryIds.has(category.id))
+          .map((category) => [category.id, category.name])
+      ),
+    [categories, pendingCategoryIds]
   );
 
   // Only my own - an invited (non-owner) member has no RLS access to
   // unarchive someone else's category, so there's nothing to show them.
-  const archivedCategories = categories
-    .filter((category) => category.user_id === session?.user.id && isCategoryArchived(category))
-    .sort((a, b) => (b.archived_at ?? '').localeCompare(a.archived_at ?? ''));
+  const archivedCategories = useMemo(
+    () =>
+      categories
+        .filter((category) => category.user_id === session?.user.id && isCategoryArchived(category))
+        .sort((a, b) => (b.archived_at ?? '').localeCompare(a.archived_at ?? '')),
+    [categories, session]
+  );
 
   return (
     <ThemedView style={styles.container}>

@@ -1,5 +1,12 @@
 import type { Session } from '@supabase/supabase-js';
-import { createContext, useContext, useEffect, useState, type PropsWithChildren } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type PropsWithChildren,
+} from 'react';
 
 import { supabase } from '@/lib/supabase';
 
@@ -71,29 +78,32 @@ export function AuthProvider({ children }: PropsWithChildren) {
     await supabase.auth.signOut();
   }
 
-  async function sendPasswordResetEmail(email: string) {
+  const sendPasswordResetEmail = useCallback(async (email: string) => {
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: PASSWORD_RESET_REDIRECT_URL,
     });
     return { error: error?.message ?? null };
-  }
+  }, []);
 
   // Exchanging the recovery link's code establishes a real session (needed
   // to call updateUser below) - isPasswordRecovery is what keeps the app on
   // the reset-password screen despite that, until completePasswordReset.
-  async function exchangeRecoveryCode(code: string) {
+  // Stable identity (useCallback) matters here specifically: reset-password.tsx
+  // calls this from a useEffect keyed on it, and an identity that changed on
+  // every AuthProvider re-render would re-run that effect for no reason.
+  const exchangeRecoveryCode = useCallback(async (code: string) => {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (error) return { error: error.message };
     setIsPasswordRecovery(true);
     return { error: null };
-  }
+  }, []);
 
-  async function completePasswordReset(newPassword: string) {
+  const completePasswordReset = useCallback(async (newPassword: string) => {
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     if (error) return { error: error.message };
     setIsPasswordRecovery(false);
     return { error: null };
-  }
+  }, []);
 
   return (
     <AuthContext.Provider

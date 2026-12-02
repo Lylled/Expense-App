@@ -2,7 +2,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { GoogleLogo } from '@/components/auth/google-logo';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { PillButtonDisabledStyle, PillButtonStyle, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 type GoogleSignInButtonProps = {
@@ -36,14 +36,8 @@ export function GoogleSignInButton({ onPress, disabled, isSubmitting }: GoogleSi
 }
 
 const styles = StyleSheet.create({
-  button: {
-    paddingVertical: Spacing.three,
-    borderRadius: Spacing.five,
-    alignItems: 'center',
-  },
-  buttonDisabled: {
-    opacity: 0.5,
-  },
+  button: PillButtonStyle,
+  buttonDisabled: PillButtonDisabledStyle,
   content: {
     flexDirection: 'row',
     alignItems: 'center',

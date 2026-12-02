@@ -21,7 +21,7 @@ import {
   fetchCategories,
   foreignOwnerIds,
   groupByParent,
-  isCategoryArchived,
+  pickableCategories,
   type Category,
 } from '@/lib/categories';
 import {
@@ -136,9 +136,7 @@ export default function ExpensesScreen() {
   // share a name with one of the caller's own (e.g. each has their own
   // "Koti") is still possible to tell apart here.
   const grouped = useMemo(() => {
-    const pickable = categories.filter(
-      (category) => category.id === categoryId || !isCategoryArchived(category)
-    );
+    const pickable = pickableCategories(categories, categoryId);
     const displayCategories = session
       ? decorateWithOwnerNames(pickable, session.user.id, ownerNames)
       : pickable;

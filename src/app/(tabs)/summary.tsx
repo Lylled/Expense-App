@@ -181,15 +181,12 @@ export default function SummaryScreen() {
     }, [fetchCategoriesList, fetchExpenses, fetchBudgetsList])
   );
 
-  // Keyed off the raw (undecorated, unfiltered) categories - every one
-  // ever fetched, archived or not, is needed here to know which expenses
-  // an archived category should still drop even for a period that's
-  // otherwise visible.
-  const categoriesById = useMemo(() => new Map(categories.map((category) => [category.id, category])), [
-    categories,
-  ]);
-
   const { total, previousTotal, breakdown, topExpenses, scopedExpenses } = useMemo(() => {
+    // Keyed off the raw (undecorated, unfiltered) categories - every one
+    // ever fetched, archived or not, is needed here to know which expenses
+    // an archived category should still drop even for a period that's
+    // otherwise visible.
+    const categoriesById = new Map(categories.map((category) => [category.id, category]));
     const visibleExpenses = filterArchivedExpenses(expenses, categoriesById);
     const visiblePreviousExpenses = filterArchivedExpenses(previousExpenses, categoriesById);
     const scopedExpenses = expensesInScope(grouped, visibleExpenses, scopeCategoryId);
@@ -200,7 +197,7 @@ export default function SummaryScreen() {
       breakdown: buildBreakdown(grouped, visibleExpenses, scopeCategoryId),
       topExpenses: [...scopedExpenses].sort((a, b) => b.amount - a.amount).slice(0, 5),
     };
-  }, [grouped, expenses, previousExpenses, scopeCategoryId, categoriesById]);
+  }, [grouped, categories, expenses, previousExpenses, scopeCategoryId]);
   const averagePerDay = range && periodKind !== 'allTime' ? total / countDaysInRange(range) : null;
   const comparisonPercentage = previousTotal > 0 ? ((total - previousTotal) / previousTotal) * 100 : null;
   const scopeName = scopeCategoryId

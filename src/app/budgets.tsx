@@ -25,7 +25,7 @@ import {
   fetchCategories,
   foreignOwnerIds,
   groupByParent,
-  isCategoryArchived,
+  pickableCategories,
   type Category,
 } from '@/lib/categories';
 import { formatAmount, parseAmountInput } from '@/lib/expenses';
@@ -73,30 +73,31 @@ export default function BudgetsScreen() {
 
   // Decorated with each category's owner, so a category shared with the
   // caller that happens to share a name with one of the caller's own is
-  // still possible to tell apart in categoryLabel below (used on each
-  // budget row - including one targeting a category that's since been
-  // archived, which this intentionally keeps resolving normally).
-  const grouped = useMemo(() => {
-    const displayCategories = session
-      ? decorateWithOwnerNames(categories, session.user.id, ownerNames)
-      : categories;
-    return groupByParent(displayCategories);
-  }, [categories, session, ownerNames]);
+  // still possible to tell apart.
+  const buildGrouped = useCallback(
+    (source: Category[]) => {
+      const displayCategories = session
+        ? decorateWithOwnerNames(source, session.user.id, ownerNames)
+        : source;
+      return groupByParent(displayCategories);
+    },
+    [session, ownerNames]
+  );
+
+  // Used in categoryLabel below (each budget row) - including one
+  // targeting a category that's since been archived, which this
+  // intentionally keeps resolving normally.
+  const grouped = useMemo(() => buildGrouped(categories), [categories, buildGrouped]);
   const flatCategoryOptions = useMemo(() => flattenCategories(grouped), [grouped]);
 
   // A separate, narrower tree just for the picker: archived categories
   // aren't offered for a new or edited budget target - except the one the
   // budget being edited already has, kept so its picker still shows the
   // real name instead of falling back to "Valitse luokka".
-  const pickerCategories = useMemo(() => {
-    const pickable = categories.filter(
-      (category) => category.id === formCategoryId || !isCategoryArchived(category)
-    );
-    const displayCategories = session
-      ? decorateWithOwnerNames(pickable, session.user.id, ownerNames)
-      : pickable;
-    return groupByParent(displayCategories);
-  }, [categories, formCategoryId, session, ownerNames]);
+  const pickerCategories = useMemo(
+    () => buildGrouped(pickableCategories(categories, formCategoryId)),
+    [categories, formCategoryId, buildGrouped]
+  );
 
   function categoryLabel(categoryId: string | null): string {
     if (categoryId === null) return 'Koko talous';

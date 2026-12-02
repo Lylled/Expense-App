@@ -81,6 +81,15 @@ export function isCategoryArchived(category: Pick<Category, 'archived_at'>): boo
   return !!category.archived_at;
 }
 
+/** Categories offered when picking one for a new or edited thing (an
+ * expense, a budget target, ...): archived ones excluded, except `keepId` -
+ * the one thing being edited already points at, if any - so editing
+ * something already on a since-archived category doesn't look like
+ * nothing is selected. */
+export function pickableCategories(categories: Category[], keepId?: string | null): Category[] {
+  return categories.filter((category) => category.id === keepId || !isCategoryArchived(category));
+}
+
 /** Whether an expense dated `expenseDate` in `category` should still count
  * normally (e.g. in Koosteet) despite the category's archived state: true
  * for an active category, or an "archived from a date" one (archived_from
