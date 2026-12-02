@@ -1,5 +1,6 @@
-import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
+import { GoogleLogo } from '@/components/auth/google-logo';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -22,7 +23,14 @@ export function GoogleSignInButton({ onPress, disabled, isSubmitting }: GoogleSi
       ]}
       onPress={onPress}
       disabled={disabled}>
-      {isSubmitting ? <ActivityIndicator /> : <ThemedText type="smallBold">Jatka Googlella</ThemedText>}
+      {isSubmitting ? (
+        <ActivityIndicator />
+      ) : (
+        <View style={styles.content}>
+          <GoogleLogo />
+          <ThemedText type="smallBold">Jatka Googlella</ThemedText>
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -35,5 +43,10 @@ const styles = StyleSheet.create({
   },
   buttonDisabled: {
     opacity: 0.5,
+  },
+  content: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
   },
 });
