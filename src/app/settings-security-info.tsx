@@ -43,6 +43,11 @@ const SECTIONS: InfoSection[] = [
       'Päätät itse, tallennetaanko kuittikuva ollenkaan ja mihin (Asetukset -> Kuittikuvat) - vaihtoehdot ovat sovelluksen oma tallennustila, laitteen kuvagalleria tai ei tallennusta lainkaan. Kuvaa käytetään tekoälyanalyysiin (Google Gemini) vain silloin, kun itse valitset kuvata kuitin kuittiskannauksella.',
   },
   {
+    title: 'Tekoälyavustaja',
+    body:
+      'Avustaja näkee omista tiedoistasi vain sen, minkä se itse pyytää - ja vain sinun omasi, täsmälleen samalla tietokantatason rajauksella kuin missä tahansa muuallakin sovelluksessa (jaetun luokan tapauksessa näkyvyys ulottuu tasan niin pitkälle kuin se on itsellesikin sallittua, ei pidemmälle). Avustaja ei koskaan tee muutoksia puolestasi: se voi vain ehdottaa menon lisäämistä tai budjetin asettamista, ja ehdotus tallentuu vasta kun hyväksyt sen itse - täsmälleen samaan tapaan kuin kuitin tiedot tarkistetaan ennen tallennusta. Viestisi käsittelee Anthropicin Claude-tekoälymalli; niitä ei käytetä mallin kouluttamiseen.',
+  },
+  {
     title: 'Tietoliikenne',
     body: 'Kaikki yhteydet Supabaseen ja muihin palveluihin kulkevat salattuna (HTTPS).',
   },
