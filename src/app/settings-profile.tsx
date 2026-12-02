@@ -1,71 +1,21 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput } from 'react-native';
+import { Pressable, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
-import { useTheme } from '@/hooks/use-theme';
 import { alert } from '@/lib/alert';
 import { describeFunctionError } from '@/lib/edge-functions';
 import { supabase } from '@/lib/supabase';
 
 export default function SettingsProfileScreen() {
-  const theme = useTheme();
-  const { session, signOut } = useAuth();
-
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [isChangingPassword, setIsChangingPassword] = useState(false);
-  const [passwordMessage, setPasswordMessage] = useState('');
+  const { signOut } = useAuth();
 
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteMessage, setDeleteMessage] = useState('');
-
-  async function handleChangePassword() {
-    setPasswordMessage('');
-
-    if (newPassword.length < 6) {
-      setPasswordMessage('Uuden salasanan pitää olla vähintään 6 merkkiä.');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordMessage('Uusi salasana ja vahvistus eivät täsmää.');
-      return;
-    }
-    if (!session?.user.email) {
-      setPasswordMessage('Sähköpostiosoitetta ei löytynyt.');
-      return;
-    }
-
-    setIsChangingPassword(true);
-
-    const { error: reauthError } = await supabase.auth.signInWithPassword({
-      email: session.user.email,
-      password: currentPassword,
-    });
-    if (reauthError) {
-      setPasswordMessage('Nykyinen salasana on väärin.');
-      setIsChangingPassword(false);
-      return;
-    }
-
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
-    setIsChangingPassword(false);
-
-    if (error) {
-      setPasswordMessage(error.message);
-      return;
-    }
-
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
-    setPasswordMessage('Salasana vaihdettu.');
-  }
 
   async function handleDeleteAccount() {
     setIsDeleting(true);
@@ -110,43 +60,6 @@ export default function SettingsProfileScreen() {
           <ThemedText type="title" style={styles.title}>
             Profiili
           </ThemedText>
-
-          <ThemedView type="backgroundElement" style={styles.section}>
-            <ThemedText type="smallBold">Vaihda salasana</ThemedText>
-            <TextInput
-              style={[TextFieldStyle, inputColors(theme)]}
-              placeholder="Nykyinen salasana"
-              placeholderTextColor="#8A8A8E"
-              secureTextEntry
-              value={currentPassword}
-              onChangeText={setCurrentPassword}
-            />
-            <TextInput
-              style={[TextFieldStyle, inputColors(theme)]}
-              placeholder="Uusi salasana"
-              placeholderTextColor="#8A8A8E"
-              secureTextEntry
-              value={newPassword}
-              onChangeText={setNewPassword}
-            />
-            <TextInput
-              style={[TextFieldStyle, inputColors(theme)]}
-              placeholder="Vahvista uusi salasana"
-              placeholderTextColor="#8A8A8E"
-              secureTextEntry
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-            />
-            {passwordMessage !== '' && <ThemedText type="small">{passwordMessage}</ThemedText>}
-            <Pressable
-              style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
-              onPress={handleChangePassword}
-              disabled={isChangingPassword}>
-              <ThemedText type="smallBold">
-                {isChangingPassword ? 'Vaihdetaan…' : 'Vaihda salasana'}
-              </ThemedText>
-            </Pressable>
-          </ThemedView>
 
           <ThemedView type="backgroundElement" style={styles.section}>
             <ThemedText type="smallBold">Poista profiili</ThemedText>

@@ -11,7 +11,9 @@ import { MaxContentWidth, Spacing, TextFieldStyle, WebTabBarClearance, inputColo
 import { useTheme } from '@/hooks/use-theme';
 import { budgetPeriodKindFor, fetchBudgets, findBudget, type Budget } from '@/lib/budgets';
 import { fetchCategories, groupByParent, type Category } from '@/lib/categories';
+import { expensesToCsv } from '@/lib/csv-export';
 import { formatAmount, isoDateToFinnish, parseFinnishDate, type ExpenseWithCategory } from '@/lib/expenses';
+import { saveTextFile } from '@/lib/export-file';
 import {
   countDaysInRange,
   elapsedPercentage,
@@ -52,6 +54,7 @@ export default function SummaryScreen() {
   );
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isExporting, setIsExporting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   const grouped = useMemo(() => groupByParent(categories), [categories]);
@@ -142,9 +145,10 @@ export default function SummaryScreen() {
     }, [fetchCategoriesList, fetchExpenses, fetchBudgetsList])
   );
 
-  const { total, previousTotal, breakdown, topExpenses } = useMemo(() => {
+  const { total, previousTotal, breakdown, topExpenses, scopedExpenses } = useMemo(() => {
     const scopedExpenses = expensesInScope(grouped, expenses, scopeCategoryId);
     return {
+      scopedExpenses,
       total: scopedExpenses.reduce((sum, expense) => sum + expense.amount, 0),
       previousTotal: totalForScope(grouped, previousExpenses, scopeCategoryId),
       breakdown: buildBreakdown(grouped, expenses, scopeCategoryId),
@@ -170,13 +174,49 @@ export default function SummaryScreen() {
   const budgetElapsedPercentage =
     range && budgetPeriodKind === 'month' ? elapsedPercentage(range) : null;
 
+  async function handleExportCsv() {
+    if (!range) return;
+
+    setIsExporting(true);
+    setErrorMessage('');
+    try {
+      const periodPart = periodKind === 'allTime' ? 'kaikki' : `${range.startIso}_${range.endIso}`;
+      await saveTextFile(`menot_${periodPart}.csv`, expensesToCsv(scopedExpenses), 'text/csv');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Vienti epäonnistui.');
+    } finally {
+      setIsExporting(false);
+    }
+  }
+
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ScrollView contentContainerStyle={styles.scroll}>
-          <ThemedText type="title" style={styles.title}>
-            Koosteet
-          </ThemedText>
+          <View style={styles.headerRow}>
+            <View style={styles.headerSpacer} />
+            <ThemedText type="title" style={styles.title}>
+              Koosteet
+            </ThemedText>
+            {range && !isLoading && scopedExpenses.length > 0 ? (
+              <Pressable
+                onPress={handleExportCsv}
+                disabled={isExporting}
+                hitSlop={Spacing.two}
+                accessibilityLabel="Vie CSV"
+                style={({ pressed }) => [styles.exportIconButton, pressed && styles.pressed]}>
+                {isExporting ? (
+                  <ActivityIndicator size="small" />
+                ) : (
+                  <ThemedText type="title" style={styles.exportIcon}>
+                    ↓
+                  </ThemedText>
+                )}
+              </Pressable>
+            ) : (
+              <View style={styles.headerSpacer} />
+            )}
+          </View>
 
           <SelectDropdown
             options={(Object.keys(PERIOD_LABELS) as PeriodKind[]).map((kind) => ({
@@ -195,7 +235,8 @@ export default function SummaryScreen() {
             <View style={styles.periodNavRow}>
               <Pressable
                 onPress={() => setReferenceDate((current) => shiftReferenceDate(periodKind, current, -1))}
-                hitSlop={Spacing.two}>
+                hitSlop={Spacing.two}
+                accessibilityLabel="Edellinen ajanjakso">
                 <ThemedText type="smallBold">‹</ThemedText>
               </Pressable>
               <ThemedText type="smallBold">
@@ -203,7 +244,8 @@ export default function SummaryScreen() {
               </ThemedText>
               <Pressable
                 onPress={() => setReferenceDate((current) => shiftReferenceDate(periodKind, current, 1))}
-                hitSlop={Spacing.two}>
+                hitSlop={Spacing.two}
+                accessibilityLabel="Seuraava ajanjakso">
                 <ThemedText type="smallBold">›</ThemedText>
               </Pressable>
             </View>
@@ -407,12 +449,32 @@ const styles = StyleSheet.create({
     maxWidth: MaxContentWidth,
     width: '100%',
   },
-  title: {
-    textAlign: 'center',
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     marginTop: WebTabBarClearance,
+  },
+  headerSpacer: {
+    width: 32,
+  },
+  title: {
+    flex: 1,
+    textAlign: 'center',
+  },
+  exportIconButton: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  exportIcon: {
+    fontSize: 20,
   },
   centerText: {
     textAlign: 'center',
+  },
+  pressed: {
+    opacity: 0.7,
   },
   periodNavRow: {
     flexDirection: 'row',

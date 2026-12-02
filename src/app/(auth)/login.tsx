@@ -9,7 +9,9 @@ import { AuthScreen } from '@/components/auth/auth-screen';
 import { AuthTextField } from '@/components/auth/auth-text-field';
 import { ThemedText } from '@/components/themed-text';
 import { useAuth } from '@/hooks/use-auth';
+import { alert } from '@/lib/alert';
 import { translateAuthError } from '@/lib/auth-errors';
+import { checkPasswordBreached } from '@/lib/password-breach';
 
 export default function LoginScreen() {
   const { signIn } = useAuth();
@@ -23,7 +25,22 @@ export default function LoginScreen() {
     setIsSubmitting(true);
     const { error } = await signIn(email.trim(), password);
     setIsSubmitting(false);
-    if (error) setErrorMessage(translateAuthError(error));
+    if (error) {
+      setErrorMessage(translateAuthError(error));
+      return;
+    }
+
+    // Runs after login succeeds rather than blocking it - a warning here
+    // doesn't need to hold up getting into the app, and alert() is a global
+    // imperative call that still shows even once this screen has navigated away.
+    checkPasswordBreached(password).then((result) => {
+      if (result.status === 'checked' && result.breached) {
+        alert(
+          'Salasana on vuotanut',
+          `Tämä salasana on esiintynyt tietovuodoissa ${result.count} kertaa. Harkitse sen vaihtamista Asetukset → Profiili -kohdasta.`
+        );
+      }
+    });
   }
 
   const canSubmit = email.trim().length > 0 && password.length > 0 && !isSubmitting;
@@ -38,6 +55,7 @@ export default function LoginScreen() {
           keyboardType="email-address"
           value={email}
           onChangeText={setEmail}
+          onSubmitEditing={() => canSubmit && handleLogin()}
         />
         <AuthPasswordField
           placeholder="Salasana"
@@ -45,6 +63,7 @@ export default function LoginScreen() {
           autoComplete="password"
           value={password}
           onChangeText={setPassword}
+          onSubmitEditing={() => canSubmit && handleLogin()}
         />
       </AuthForm>
 

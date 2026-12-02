@@ -47,6 +47,14 @@
           "photosPermission": "Sovellus tallentaa kuitin kuvan puhelimen kuviin, jos valitset niin Asetukset-välilehdeltä",
           "savePhotosPermission": "Sovellus tallentaa kuitin kuvan puhelimen kuviin, jos valitset niin Asetukset-välilehdeltä"
         }
+      ],
+      "expo-sharing",
+      "expo-secure-store",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Sovellus käyttää Face ID:tä sovelluksen lukituksen avaamiseen"
+        }
       ]
     ],
     "experiments": {

@@ -49,6 +49,7 @@ function InlineCategoryForm({
         placeholderTextColor="#8A8A8E"
         value={value}
         onChangeText={onChangeText}
+        onSubmitEditing={onSubmit}
         autoFocus={autoFocus}
       />
       <Pressable style={styles.addButton} onPress={onSubmit}>

@@ -1,0 +1,127 @@
+import type { Category, CategoryWithChildren } from '@/lib/categories';
+import {
+  buildBreakdown,
+  expensesInScope,
+  parentScopeId,
+  totalForScope,
+  type SummaryExpense,
+} from '@/lib/summary';
+
+function makeCategory(overrides: Partial<Category> = {}): Category {
+  return {
+    id: 'cat-1',
+    user_id: 'user-1',
+    parent_id: null,
+    name: 'Luokka',
+    created_at: '2026-01-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+const koti: CategoryWithChildren = {
+  ...makeCategory({ id: 'koti', name: 'KOTI' }),
+  children: [
+    makeCategory({ id: 'ruoka', name: 'Ruoka', parent_id: 'koti' }),
+    makeCategory({ id: 'sisustus', name: 'Sisustus', parent_id: 'koti' }),
+  ],
+};
+const vapaaAika: CategoryWithChildren = {
+  ...makeCategory({ id: 'vapaa-aika', name: 'VAPAA-AIKA' }),
+  children: [makeCategory({ id: 'harrastukset', name: 'Harrastukset', parent_id: 'vapaa-aika' })],
+};
+const grouped: CategoryWithChildren[] = [koti, vapaaAika];
+
+const expenses: SummaryExpense[] = [
+  { category_id: 'ruoka', amount: 50 },
+  { category_id: 'sisustus', amount: 20 },
+  { category_id: 'koti', amount: 10 }, // booked directly on the parent
+  { category_id: 'harrastukset', amount: 30 },
+];
+
+describe('totalForScope', () => {
+  it('sums every expense at the root scope', () => {
+    expect(totalForScope(grouped, expenses, null)).toBe(110);
+  });
+
+  it('sums a top-level category plus its children', () => {
+    expect(totalForScope(grouped, expenses, 'koti')).toBe(80);
+  });
+
+  it('sums only a single subcategory when scoped to it', () => {
+    expect(totalForScope(grouped, expenses, 'ruoka')).toBe(50);
+  });
+
+  it('returns 0 for a scope with no matching expenses', () => {
+    expect(totalForScope(grouped, [], 'koti')).toBe(0);
+  });
+});
+
+describe('expensesInScope', () => {
+  it('returns every expense at the root scope', () => {
+    expect(expensesInScope(grouped, expenses, null)).toHaveLength(4);
+  });
+
+  it('filters to a top-level category and its children', () => {
+    const scoped = expensesInScope(grouped, expenses, 'koti');
+    expect(scoped.map((e) => e.category_id).sort()).toEqual(['koti', 'ruoka', 'sisustus']);
+  });
+
+  it('filters to a single subcategory', () => {
+    const scoped = expensesInScope(grouped, expenses, 'ruoka');
+    expect(scoped).toEqual([{ category_id: 'ruoka', amount: 50 }]);
+  });
+});
+
+describe('parentScopeId', () => {
+  const categories: Category[] = [
+    makeCategory({ id: 'koti', parent_id: null }),
+    makeCategory({ id: 'ruoka', parent_id: 'koti' }),
+  ];
+
+  it('returns null for a top-level category', () => {
+    expect(parentScopeId(categories, 'koti')).toBeNull();
+  });
+
+  it("returns a subcategory's parent", () => {
+    expect(parentScopeId(categories, 'ruoka')).toBe('koti');
+  });
+
+  it('returns null for the root scope', () => {
+    expect(parentScopeId(categories, null)).toBeNull();
+  });
+});
+
+describe('buildBreakdown', () => {
+  it('breaks the root scope down into top-level categories, sorted by amount', () => {
+    const rows = buildBreakdown(grouped, expenses, null);
+    expect(rows.map((r) => r.id)).toEqual(['koti', 'vapaa-aika']);
+    expect(rows[0].amount).toBe(80);
+    expect(rows[1].amount).toBe(30);
+  });
+
+  it('computes percentages relative to the total of the shown rows', () => {
+    const rows = buildBreakdown(grouped, expenses, null);
+    expect(rows[0].percentage).toBeCloseTo((80 / 110) * 100);
+    expect(rows[1].percentage).toBeCloseTo((30 / 110) * 100);
+  });
+
+  it('breaks a top-level category down into its children plus "Ei alaluokkaa"', () => {
+    const rows = buildBreakdown(grouped, expenses, 'koti');
+    expect(rows.map((r) => r.name).sort()).toEqual(['Ei alaluokkaa', 'Ruoka', 'Sisustus']);
+  });
+
+  it('omits "Ei alaluokkaa" when nothing is booked directly on the parent', () => {
+    const rows = buildBreakdown(grouped, expenses, 'vapaa-aika');
+    expect(rows.map((r) => r.name)).toEqual(['Harrastukset']);
+  });
+
+  it('returns an empty list for a subcategory scope (nothing to drill into further)', () => {
+    expect(buildBreakdown(grouped, expenses, 'ruoka')).toEqual([]);
+  });
+
+  it('omits zero-amount rows', () => {
+    const sparse: SummaryExpense[] = [{ category_id: 'ruoka', amount: 10 }];
+    const rows = buildBreakdown(grouped, sparse, 'koti');
+    expect(rows.map((r) => r.id)).toEqual(['ruoka']);
+  });
+});

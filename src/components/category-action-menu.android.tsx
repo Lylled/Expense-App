@@ -14,7 +14,7 @@ export type CategoryActionMenuProps = {
 
 // Native anchored dropdown menu (Jetpack Compose), matching the system
 // menu look (e.g. Google Photos' "..." menu) instead of a centered alert.
-export function CategoryActionMenu({ onEdit, onDelete }: CategoryActionMenuProps) {
+export function CategoryActionMenu({ label, onEdit, onDelete }: CategoryActionMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -24,7 +24,8 @@ export function CategoryActionMenu({ onEdit, onDelete }: CategoryActionMenuProps
           <Pressable
             onPress={() => setIsOpen(true)}
             hitSlop={Spacing.two}
-            style={styles.menuButton}>
+            style={styles.menuButton}
+            accessibilityLabel={`Toiminnot: ${label}`}>
             <ThemedText type="smallBold" style={styles.menuDots}>
               ⋯
             </ThemedText>

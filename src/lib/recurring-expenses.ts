@@ -1,7 +1,9 @@
+import type { Database } from '@/lib/database.types';
 import { todayAsIsoDate } from '@/lib/expenses';
 import { supabase } from '@/lib/supabase';
 
-export type RecurringFrequency = 'weekly' | 'monthly' | 'yearly';
+export type RecurringExpense = Database['public']['Tables']['recurring_expenses']['Row'];
+export type RecurringFrequency = RecurringExpense['frequency'];
 
 export const RECURRING_FREQUENCIES: readonly RecurringFrequency[] = ['weekly', 'monthly', 'yearly'];
 
@@ -11,25 +13,12 @@ export const RECURRING_FREQUENCY_LABELS: Record<RecurringFrequency, string> = {
   yearly: 'Vuosittain',
 };
 
-export type RecurringExpense = {
-  id: string;
-  user_id: string;
-  category_id: string;
-  amount: number;
-  description: string | null;
-  frequency: RecurringFrequency;
-  start_date: string;
-  end_date: string | null;
-  last_generated_date: string;
-  created_at: string;
-};
-
 // Local-calendar date math throughout (no UTC conversions): expense_date
 // strings elsewhere in the app (todayAsFinnishDate, parseFinnishDate) are
 // plain calendar dates with no timezone attached, so mixing in UTC-based
 // arithmetic here could shift "today" by a day depending on the user's
 // timezone and the time of day.
-function addPeriod(isoDate: string, frequency: RecurringFrequency): string {
+export function addPeriod(isoDate: string, frequency: RecurringFrequency): string {
   const [year, month, day] = isoDate.split('-').map(Number);
   const date = new Date(year, month - 1, day);
   if (frequency === 'weekly') date.setDate(date.getDate() + 7);
@@ -54,8 +43,9 @@ function horizonIso(): string {
 /** Inserts whatever occurrences of `series` fall between its
  * last_generated_date and the generation horizon, advancing
  * last_generated_date as it goes. A series with nothing new due does
- * nothing. */
-async function materializeUpcomingOccurrences(series: RecurringExpense): Promise<void> {
+ * nothing. Returns an error message, or null on success (including the
+ * no-op case). */
+async function materializeUpcomingOccurrences(series: RecurringExpense): Promise<string | null> {
   const horizon = horizonIso();
 
   const dueDates: string[] = [];
@@ -64,9 +54,15 @@ async function materializeUpcomingOccurrences(series: RecurringExpense): Promise
     dueDates.push(next);
     next = addPeriod(next, series.frequency);
   }
-  if (dueDates.length === 0) return;
+  if (dueDates.length === 0) return null;
 
-  await supabase.from('expenses').insert(
+  // upsert + ignoreDuplicates (against the unique (recurring_expense_id,
+  // expense_date) index) rather than plain insert: if the update below
+  // previously failed after this insert had already succeeded,
+  // last_generated_date would still be stale and this same batch would be
+  // re-submitted - ignoreDuplicates makes that safe instead of creating
+  // duplicate expense rows.
+  const { error: insertError } = await supabase.from('expenses').upsert(
     dueDates.map((expense_date) => ({
       user_id: series.user_id,
       category_id: series.category_id,
@@ -74,13 +70,17 @@ async function materializeUpcomingOccurrences(series: RecurringExpense): Promise
       description: series.description,
       expense_date,
       recurring_expense_id: series.id,
-    }))
+    })),
+    { onConflict: 'recurring_expense_id,expense_date', ignoreDuplicates: true }
   );
+  if (insertError) return insertError.message;
 
-  await supabase
+  const { error: updateError } = await supabase
     .from('recurring_expenses')
     .update({ last_generated_date: dueDates[dueDates.length - 1] })
     .eq('id', series.id);
+
+  return updateError?.message ?? null;
 }
 
 export type NewRecurringExpense = {
@@ -125,7 +125,11 @@ export async function createRecurringExpense(values: NewRecurringExpense): Promi
 
   if (expenseError) return expenseError.message;
 
-  await materializeUpcomingOccurrences(series as RecurringExpense);
+  // Non-fatal: the action the user asked for (creating the series and its
+  // first occurrence) already succeeded above. syncRecurringExpenses runs
+  // on every Menot open and retries materializing future occurrences if
+  // this fails.
+  await materializeUpcomingOccurrences(series);
   return null;
 }
 
@@ -145,9 +149,12 @@ export async function syncRecurringExpenses(userId: string): Promise<void> {
     .eq('user_id', userId)
     .lt('last_generated_date', horizon);
 
-  const series = (data ?? []) as RecurringExpense[];
+  const series = data ?? [];
   for (const item of series) {
-    await materializeUpcomingOccurrences(item);
+    const error = await materializeUpcomingOccurrences(item);
+    // Non-fatal and silent by design - this is a background top-up, and a
+    // transient failure here just gets retried the next time Menot opens.
+    if (error) console.warn('syncRecurringExpenses:', error);
   }
 }
 
@@ -202,7 +209,9 @@ export async function splitRecurringSeries(
     return { newSeriesId: null, error: insertError?.message ?? 'Toistuvan kulun jakaminen epäonnistui.' };
   }
 
-  await materializeUpcomingOccurrences(newSeries as RecurringExpense);
+  // Non-fatal, same reasoning as createRecurringExpense - the split itself
+  // (closing the old series, creating the new one) already succeeded.
+  await materializeUpcomingOccurrences(newSeries);
   return { newSeriesId: newSeries.id, error: null };
 }
 

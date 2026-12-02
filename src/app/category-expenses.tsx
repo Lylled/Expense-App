@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -21,7 +21,7 @@ export default function CategoryExpensesScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
 
-  async function fetchExpenses() {
+  const fetchExpenses = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage('');
 
@@ -49,12 +49,12 @@ export default function CategoryExpensesScreen() {
     if (error) setErrorMessage(error.message);
     else setExpenses(data ?? []);
     setIsLoading(false);
-  }
+  }, [categoryId]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchExpenses();
-  }, [categoryId]);
+  }, [fetchExpenses]);
 
   const total = expenses.reduce((sum, expense) => sum + expense.amount, 0);
 

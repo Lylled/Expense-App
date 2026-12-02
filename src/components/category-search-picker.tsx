@@ -42,13 +42,12 @@ export type CategorySearchPickerProps = CategoryDropdownProps & {
   extraRootOption?: { id: string; label: string };
 };
 
-// A searchable alternative to CategoryDropdown/CategoryPicker for screens
-// that show many of these side by side (e.g. one per parsed receipt line):
-// it's a plain RN Modal, not a native Host, so there's no limit on how many
-// can be mounted on screen at once. With the search field empty it drills
-// down pääluokka -> alaluokka like CategoryDropdown does; typing a search
-// switches to a flat filtered list across both levels, to jump straight to
-// a known category without drilling down first.
+// A Modal-based category picker for screens that show many of these side by
+// side (e.g. one per parsed receipt line) - it's a plain RN Modal, not a
+// native Host, so there's no limit on how many can be mounted on screen at
+// once. With the search field empty it drills down pääluokka -> alaluokka;
+// typing a search switches to a flat filtered list across both levels, to
+// jump straight to a known category without drilling down first.
 export function CategorySearchPicker({
   categories,
   selectedCategoryId,

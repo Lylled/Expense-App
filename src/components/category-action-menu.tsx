@@ -24,7 +24,11 @@ export function CategoryActionMenu({ label, onEdit, onDelete }: CategoryActionMe
   }
 
   return (
-    <Pressable onPress={openMenu} hitSlop={Spacing.two} style={styles.menuButton}>
+    <Pressable
+      onPress={openMenu}
+      hitSlop={Spacing.two}
+      style={styles.menuButton}
+      accessibilityLabel={`Toiminnot: ${label}`}>
       <ThemedText type="smallBold" style={styles.menuDots}>
         ⋯
       </ThemedText>

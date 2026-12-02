@@ -8,10 +8,17 @@ import { MaxContentWidth, Spacing, WebTabBarClearance } from '@/constants/theme'
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 
-const SETTINGS_LINKS: { pathname: '/settings-profile' | '/settings-theme' | '/settings-receipts'; label: string }[] = [
+type SettingsPathname = '/settings-profile' | '/settings-theme' | '/settings-receipts' | '/settings-security';
+
+const SETTINGS_LINKS: { pathname: SettingsPathname; label: string }[] = [
   { pathname: '/settings-profile', label: 'Profiili' },
   { pathname: '/settings-theme', label: 'Teema' },
   { pathname: '/settings-receipts', label: 'Kuittikuvat' },
+  // PIN/biometrinen lukitus on natiivi-ominaisuus (expo-local-authentication/
+  // expo-secure-store eivät toimi webissä), mutta tämä näyttö pitää myös
+  // salasanan vaihdon, joten linkki näkyy kaikilla alustoilla -
+  // settings-security.tsx piilottaa itse lukitusosuuden webissä.
+  { pathname: '/settings-security', label: 'Lukitus' },
 ];
 
 export default function SettingsScreen() {

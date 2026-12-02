@@ -1,7 +1,8 @@
+import type { Database } from '@/lib/database.types';
 import type { PeriodKind } from '@/lib/period';
 import { supabase } from '@/lib/supabase';
 
-export type BudgetPeriodKind = 'month' | 'all_time';
+export type BudgetPeriodKind = Database['public']['Tables']['budgets']['Row']['period_kind'];
 export const BUDGET_PERIOD_KINDS: readonly BudgetPeriodKind[] = ['month', 'all_time'];
 
 /** Which budget period, if any, a Koosteet period kind compares against -
@@ -12,18 +13,11 @@ export function budgetPeriodKindFor(periodKind: PeriodKind): BudgetPeriodKind | 
   return null;
 }
 
-export type Budget = {
-  id: string;
-  user_id: string;
-  category_id: string | null;
-  period_kind: BudgetPeriodKind;
-  amount: number;
-  created_at: string;
-};
+export type Budget = Database['public']['Tables']['budgets']['Row'];
 
 export async function fetchBudgets(): Promise<{ data: Budget[]; error: string | null }> {
   const { data, error } = await supabase.from('budgets').select('*');
-  return { data: (data ?? []) as Budget[], error: error?.message ?? null };
+  return { data: data ?? [], error: error?.message ?? null };
 }
 
 export function findBudget(

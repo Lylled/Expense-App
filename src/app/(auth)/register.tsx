@@ -11,6 +11,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { translateAuthError } from '@/lib/auth-errors';
+import { checkPasswordBreached } from '@/lib/password-breach';
 
 export default function RegisterScreen() {
   const { signUp } = useAuth();
@@ -30,6 +31,16 @@ export default function RegisterScreen() {
     }
 
     setIsSubmitting(true);
+
+    const breachResult = await checkPasswordBreached(password);
+    if (breachResult.status === 'checked' && breachResult.breached) {
+      setIsSubmitting(false);
+      setErrorMessage(
+        `Tämä salasana on esiintynyt tietovuodoissa (${breachResult.count} kertaa) - valitse toinen salasana.`
+      );
+      return;
+    }
+
     const { error, needsEmailConfirmation } = await signUp(email.trim(), password);
     setIsSubmitting(false);
 
@@ -70,6 +81,7 @@ export default function RegisterScreen() {
           keyboardType="email-address"
           value={email}
           onChangeText={setEmail}
+          onSubmitEditing={() => canSubmit && handleRegister()}
         />
         <AuthPasswordField
           placeholder="Salasana"
@@ -77,6 +89,7 @@ export default function RegisterScreen() {
           autoComplete="new-password"
           value={password}
           onChangeText={setPassword}
+          onSubmitEditing={() => canSubmit && handleRegister()}
         />
         <ThemedText type="small" themeColor="textSecondary" style={styles.hintText}>
           Vähintään 6 merkkiä
@@ -87,6 +100,7 @@ export default function RegisterScreen() {
           autoComplete="new-password"
           value={confirmPassword}
           onChangeText={setConfirmPassword}
+          onSubmitEditing={() => canSubmit && handleRegister()}
         />
       </AuthForm>
 

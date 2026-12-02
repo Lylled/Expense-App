@@ -1,9 +1,6 @@
 -- Gives every user a starting set of example categories (KOTI/VAPAA-AIKA and
 -- their subcategories) so the app isn't empty on first use. Users can still
 -- freely add, and later edit/delete (issue #19), their own categories.
---
--- NOTE: if you already ran an earlier version of this file that seeded
--- REMONTTI instead of VAPAA-AIKA, also run 003_replace_remontti_with_vapaa_aika.sql.
 
 -- 1. Automatically seed categories for every NEW user from now on.
 create or replace function public.seed_default_categories()
