@@ -13,7 +13,7 @@ import { Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { alert } from '@/lib/alert';
 import { fetchCategories, groupByParent } from '@/lib/categories';
-import { formatAmount, type ExpenseWithCategory } from '@/lib/expenses';
+import { formatAmount, todayAsIsoDate, type ExpenseWithCategory } from '@/lib/expenses';
 import { supabase } from '@/lib/supabase';
 
 type SelectionMode = 'move' | 'delete' | null;
@@ -53,10 +53,14 @@ export default function CategoryExpensesScreen() {
 
     const categoryIds = [categoryId, ...(children ?? []).map((child) => child.id)];
 
+    // Like the Menot list, a recurring expense's not-yet-happened
+    // occurrences (materialized ahead of time so Koosteet can show them
+    // once that future month comes into view) are left out here too.
     const { data, error } = await supabase
       .from('expenses')
       .select('*, category:categories(name)')
       .in('category_id', categoryIds)
+      .lte('expense_date', todayAsIsoDate())
       .order('expense_date', { ascending: false })
       .order('created_at', { ascending: false });
 
