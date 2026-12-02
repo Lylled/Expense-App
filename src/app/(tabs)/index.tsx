@@ -25,6 +25,7 @@ import {
   type Category,
 } from '@/lib/categories';
 import {
+  addExpense,
   isoDateToFinnish,
   parseFinnishDate,
   todayAsFinnishDate,
@@ -266,8 +267,10 @@ export default function ExpensesScreen() {
             frequency,
             startDate: values.expense_date,
           })
-        : (await supabase.from('expenses').insert({ ...values, user_id: session.user.id })).error?.message ??
-          null;
+        : await addExpense(session.user.id, values.category_id, values.amount, {
+            description: values.description,
+            expenseDate: values.expense_date,
+          });
 
       if (error) {
         setErrorMessage(error);

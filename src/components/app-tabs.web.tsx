@@ -28,6 +28,9 @@ export default function AppTabs() {
           <TabTrigger name="summary" href="/summary" asChild>
             <TabButton>Koosteet</TabButton>
           </TabTrigger>
+          <TabTrigger name="chat" href="/chat" asChild>
+            <TabButton>Avustaja</TabButton>
+          </TabTrigger>
           <TabTrigger name="settings" href="/settings" asChild>
             <TabButton>Asetukset</TabButton>
           </TabTrigger>

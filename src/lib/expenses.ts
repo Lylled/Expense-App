@@ -1,10 +1,33 @@
 import type { Database } from '@/lib/database.types';
+import { supabase } from '@/lib/supabase';
 
 export type Expense = Database['public']['Tables']['expenses']['Row'];
+export type NewExpense = Database['public']['Tables']['expenses']['Insert'];
 
 export type ExpenseWithCategory = Expense & {
   category: { name: string } | null;
 };
+
+/** Inserts a single expense. `expenseDate` and `description` default the
+ * same way the database row does (today, no description) when omitted -
+ * used by the normal "add expense" form and by the chat assistant's
+ * confirm-write step (src/app/(tabs)/chat.tsx) alike. */
+export async function addExpense(
+  userId: string,
+  categoryId: string,
+  amount: number,
+  options?: { description?: string | null; expenseDate?: string }
+): Promise<string | null> {
+  const insert: NewExpense = {
+    user_id: userId,
+    category_id: categoryId,
+    amount,
+    description: options?.description ?? null,
+    expense_date: options?.expenseDate,
+  };
+  const { error } = await supabase.from('expenses').insert(insert);
+  return error?.message ?? null;
+}
 
 const DATE_INPUT_PATTERN = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/;
 
