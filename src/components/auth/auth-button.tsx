@@ -1,7 +1,7 @@
 import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { PillButtonDisabledStyle, PillButtonStyle } from '@/constants/theme';
 
 type AuthButtonProps = {
   label: string;
@@ -29,14 +29,10 @@ export function AuthButton({ label, onPress, disabled, isSubmitting }: AuthButto
 
 const styles = StyleSheet.create({
   button: {
+    ...PillButtonStyle,
     backgroundColor: '#208AEF',
-    paddingVertical: Spacing.three,
-    borderRadius: Spacing.five,
-    alignItems: 'center',
   },
-  buttonDisabled: {
-    opacity: 0.5,
-  },
+  buttonDisabled: PillButtonDisabledStyle,
   buttonText: {
     color: '#ffffff',
   },

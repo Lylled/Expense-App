@@ -19,6 +19,7 @@ import {
   fetchCategories,
   foreignOwnerIds,
   groupByParent,
+  pickableCategories,
 } from '@/lib/categories';
 import { formatAmount, todayAsIsoDate, type ExpenseWithCategory } from '@/lib/expenses';
 import { fetchDisplayNames } from '@/lib/profile';
@@ -96,8 +97,12 @@ export default function CategoryExpensesScreen() {
   useEffect(() => {
     if (!session) return;
     fetchCategories().then(async ({ data }) => {
-      const ownerNames = await fetchDisplayNames(foreignOwnerIds(data, session.user.id));
-      setMoveTargets(groupByParent(decorateWithOwnerNames(data, session.user.id, ownerNames)));
+      // An archived category isn't offered as a move target either - that
+      // would just be re-adding active spending to something meant to be
+      // done with.
+      const pickable = pickableCategories(data);
+      const ownerNames = await fetchDisplayNames(foreignOwnerIds(pickable, session.user.id));
+      setMoveTargets(groupByParent(decorateWithOwnerNames(pickable, session.user.id, ownerNames)));
     });
   }, [session]);
 

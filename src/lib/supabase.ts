@@ -19,5 +19,9 @@ export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
+    // PKCE rather than the implicit flow: password-recovery and Google
+    // sign-in both come back as a deep link, and a `?code=...` query param
+    // survives that far more reliably than tokens in a URL fragment.
+    flowType: 'pkce',
   },
 });

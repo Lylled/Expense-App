@@ -21,6 +21,7 @@ import {
   fetchCategories,
   foreignOwnerIds,
   groupByParent,
+  pickableCategories,
   type Category,
 } from '@/lib/categories';
 import {
@@ -127,15 +128,20 @@ export default function ExpensesScreen() {
     fetchDisplayNames(ownerIds).then(setOwnerNames);
   }, [categories, session]);
 
-  // Decorated with each category's owner, so a category shared with the
-  // caller that happens to share a name with one of the caller's own
-  // (e.g. each has their own "Koti") is still possible to tell apart here.
+  // Archived categories aren't offered for a new (or edited) expense -
+  // except one already assigned to the expense being edited, kept so its
+  // picker still shows the real name instead of falling back to "Valitse
+  // luokka" as if nothing were selected. Also decorated with each
+  // category's owner, so a category shared with the caller that happens to
+  // share a name with one of the caller's own (e.g. each has their own
+  // "Koti") is still possible to tell apart here.
   const grouped = useMemo(() => {
+    const pickable = pickableCategories(categories, categoryId);
     const displayCategories = session
-      ? decorateWithOwnerNames(categories, session.user.id, ownerNames)
-      : categories;
+      ? decorateWithOwnerNames(pickable, session.user.id, ownerNames)
+      : pickable;
     return groupByParent(displayCategories);
-  }, [categories, session, ownerNames]);
+  }, [categories, categoryId, session, ownerNames]);
 
   // Expenses are fetched in full (including recurring occurrences
   // materialized up to 24 months ahead, so Koosteet can show them once that

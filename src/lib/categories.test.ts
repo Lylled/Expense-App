@@ -3,6 +3,8 @@ import {
   decorateWithOwnerNames,
   describeCategoryError,
   foreignOwnerIds,
+  isCategoryArchived,
+  isExpenseVisibleForArchiving,
   type Category,
 } from '@/lib/categories';
 
@@ -13,6 +15,8 @@ function makeCategory(overrides: Partial<Category>): Category {
     parent_id: null,
     name: 'Koti',
     created_at: '2026-01-01T00:00:00Z',
+    archived_at: null,
+    archived_from: null,
     ...overrides,
   };
 }
@@ -55,6 +59,41 @@ describe('decorateWithOwnerNames', () => {
     ];
     const decorated = decorateWithOwnerNames(categories, 'me', new Map([['them', 'Testi']]));
     expect(decorated.map((c) => c.name)).toEqual(['Koti', 'Koti (Testi)']);
+  });
+});
+
+describe('isCategoryArchived', () => {
+  it('is false for an active category', () => {
+    expect(isCategoryArchived(makeCategory({ archived_at: null }))).toBe(false);
+  });
+
+  it('is true once archived_at is set, regardless of archived_from', () => {
+    expect(isCategoryArchived(makeCategory({ archived_at: '2026-06-01T00:00:00Z' }))).toBe(true);
+  });
+
+  it('is false (not a false positive) when the column is simply absent from the response', () => {
+    expect(isCategoryArchived({ archived_at: undefined } as unknown as Category)).toBe(false);
+  });
+});
+
+describe('isExpenseVisibleForArchiving', () => {
+  it('is always visible for an active category', () => {
+    const category = makeCategory({ archived_at: null });
+    expect(isExpenseVisibleForArchiving(category, '2026-01-01')).toBe(true);
+    expect(isExpenseVisibleForArchiving(category, '2099-01-01')).toBe(true);
+  });
+
+  it('is never visible once the entire history is archived', () => {
+    const category = makeCategory({ archived_at: '2026-06-01T00:00:00Z', archived_from: null });
+    expect(isExpenseVisibleForArchiving(category, '2020-01-01')).toBe(false);
+    expect(isExpenseVisibleForArchiving(category, '2099-01-01')).toBe(false);
+  });
+
+  it('is visible only before the cutoff when archived from a date', () => {
+    const category = makeCategory({ archived_at: '2026-06-01T00:00:00Z', archived_from: '2026-06-01' });
+    expect(isExpenseVisibleForArchiving(category, '2026-05-31')).toBe(true);
+    expect(isExpenseVisibleForArchiving(category, '2026-06-01')).toBe(false);
+    expect(isExpenseVisibleForArchiving(category, '2026-06-02')).toBe(false);
   });
 });
 

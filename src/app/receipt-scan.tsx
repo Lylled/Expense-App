@@ -26,6 +26,7 @@ import {
   fetchCategories,
   foreignOwnerIds,
   groupByParent,
+  pickableCategories,
   type Category,
 } from '@/lib/categories';
 import { parseAmountInput, parseFinnishDate, todayAsFinnishDate } from '@/lib/expenses';
@@ -100,15 +101,19 @@ export default function ReceiptScanScreen() {
     fetchDisplayNames(ownerIds).then(setOwnerNames);
   }, [categories, session]);
 
+  // Archived categories are offered neither to the AI (categoryOptions
+  // below) nor to the human picker - excluded once here, upstream of both.
+  const activeCategories = useMemo(() => pickableCategories(categories), [categories]);
+
   // Kept separate from `grouped` (sent to the AI as-is, for the merchant ->
   // category match) - this is only for the human-facing picker and result
   // label below, where a category shared with the caller needs its
   // owner's name to tell it apart from the caller's own same-named one.
-  const grouped = useMemo(() => groupByParent(categories), [categories]);
+  const grouped = useMemo(() => groupByParent(activeCategories), [activeCategories]);
   const displayGrouped = useMemo(() => {
     if (!session) return grouped;
-    return groupByParent(decorateWithOwnerNames(categories, session.user.id, ownerNames));
-  }, [categories, grouped, session, ownerNames]);
+    return groupByParent(decorateWithOwnerNames(activeCategories, session.user.id, ownerNames));
+  }, [activeCategories, grouped, session, ownerNames]);
 
   async function handlePickImage(source: 'camera' | 'library') {
     setStatus('scanning');

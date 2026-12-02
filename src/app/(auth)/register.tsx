@@ -3,14 +3,17 @@ import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
 import { AuthButton } from '@/components/auth/auth-button';
+import { AuthDivider } from '@/components/auth/auth-divider';
 import { AuthForm } from '@/components/auth/auth-form';
 import { AuthPasswordField } from '@/components/auth/auth-password-field';
 import { AuthScreen } from '@/components/auth/auth-screen';
 import { AuthTextField } from '@/components/auth/auth-text-field';
+import { GoogleSignInButton } from '@/components/auth/google-sign-in-button';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { translateAuthError } from '@/lib/auth-errors';
+import { signInWithGoogle } from '@/lib/oauth';
 import { checkPasswordBreached } from '@/lib/password-breach';
 
 export default function RegisterScreen() {
@@ -22,6 +25,7 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [confirmationSent, setConfirmationSent] = useState(false);
 
@@ -59,12 +63,21 @@ export default function RegisterScreen() {
     if (needsEmailConfirmation) setConfirmationSent(true);
   }
 
+  async function handleGoogleSignIn() {
+    setErrorMessage('');
+    setIsGoogleSubmitting(true);
+    const { error } = await signInWithGoogle();
+    setIsGoogleSubmitting(false);
+    if (error) setErrorMessage(translateAuthError(error));
+  }
+
   const canSubmit =
     displayName.trim().length > 0 &&
     email.trim().length > 0 &&
     password.length > 0 &&
     confirmPassword.length > 0 &&
-    !isSubmitting;
+    !isSubmitting &&
+    !isGoogleSubmitting;
 
   if (confirmationSent) {
     return (
@@ -137,6 +150,14 @@ export default function RegisterScreen() {
         onPress={handleRegister}
         disabled={!canSubmit}
         isSubmitting={isSubmitting}
+      />
+
+      <AuthDivider />
+
+      <GoogleSignInButton
+        onPress={handleGoogleSignIn}
+        disabled={isSubmitting || isGoogleSubmitting}
+        isSubmitting={isGoogleSubmitting}
       />
 
       <Link href="/(auth)/login" asChild>

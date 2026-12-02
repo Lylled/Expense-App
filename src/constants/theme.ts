@@ -94,3 +94,16 @@ export const TextFieldStyle = {
   paddingVertical: Spacing.two,
   fontSize: 16,
 } as const;
+
+// Shared shape for a full-width pill button (AuthButton, GoogleSignInButton,
+// ...) - add backgroundColor per call site, since that's the one thing that
+// actually varies between them.
+export const PillButtonStyle = {
+  paddingVertical: Spacing.three,
+  borderRadius: Spacing.five,
+  alignItems: 'center',
+} as const;
+
+export const PillButtonDisabledStyle = {
+  opacity: 0.5,
+} as const;

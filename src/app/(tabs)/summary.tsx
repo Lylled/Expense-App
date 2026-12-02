@@ -32,7 +32,13 @@ import {
   type PeriodKind,
 } from '@/lib/period';
 import { fetchDisplayNames } from '@/lib/profile';
-import { buildBreakdown, expensesInScope, parentScopeId, totalForScope } from '@/lib/summary';
+import {
+  buildBreakdown,
+  expensesInScope,
+  filterArchivedExpenses,
+  parentScopeId,
+  totalForScope,
+} from '@/lib/summary';
 import { supabase } from '@/lib/supabase';
 
 const PERIOD_LABELS: Record<PeriodKind, string> = {
@@ -59,9 +65,9 @@ export default function SummaryScreen() {
   const [customEndText, setCustomEndText] = useState('');
   const [scopeCategoryId, setScopeCategoryId] = useState<string | null>(null);
   const [expenses, setExpenses] = useState<ExpenseWithCategory[]>([]);
-  const [previousExpenses, setPreviousExpenses] = useState<{ category_id: string; amount: number }[]>(
-    []
-  );
+  const [previousExpenses, setPreviousExpenses] = useState<
+    { category_id: string; amount: number; expense_date: string }[]
+  >([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
@@ -133,12 +139,15 @@ export default function SummaryScreen() {
 
     // "All time" has no preceding period to compare against.
     const previousQuery = isAllTime
-      ? Promise.resolve({ data: [] as { category_id: string; amount: number }[], error: null })
+      ? Promise.resolve({
+          data: [] as { category_id: string; amount: number; expense_date: string }[],
+          error: null,
+        })
       : (() => {
           const previousRange = getPreviousRange(range);
           return supabase
             .from('expenses')
-            .select('category_id, amount')
+            .select('category_id, amount, expense_date')
             .gte('expense_date', previousRange.startIso)
             .lte('expense_date', previousRange.endIso);
         })();
@@ -173,15 +182,22 @@ export default function SummaryScreen() {
   );
 
   const { total, previousTotal, breakdown, topExpenses, scopedExpenses } = useMemo(() => {
-    const scopedExpenses = expensesInScope(grouped, expenses, scopeCategoryId);
+    // Keyed off the raw (undecorated, unfiltered) categories - every one
+    // ever fetched, archived or not, is needed here to know which expenses
+    // an archived category should still drop even for a period that's
+    // otherwise visible.
+    const categoriesById = new Map(categories.map((category) => [category.id, category]));
+    const visibleExpenses = filterArchivedExpenses(expenses, categoriesById);
+    const visiblePreviousExpenses = filterArchivedExpenses(previousExpenses, categoriesById);
+    const scopedExpenses = expensesInScope(grouped, visibleExpenses, scopeCategoryId);
     return {
       scopedExpenses,
       total: scopedExpenses.reduce((sum, expense) => sum + expense.amount, 0),
-      previousTotal: totalForScope(grouped, previousExpenses, scopeCategoryId),
-      breakdown: buildBreakdown(grouped, expenses, scopeCategoryId),
+      previousTotal: totalForScope(grouped, visiblePreviousExpenses, scopeCategoryId),
+      breakdown: buildBreakdown(grouped, visibleExpenses, scopeCategoryId),
       topExpenses: [...scopedExpenses].sort((a, b) => b.amount - a.amount).slice(0, 5),
     };
-  }, [grouped, expenses, previousExpenses, scopeCategoryId]);
+  }, [grouped, categories, expenses, previousExpenses, scopeCategoryId]);
   const averagePerDay = range && periodKind !== 'allTime' ? total / countDaysInRange(range) : null;
   const comparisonPercentage = previousTotal > 0 ? ((total - previousTotal) / previousTotal) * 100 : null;
   const scopeName = scopeCategoryId

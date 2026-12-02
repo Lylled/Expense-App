@@ -15,6 +15,8 @@ export type Database = {
           parent_id: string | null;
           name: string;
           created_at: string;
+          archived_at: string | null;
+          archived_from: string | null;
         };
         Insert: {
           id?: string;
@@ -22,6 +24,8 @@ export type Database = {
           parent_id?: string | null;
           name: string;
           created_at?: string;
+          archived_at?: string | null;
+          archived_from?: string | null;
         };
         Update: {
           id?: string;
@@ -29,6 +33,8 @@ export type Database = {
           parent_id?: string | null;
           name?: string;
           created_at?: string;
+          archived_at?: string | null;
+          archived_from?: string | null;
         };
         Relationships: [
           {
