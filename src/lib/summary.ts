@@ -1,9 +1,27 @@
-import type { Category, CategoryWithChildren } from '@/lib/categories';
+import { isExpenseVisibleForArchiving, type Category, type CategoryWithChildren } from '@/lib/categories';
 
 export type SummaryExpense = {
   category_id: string;
   amount: number;
 };
+
+export type ArchivableExpense = SummaryExpense & { expense_date: string };
+
+/** Drops any expense whose category should no longer count for Koosteet
+ * (issue #52's category archiving): a category archived with its whole
+ * history never counts; one archived from a date only drops expenses on
+ * or after that date, leaving everything before it exactly as it was.
+ * Call this before totalForScope/buildBreakdown/expensesInScope, not
+ * after - they only ever see what's already been filtered in. */
+export function filterArchivedExpenses<T extends ArchivableExpense>(
+  expenses: T[],
+  categoriesById: Map<string, Pick<Category, 'archived_at' | 'archived_from'>>
+): T[] {
+  return expenses.filter((expense) => {
+    const category = categoriesById.get(expense.category_id);
+    return !category || isExpenseVisibleForArchiving(category, expense.expense_date);
+  });
+}
 
 export type BreakdownRow = {
   id: string;

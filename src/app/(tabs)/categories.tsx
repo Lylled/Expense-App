@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CategoryActionMenu } from '@/components/category-action-menu';
+import { DatePickerModal } from '@/components/date-picker-modal';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import {
@@ -37,12 +38,16 @@ import {
   type CategoryInvite,
 } from '@/lib/category-invites';
 import {
+  archiveCategory,
   decorateWithOwnerNames,
   describeCategoryError,
   foreignOwnerIds,
   groupByParent,
+  isCategoryArchived,
+  unarchiveCategory,
   type Category,
 } from '@/lib/categories';
+import { isoDateToFinnish, todayAsIsoDate } from '@/lib/expenses';
 import { fetchDisplayNames } from '@/lib/profile';
 import { supabase } from '@/lib/supabase';
 
@@ -100,6 +105,16 @@ function formatSharedWith(names: string[]): string {
   return `${names.slice(0, 2).join(', ')} +${names.length - 2}`;
 }
 
+// For the archived section, which doesn't group by parent (an archived
+// subcategory's own parent might still be active, so it has no top-level
+// entry to render under there) - looks the parent up by id instead, from
+// the full unfiltered list, regardless of the parent's own archived state.
+function archivedRowLabel(category: Category, allCategories: Category[]): string {
+  if (!category.parent_id) return category.name;
+  const parent = allCategories.find((c) => c.id === category.parent_id);
+  return parent ? `${parent.name} › ${category.name}` : category.name;
+}
+
 type CategoryRowProps = {
   category: Category;
   isSubcategory: boolean;
@@ -109,6 +124,7 @@ type CategoryRowProps = {
   editingName: string;
   onChangeEditingName: (name: string) => void;
   onStartEdit: () => void;
+  onArchive: () => void;
   onSaveEdit: () => void;
   onCancelEdit: () => void;
   onDelete: () => void;
@@ -128,6 +144,7 @@ function CategoryRow({
   editingName,
   onChangeEditingName,
   onStartEdit,
+  onArchive,
   onSaveEdit,
   onCancelEdit,
   onDelete,
@@ -178,7 +195,12 @@ function CategoryRow({
               <ThemedText type="smallBold">👥+</ThemedText>
             </Pressable>
           )}
-          <CategoryActionMenu label={category.name} onEdit={onStartEdit} onDelete={onDelete} />
+          <CategoryActionMenu
+            label={category.name}
+            onEdit={onStartEdit}
+            onArchive={onArchive}
+            onDelete={onDelete}
+          />
         </>
       )}
     </View>
@@ -223,6 +245,12 @@ export default function CategoriesScreen() {
   const [shareInvites, setShareInvites] = useState<CategoryInvite[]>([]);
   const [shareEmail, setShareEmail] = useState('');
   const [shareMessage, setShareMessage] = useState('');
+
+  const [archiveCategoryTarget, setArchiveCategoryTarget] = useState<Category | null>(null);
+  const [archiveFromDate, setArchiveFromDate] = useState(todayAsIsoDate());
+  const [isArchiveDatePickerOpen, setIsArchiveDatePickerOpen] = useState(false);
+  const [archiveMessage, setArchiveMessage] = useState('');
+  const [showArchived, setShowArchived] = useState(false);
 
   useEffect(() => {
     if (!session) return;
@@ -394,6 +422,44 @@ export default function CategoriesScreen() {
     fetchCategories();
   }
 
+  function openArchiveModal(category: Category) {
+    setArchiveCategoryTarget(category);
+    setArchiveFromDate(todayAsIsoDate());
+    setArchiveMessage('');
+  }
+
+  function closeArchiveModal() {
+    setArchiveCategoryTarget(null);
+    setArchiveMessage('');
+  }
+
+  // archivedFrom null archives the whole history (mode 1); a date archives
+  // only from that point on (mode 2) - see archiveCategory's own doc comment.
+  async function handleArchive(archivedFrom: string | null) {
+    if (!archiveCategoryTarget) return;
+    const error = await archiveCategory(archiveCategoryTarget.id, archivedFrom);
+    if (error) {
+      setArchiveMessage(error);
+      return;
+    }
+    closeArchiveModal();
+    fetchCategories();
+  }
+
+  function confirmUnarchive(category: Category) {
+    alert('Palauta luokka', `Palautetaanko luokka "${category.name}" käyttöön?`, [
+      { text: 'Peruuta', style: 'cancel' },
+      {
+        text: 'Palauta',
+        onPress: async () => {
+          const error = await unarchiveCategory(category.id);
+          if (error) setErrorMessage(error);
+          else fetchCategories();
+        },
+      },
+    ]);
+  }
+
   async function openShareModal(category: Category) {
     setShareCategory(category);
     setShareEmail('');
@@ -485,12 +551,25 @@ export default function CategoriesScreen() {
 
   // A still-pending invite makes the category row readable (so the banner
   // below can name it, via migration 010's RLS policy), but it shouldn't
-  // appear as a normal row in the list until actually accepted.
+  // appear as a normal row in the list until actually accepted. An archived
+  // top-level category is excluded the same way - its own section below
+  // handles it instead.
   const pendingCategoryIds = new Set(pendingInvitesForMe.map((invite) => invite.category_id));
-  const grouped = groupedAll.filter((category) => !pendingCategoryIds.has(category.id));
+  const grouped = groupedAll
+    .filter((category) => !pendingCategoryIds.has(category.id) && !isCategoryArchived(category))
+    .map((category) => ({
+      ...category,
+      children: category.children.filter((child) => !isCategoryArchived(child)),
+    }));
   const pendingInviteCategoryNames = new Map(
     categories.filter((category) => pendingCategoryIds.has(category.id)).map((category) => [category.id, category.name])
   );
+
+  // Only my own - an invited (non-owner) member has no RLS access to
+  // unarchive someone else's category, so there's nothing to show them.
+  const archivedCategories = categories
+    .filter((category) => category.user_id === session?.user.id && isCategoryArchived(category))
+    .sort((a, b) => (b.archived_at ?? '').localeCompare(a.archived_at ?? ''));
 
   return (
     <ThemedView style={styles.container}>
@@ -558,6 +637,7 @@ export default function CategoriesScreen() {
                     editingName={editingName}
                     onChangeEditingName={setEditingName}
                     onStartEdit={() => startEditing(item.id, item.name)}
+                    onArchive={() => openArchiveModal(item)}
                     onSaveEdit={saveEditing}
                     onCancelEdit={cancelEditing}
                     onDelete={() => confirmDelete(item.id, item.name, item.children.length)}
@@ -576,6 +656,7 @@ export default function CategoriesScreen() {
                       editingName={editingName}
                       onChangeEditingName={setEditingName}
                       onStartEdit={() => startEditing(child.id, child.name)}
+                      onArchive={() => openArchiveModal(child)}
                       onSaveEdit={saveEditing}
                       onCancelEdit={cancelEditing}
                       onDelete={() => confirmDelete(child.id, child.name, 0)}
@@ -599,6 +680,38 @@ export default function CategoriesScreen() {
                 </ThemedView>
               );
             }}
+            ListFooterComponent={
+              archivedCategories.length > 0 ? (
+                <View style={styles.archivedSection}>
+                  <Pressable onPress={() => setShowArchived((current) => !current)}>
+                    <ThemedText type="linkPrimary">
+                      {showArchived ? '▾' : '▸'} Arkistoidut luokat ({archivedCategories.length})
+                    </ThemedText>
+                  </Pressable>
+
+                  {showArchived &&
+                    archivedCategories.map((category) => (
+                      <ThemedView key={category.id} type="backgroundElement" style={styles.categoryCard}>
+                        <View style={styles.categoryRow}>
+                          <View style={styles.categoryRowName}>
+                            <ThemedText type="smallBold">
+                              {archivedRowLabel(category, categories)}
+                            </ThemedText>
+                            <ThemedText type="small" themeColor="textSecondary">
+                              {category.archived_from
+                                ? `Arkistoitu ${isoDateToFinnish(category.archived_from)} alkaen`
+                                : 'Arkistoitu kokonaan'}
+                            </ThemedText>
+                          </View>
+                          <Pressable onPress={() => confirmUnarchive(category)}>
+                            <ThemedText type="linkPrimary">Palauta</ThemedText>
+                          </Pressable>
+                        </View>
+                      </ThemedView>
+                    ))}
+                </View>
+              ) : null
+            }
           />
         )}
       </SafeAreaView>
@@ -681,6 +794,55 @@ export default function CategoriesScreen() {
           </ThemedView>
         </KeyboardAvoidingView>
       </Modal>
+
+      <Modal
+        visible={archiveCategoryTarget !== null}
+        animationType="slide"
+        transparent
+        onRequestClose={closeArchiveModal}>
+        <Pressable style={styles.shareBackdrop} onPress={closeArchiveModal} />
+        <ThemedView type="backgroundElement" style={styles.shareSheet}>
+          <ThemedText type="smallBold">Arkistoi luokka &quot;{archiveCategoryTarget?.name}&quot;</ThemedText>
+
+          <Pressable onPress={() => handleArchive(null)} style={styles.archiveOption}>
+            <ThemedText type="smallBold">Koko historia</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              Luokka ja sen aiemmatkin menot katoavat kokonaan näkyvistä.
+            </ThemedText>
+          </Pressable>
+
+          <View style={styles.archiveOption}>
+            <ThemedText type="smallBold">Tietystä päivästä alkaen</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              Luokka ja sen menot näkyvät yhä Koosteissa ennen tätä päivää, mutta ei enää sen jälkeen
+              eikä uusille menoille.
+            </ThemedText>
+            <Pressable onPress={() => setIsArchiveDatePickerOpen(true)}>
+              <View style={[TextFieldStyle, inputColors(theme)]}>
+                <ThemedText type="small">{isoDateToFinnish(archiveFromDate)}</ThemedText>
+              </View>
+            </Pressable>
+            <Pressable style={styles.addButton} onPress={() => handleArchive(archiveFromDate)}>
+              <ThemedText type="smallBold" style={styles.addButtonText}>
+                Arkistoi tästä päivästä alkaen
+              </ThemedText>
+            </Pressable>
+          </View>
+
+          {archiveMessage !== '' && <ThemedText type="small">{archiveMessage}</ThemedText>}
+
+          <Pressable onPress={closeArchiveModal} style={styles.closeButton}>
+            <ThemedText type="smallBold">Peruuta</ThemedText>
+          </Pressable>
+        </ThemedView>
+      </Modal>
+
+      <DatePickerModal
+        visible={isArchiveDatePickerOpen}
+        value={archiveFromDate}
+        onSelect={setArchiveFromDate}
+        onClose={() => setIsArchiveDatePickerOpen(false)}
+      />
     </ThemedView>
   );
 }
@@ -801,5 +963,12 @@ const styles = StyleSheet.create({
   closeButton: {
     alignItems: 'center',
     paddingVertical: Spacing.two,
+  },
+  archivedSection: {
+    gap: Spacing.two,
+    marginTop: Spacing.three,
+  },
+  archiveOption: {
+    gap: Spacing.one,
   },
 });

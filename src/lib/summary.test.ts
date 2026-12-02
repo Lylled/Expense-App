@@ -2,8 +2,10 @@ import type { Category, CategoryWithChildren } from '@/lib/categories';
 import {
   buildBreakdown,
   expensesInScope,
+  filterArchivedExpenses,
   parentScopeId,
   totalForScope,
+  type ArchivableExpense,
   type SummaryExpense,
 } from '@/lib/summary';
 
@@ -14,6 +16,8 @@ function makeCategory(overrides: Partial<Category> = {}): Category {
     parent_id: null,
     name: 'Luokka',
     created_at: '2026-01-01T00:00:00.000Z',
+    archived_at: null,
+    archived_from: null,
     ...overrides,
   };
 }
@@ -123,5 +127,48 @@ describe('buildBreakdown', () => {
     const sparse: SummaryExpense[] = [{ category_id: 'ruoka', amount: 10 }];
     const rows = buildBreakdown(grouped, sparse, 'koti');
     expect(rows.map((r) => r.id)).toEqual(['ruoka']);
+  });
+});
+
+describe('filterArchivedExpenses', () => {
+  const archivableExpenses: ArchivableExpense[] = [
+    { category_id: 'active', amount: 10, expense_date: '2026-01-01' },
+    { category_id: 'whole-history', amount: 20, expense_date: '2020-01-01' },
+    { category_id: 'from-date-before', amount: 30, expense_date: '2026-05-31' },
+    { category_id: 'from-date-after', amount: 40, expense_date: '2026-06-01' },
+    { category_id: 'unknown', amount: 50, expense_date: '2026-01-01' },
+  ];
+  const categoriesById = new Map(
+    [
+      makeCategory({ id: 'active' }),
+      makeCategory({ id: 'whole-history', archived_at: '2026-06-01T00:00:00Z', archived_from: null }),
+      makeCategory({
+        id: 'from-date-before',
+        archived_at: '2026-06-01T00:00:00Z',
+        archived_from: '2026-06-01',
+      }),
+      makeCategory({
+        id: 'from-date-after',
+        archived_at: '2026-06-01T00:00:00Z',
+        archived_from: '2026-06-01',
+      }),
+    ].map((category) => [category.id, category])
+  );
+
+  it('keeps active categories and ones with no known category row', () => {
+    const result = filterArchivedExpenses(archivableExpenses, categoriesById);
+    expect(result.map((e) => e.category_id)).toContain('active');
+    expect(result.map((e) => e.category_id)).toContain('unknown');
+  });
+
+  it('drops a category archived with its whole history', () => {
+    const result = filterArchivedExpenses(archivableExpenses, categoriesById);
+    expect(result.map((e) => e.category_id)).not.toContain('whole-history');
+  });
+
+  it('keeps expenses before the archive-from cutoff but drops ones on/after it', () => {
+    const result = filterArchivedExpenses(archivableExpenses, categoriesById);
+    expect(result.map((e) => e.category_id)).toContain('from-date-before');
+    expect(result.map((e) => e.category_id)).not.toContain('from-date-after');
   });
 });
