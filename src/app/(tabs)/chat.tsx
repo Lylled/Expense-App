@@ -53,7 +53,7 @@ type DisplayMessage = {
 const WELCOME_MESSAGE: DisplayMessage = {
   role: 'assistant',
   content:
-    'Hei! Voin auttaa sovelluksen käytössä, näyttää yhteenvetoja kulutuksestasi ja ehdottaa menon lisäämistä tai budjetin asettamista. Kysy vapaasti.',
+    'Hei, olen henkilökohtainen talousassistenttisi Kari! Voit kysyä minulta apua sovelluksen käyttöön tai talouden suunnitteluun. Voin esimerkiksi näyttää yhteenvetoja eri kuluista sekä auttaa budjettien teossa.',
 };
 
 export default function ChatScreen() {
