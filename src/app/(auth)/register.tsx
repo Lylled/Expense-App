@@ -15,6 +15,7 @@ import { checkPasswordBreached } from '@/lib/password-breach';
 
 export default function RegisterScreen() {
   const { signUp } = useAuth();
+  const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -41,7 +42,11 @@ export default function RegisterScreen() {
       return;
     }
 
-    const { error, needsEmailConfirmation } = await signUp(email.trim(), password);
+    const { error, needsEmailConfirmation } = await signUp(
+      email.trim(),
+      password,
+      displayName.trim()
+    );
     setIsSubmitting(false);
 
     if (error) {
@@ -53,7 +58,11 @@ export default function RegisterScreen() {
   }
 
   const canSubmit =
-    email.trim().length > 0 && password.length > 0 && confirmPassword.length > 0 && !isSubmitting;
+    displayName.trim().length > 0 &&
+    email.trim().length > 0 &&
+    password.length > 0 &&
+    confirmPassword.length > 0 &&
+    !isSubmitting;
 
   if (confirmationSent) {
     return (
@@ -74,6 +83,17 @@ export default function RegisterScreen() {
   return (
     <AuthScreen title="Rekisteröidy">
       <AuthForm>
+        <AuthTextField
+          placeholder="Nimi"
+          autoCapitalize="words"
+          autoComplete="name"
+          value={displayName}
+          onChangeText={setDisplayName}
+          onSubmitEditing={() => canSubmit && handleRegister()}
+        />
+        <ThemedText type="small" themeColor="textSecondary" style={styles.hintText}>
+          Näkyy muille, jos jaat luokkia jonkun kanssa
+        </ThemedText>
         <AuthTextField
           placeholder="Sähköposti"
           autoCapitalize="none"

@@ -4,16 +4,19 @@ import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, TextInput, V
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Checkbox } from '@/components/checkbox';
+import { ChipSelect } from '@/components/chip-select';
 import { flattenCategories } from '@/components/category-dropdown.shared';
 import { ExpenseListItem } from '@/components/expense-list-item';
 import { expenseListStyles as sharedStyles } from '@/components/expense-list.styles';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
+import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { alert } from '@/lib/alert';
 import { fetchCategories, groupByParent } from '@/lib/categories';
 import { formatAmount, todayAsIsoDate, type ExpenseWithCategory } from '@/lib/expenses';
+import { fetchDisplayNames } from '@/lib/profile';
 import { supabase } from '@/lib/supabase';
 
 type SelectionMode = 'move' | 'delete' | null;
@@ -23,11 +26,15 @@ export default function CategoryExpensesScreen() {
     categoryId: string;
     categoryName: string;
   }>();
+  const { session } = useAuth();
   const theme = useTheme();
 
   const [expenses, setExpenses] = useState<ExpenseWithCategory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
+
+  const [contributorNames, setContributorNames] = useState<Map<string, string>>(new Map());
+  const [adderFilter, setAdderFilter] = useState('all');
 
   const [moveTargets, setMoveTargets] = useState<ReturnType<typeof flattenCategories>>([]);
   const [selectionMode, setSelectionMode] = useState<SelectionMode>(null);
@@ -64,8 +71,14 @@ export default function CategoryExpensesScreen() {
       .order('expense_date', { ascending: false })
       .order('created_at', { ascending: false });
 
-    if (error) setErrorMessage(error.message);
-    else setExpenses(data ?? []);
+    if (error) {
+      setErrorMessage(error.message);
+      setIsLoading(false);
+      return;
+    }
+
+    setExpenses(data ?? []);
+    setContributorNames(await fetchDisplayNames((data ?? []).map((expense) => expense.user_id)));
     setIsLoading(false);
   }, [categoryId]);
 
@@ -99,7 +112,9 @@ export default function CategoryExpensesScreen() {
 
   function toggleSelectAll() {
     setSelectedIds((current) =>
-      current.size === expenses.length ? new Set() : new Set(expenses.map((expense) => expense.id))
+      current.size === visibleExpenses.length
+        ? new Set()
+        : new Set(visibleExpenses.map((expense) => expense.id))
     );
   }
 
@@ -172,7 +187,27 @@ export default function CategoryExpensesScreen() {
     [moveTargets, moveNeedle]
   );
 
-  const total = expenses.reduce((sum, expense) => sum + expense.amount, 0);
+  // The filter row only makes sense once more than one person has added
+  // something here - an un-shared category always has exactly one.
+  const contributorIds = useMemo(
+    () => Array.from(new Set(expenses.map((expense) => expense.user_id))),
+    [expenses]
+  );
+  const adderOptions = useMemo(
+    () => [
+      { value: 'all', label: 'Kaikki' },
+      ...contributorIds.map((id) => ({
+        value: id,
+        label: id === session?.user.id ? 'Omat' : contributorNames.get(id) || 'Toinen käyttäjä',
+      })),
+    ],
+    [contributorIds, contributorNames, session]
+  );
+  const visibleExpenses = expenses.filter(
+    (expense) => adderFilter === 'all' || expense.user_id === adderFilter
+  );
+
+  const total = visibleExpenses.reduce((sum, expense) => sum + expense.amount, 0);
 
   return (
     <ThemedView style={sharedStyles.container}>
@@ -200,6 +235,10 @@ export default function CategoryExpensesScreen() {
             </ThemedText>
           )}
 
+          {adderOptions.length > 2 && !selectionMode && (
+            <ChipSelect options={adderOptions} selectedValue={adderFilter} onSelect={setAdderFilter} />
+          )}
+
           {selectionMode && (
             <View style={styles.selectionBar}>
               <ThemedText type="small" themeColor="textSecondary">
@@ -207,7 +246,7 @@ export default function CategoryExpensesScreen() {
               </ThemedText>
               <Pressable onPress={toggleSelectAll}>
                 <ThemedText type="linkPrimary">
-                  {selectedIds.size === expenses.length ? 'Tyhjennä valinta' : 'Valitse kaikki'}
+                  {selectedIds.size === visibleExpenses.length ? 'Tyhjennä valinta' : 'Valitse kaikki'}
                 </ThemedText>
               </Pressable>
               <Pressable onPress={cancelSelecting}>
@@ -239,7 +278,7 @@ export default function CategoryExpensesScreen() {
           <ActivityIndicator />
         ) : (
           <FlatList
-            data={expenses}
+            data={visibleExpenses}
             keyExtractor={(item) => item.id}
             contentContainerStyle={sharedStyles.listContent}
             ListEmptyComponent={
@@ -251,6 +290,11 @@ export default function CategoryExpensesScreen() {
               <ExpenseListItem
                 expense={item}
                 highlighted={selectionMode !== null && selectedIds.has(item.id)}
+                addedByName={
+                  item.user_id === session?.user.id
+                    ? undefined
+                    : contributorNames.get(item.user_id) || 'Toinen käyttäjä'
+                }
                 actions={
                   selectionMode && (
                     <Checkbox

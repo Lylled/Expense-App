@@ -1,6 +1,14 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Modal,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CategoryActionMenu } from '@/components/category-action-menu';
@@ -17,7 +25,17 @@ import {
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { alert } from '@/lib/alert';
+import {
+  fetchInvitesForCategory,
+  fetchMyAcceptedInvites,
+  fetchMyPendingInvites,
+  inviteToCategory,
+  respondToInvite,
+  revokeInvite,
+  type CategoryInvite,
+} from '@/lib/category-invites';
 import { groupByParent, type Category } from '@/lib/categories';
+import { fetchDisplayNames } from '@/lib/profile';
 import { supabase } from '@/lib/supabase';
 
 type InlineCategoryFormProps = {
@@ -69,6 +87,8 @@ function InlineCategoryForm({
 type CategoryRowProps = {
   category: Category;
   isSubcategory: boolean;
+  isShared: boolean;
+  isOwner: boolean;
   isEditing: boolean;
   editingName: string;
   onChangeEditingName: (name: string) => void;
@@ -76,11 +96,14 @@ type CategoryRowProps = {
   onSaveEdit: () => void;
   onCancelEdit: () => void;
   onDelete: () => void;
+  onShare?: () => void;
 };
 
 function CategoryRow({
   category,
   isSubcategory,
+  isShared,
+  isOwner,
   isEditing,
   editingName,
   onChangeEditingName,
@@ -88,6 +111,7 @@ function CategoryRow({
   onSaveEdit,
   onCancelEdit,
   onDelete,
+  onShare,
 }: CategoryRowProps) {
   if (isEditing) {
     return (
@@ -112,15 +136,32 @@ function CategoryRow({
             params: { categoryId: category.id, categoryName: category.name },
           })
         }>
-        <ThemedText type={isSubcategory ? 'small' : 'smallBold'}>{category.name}</ThemedText>
+        <ThemedText type={isSubcategory ? 'small' : 'smallBold'}>
+          {isShared && (
+            <ThemedText accessibilityLabel="Jaettu luokka" style={styles.sharedBadge}>
+              👥{' '}
+            </ThemedText>
+          )}
+          {category.name}
+        </ThemedText>
       </Pressable>
-      <CategoryActionMenu label={category.name} onEdit={onStartEdit} onDelete={onDelete} />
+      {isOwner && (
+        <>
+          {onShare && (
+            <Pressable onPress={onShare} hitSlop={Spacing.two} accessibilityLabel="Jaa luokka">
+              <ThemedText type="smallBold">👥+</ThemedText>
+            </Pressable>
+          )}
+          <CategoryActionMenu label={category.name} onEdit={onStartEdit} onDelete={onDelete} />
+        </>
+      )}
     </View>
   );
 }
 
 export default function CategoriesScreen() {
   const { session } = useAuth();
+  const theme = useTheme();
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -133,9 +174,20 @@ export default function CategoriesScreen() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
 
-  useEffect(() => {
-    fetchCategories();
-  }, []);
+  // Accepted invites (either side) tell us which top-level categories carry
+  // the shared badge; pending ones addressed to my own email are the
+  // accept/decline banner. inviterNames is only needed for that banner.
+  const [sharedCategoryIds, setSharedCategoryIds] = useState<Set<string>>(new Set());
+  const [pendingInvitesForMe, setPendingInvitesForMe] = useState<CategoryInvite[]>([]);
+  const [inviterNames, setInviterNames] = useState<Map<string, string>>(new Map());
+  const [pendingInviteCategoryNames, setPendingInviteCategoryNames] = useState<Map<string, string>>(
+    new Map()
+  );
+
+  const [shareCategory, setShareCategory] = useState<Category | null>(null);
+  const [shareInvites, setShareInvites] = useState<CategoryInvite[]>([]);
+  const [shareEmail, setShareEmail] = useState('');
+  const [shareMessage, setShareMessage] = useState('');
 
   async function fetchCategories() {
     setIsLoading(true);
@@ -148,6 +200,42 @@ export default function CategoriesScreen() {
     else setCategories(data ?? []);
     setIsLoading(false);
   }
+
+  const fetchSharingInfo = useCallback(async () => {
+    if (!session) return;
+
+    const [{ data: accepted }, { data: pending }] = await Promise.all([
+      fetchMyAcceptedInvites(),
+      fetchMyPendingInvites(),
+    ]);
+
+    setSharedCategoryIds(new Set(accepted.map((invite) => invite.category_id)));
+
+    const mine = pending.filter((invite) => invite.invited_email === session.user.email);
+    setPendingInvitesForMe(mine);
+    setInviterNames(await fetchDisplayNames(mine.map((invite) => invite.inviter_id)));
+
+    if (mine.length > 0) {
+      const { data: invitedCategories } = await supabase
+        .from('categories')
+        .select('id, name')
+        .in(
+          'id',
+          mine.map((invite) => invite.category_id)
+        );
+      setPendingInviteCategoryNames(
+        new Map((invitedCategories ?? []).map((category) => [category.id, category.name]))
+      );
+    } else {
+      setPendingInviteCategoryNames(new Map());
+    }
+  }, [session]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchCategories();
+    fetchSharingInfo();
+  }, [fetchSharingInfo]);
 
   async function handleAddCategory() {
     const name = newCategoryName.trim();
@@ -245,6 +333,91 @@ export default function CategoriesScreen() {
     fetchCategories();
   }
 
+  async function openShareModal(category: Category) {
+    setShareCategory(category);
+    setShareEmail('');
+    setShareMessage('');
+    const { data, error } = await fetchInvitesForCategory(category.id);
+    if (error) setShareMessage(error);
+    else setShareInvites(data);
+  }
+
+  function closeShareModal() {
+    setShareCategory(null);
+    setShareInvites([]);
+    setShareEmail('');
+    setShareMessage('');
+  }
+
+  async function refreshShareModal() {
+    if (!shareCategory) return;
+    const { data, error } = await fetchInvitesForCategory(shareCategory.id);
+    if (error) setShareMessage(error);
+    else setShareInvites(data);
+    fetchSharingInfo();
+  }
+
+  async function sendInvite() {
+    if (!session || !shareCategory) return;
+    const email = shareEmail.trim();
+    if (!email) return;
+
+    const error = await inviteToCategory(shareCategory.id, session.user.id, email);
+    if (error) {
+      setShareMessage(error);
+      return;
+    }
+    setShareEmail('');
+    setShareMessage(`Kutsu lähetetty osoitteeseen ${email}.`);
+    refreshShareModal();
+  }
+
+  function confirmSendInvite() {
+    if (!shareCategory) return;
+    const childNames = groupByParent(categories).find((c) => c.id === shareCategory.id)?.children ?? [];
+    if (childNames.length === 0) {
+      sendInvite();
+      return;
+    }
+
+    alert(
+      'Tämä jakaa myös alaluokat',
+      `Luokan "${shareCategory.name}" jakaminen jakaa myös sen alaluokat: ${childNames
+        .map((child) => child.name)
+        .join(', ')}. Jatketaanko?`,
+      [
+        { text: 'Peruuta', style: 'cancel' },
+        { text: 'Jatka', onPress: sendInvite },
+      ]
+    );
+  }
+
+  function confirmRevokeInvite(inviteId: string, email: string) {
+    alert('Poista kutsu', `Poistetaanko kutsu osoitteelle ${email}?`, [
+      { text: 'Peruuta', style: 'cancel' },
+      {
+        text: 'Poista',
+        style: 'destructive',
+        onPress: async () => {
+          const error = await revokeInvite(inviteId);
+          if (error) setShareMessage(error);
+          else refreshShareModal();
+        },
+      },
+    ]);
+  }
+
+  async function respondToPendingInvite(inviteId: string, accept: boolean) {
+    if (!session) return;
+    const error = await respondToInvite(inviteId, session.user.id, accept);
+    if (error) {
+      setErrorMessage(error);
+      return;
+    }
+    fetchCategories();
+    fetchSharingInfo();
+  }
+
   const grouped = groupByParent(categories);
 
   return (
@@ -254,6 +427,23 @@ export default function CategoriesScreen() {
           <ThemedText type="title" style={styles.title}>
             Luokat
           </ThemedText>
+
+          {pendingInvitesForMe.map((invite) => (
+            <ThemedView key={invite.id} type="backgroundSelected" style={styles.inviteBanner}>
+              <ThemedText type="small">
+                {inviterNames.get(invite.inviter_id) || 'Joku'} kutsui sinut jakamaan luokan &quot;
+                {pendingInviteCategoryNames.get(invite.category_id) ?? '…'}&quot;.
+              </ThemedText>
+              <View style={styles.inviteBannerActions}>
+                <Pressable onPress={() => respondToPendingInvite(invite.id, true)}>
+                  <ThemedText type="linkPrimary">Hyväksy</ThemedText>
+                </Pressable>
+                <Pressable onPress={() => respondToPendingInvite(invite.id, false)}>
+                  <ThemedText type="small">Hylkää</ThemedText>
+                </Pressable>
+              </View>
+            </ThemedView>
+          ))}
 
           <InlineCategoryForm
             value={newCategoryName}
@@ -281,53 +471,140 @@ export default function CategoriesScreen() {
                 Ei vielä luokkia. Lisää ensimmäinen yllä.
               </ThemedText>
             }
-            renderItem={({ item }) => (
-              <ThemedView type="backgroundElement" style={styles.categoryCard}>
-                <CategoryRow
-                  category={item}
-                  isSubcategory={false}
-                  isEditing={editingId === item.id}
-                  editingName={editingName}
-                  onChangeEditingName={setEditingName}
-                  onStartEdit={() => startEditing(item.id, item.name)}
-                  onSaveEdit={saveEditing}
-                  onCancelEdit={cancelEditing}
-                  onDelete={() => confirmDelete(item.id, item.name, item.children.length)}
-                />
+            renderItem={({ item }) => {
+              const isOwner = item.user_id === session?.user.id;
+              const isShared = sharedCategoryIds.has(item.id);
 
-                {item.children.map((child) => (
+              return (
+                <ThemedView type="backgroundElement" style={styles.categoryCard}>
                   <CategoryRow
-                    key={child.id}
-                    category={child}
-                    isSubcategory
-                    isEditing={editingId === child.id}
+                    category={item}
+                    isSubcategory={false}
+                    isShared={isShared}
+                    isOwner={isOwner}
+                    isEditing={editingId === item.id}
                     editingName={editingName}
                     onChangeEditingName={setEditingName}
-                    onStartEdit={() => startEditing(child.id, child.name)}
+                    onStartEdit={() => startEditing(item.id, item.name)}
                     onSaveEdit={saveEditing}
                     onCancelEdit={cancelEditing}
-                    onDelete={() => confirmDelete(child.id, child.name, 0)}
+                    onDelete={() => confirmDelete(item.id, item.name, item.children.length)}
+                    onShare={() => openShareModal(item)}
                   />
-                ))}
 
-                {subcategoryParentId === item.id ? (
-                  <InlineCategoryForm
-                    value={newSubcategoryName}
-                    onChangeText={setNewSubcategoryName}
-                    onSubmit={() => handleAddSubcategory(item.id)}
-                    placeholder="Alaluokan nimi"
-                    autoFocus
-                  />
-                ) : (
-                  <Pressable onPress={() => setSubcategoryParentId(item.id)}>
-                    <ThemedText type="linkPrimary">+ Lisää alaluokka</ThemedText>
-                  </Pressable>
-                )}
-              </ThemedView>
-            )}
+                  {item.children.map((child) => (
+                    <CategoryRow
+                      key={child.id}
+                      category={child}
+                      isSubcategory
+                      isShared={isShared}
+                      isOwner={isOwner}
+                      isEditing={editingId === child.id}
+                      editingName={editingName}
+                      onChangeEditingName={setEditingName}
+                      onStartEdit={() => startEditing(child.id, child.name)}
+                      onSaveEdit={saveEditing}
+                      onCancelEdit={cancelEditing}
+                      onDelete={() => confirmDelete(child.id, child.name, 0)}
+                    />
+                  ))}
+
+                  {isOwner &&
+                    (subcategoryParentId === item.id ? (
+                      <InlineCategoryForm
+                        value={newSubcategoryName}
+                        onChangeText={setNewSubcategoryName}
+                        onSubmit={() => handleAddSubcategory(item.id)}
+                        placeholder="Alaluokan nimi"
+                        autoFocus
+                      />
+                    ) : (
+                      <Pressable onPress={() => setSubcategoryParentId(item.id)}>
+                        <ThemedText type="linkPrimary">+ Lisää alaluokka</ThemedText>
+                      </Pressable>
+                    ))}
+                </ThemedView>
+              );
+            }}
           />
         )}
       </SafeAreaView>
+
+      <Modal
+        visible={shareCategory !== null}
+        animationType="slide"
+        transparent
+        onRequestClose={closeShareModal}>
+        <Pressable style={styles.shareBackdrop} onPress={closeShareModal} />
+        <ThemedView type="backgroundElement" style={styles.shareSheet}>
+          <ThemedText type="smallBold">Jaa luokka &quot;{shareCategory?.name}&quot;</ThemedText>
+
+          {shareCategory &&
+            (() => {
+              const children =
+                groupByParent(categories).find((c) => c.id === shareCategory.id)?.children ?? [];
+              return children.length > 0 ? (
+                <ThemedView type="backgroundSelected" style={styles.shareWarning}>
+                  <ThemedText type="small">
+                    Jakaminen koskee myös alaluokkia: {children.map((c) => c.name).join(', ')}.
+                  </ThemedText>
+                </ThemedView>
+              ) : null;
+            })()}
+
+          <FlatList
+            data={shareInvites}
+            keyExtractor={(invite) => invite.id}
+            style={styles.shareList}
+            ListEmptyComponent={
+              <ThemedText type="small" themeColor="textSecondary">
+                Ei vielä jaettu kenellekään.
+              </ThemedText>
+            }
+            renderItem={({ item: invite }) => (
+              <View style={styles.shareInviteRow}>
+                <View style={styles.shareInviteInfo}>
+                  <ThemedText type="small">{invite.invited_email}</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {invite.status === 'accepted'
+                      ? 'Hyväksynyt'
+                      : invite.status === 'declined'
+                        ? 'Hylkäsi'
+                        : 'Odottaa vastausta'}
+                  </ThemedText>
+                </View>
+                <Pressable onPress={() => confirmRevokeInvite(invite.id, invite.invited_email)}>
+                  <ThemedText type="small">Poista</ThemedText>
+                </Pressable>
+              </View>
+            )}
+          />
+
+          <View style={styles.addRow}>
+            <TextInput
+              style={[TextFieldStyle, inputColors(theme), styles.input]}
+              placeholder="Sähköposti"
+              placeholderTextColor="#8A8A8E"
+              autoCapitalize="none"
+              keyboardType="email-address"
+              value={shareEmail}
+              onChangeText={setShareEmail}
+              onSubmitEditing={confirmSendInvite}
+            />
+            <Pressable style={styles.addButton} onPress={confirmSendInvite}>
+              <ThemedText type="smallBold" style={styles.addButtonText}>
+                Kutsu
+              </ThemedText>
+            </Pressable>
+          </View>
+
+          {shareMessage !== '' && <ThemedText type="small">{shareMessage}</ThemedText>}
+
+          <Pressable onPress={closeShareModal} style={styles.closeButton}>
+            <ThemedText type="smallBold">Sulje</ThemedText>
+          </Pressable>
+        </ThemedView>
+      </Modal>
     </ThemedView>
   );
 }
@@ -400,5 +677,50 @@ const styles = StyleSheet.create({
   },
   categoryRowName: {
     flex: 1,
+  },
+  sharedBadge: {
+    fontSize: 14,
+  },
+  inviteBanner: {
+    borderRadius: Spacing.three,
+    padding: Spacing.three,
+    gap: Spacing.two,
+  },
+  inviteBannerActions: {
+    flexDirection: 'row',
+    gap: Spacing.four,
+  },
+  shareBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+  },
+  shareSheet: {
+    maxHeight: '80%',
+    borderTopLeftRadius: Spacing.four,
+    borderTopRightRadius: Spacing.four,
+    padding: Spacing.four,
+    gap: Spacing.three,
+  },
+  shareWarning: {
+    borderRadius: Spacing.two,
+    padding: Spacing.three,
+  },
+  shareList: {
+    flexGrow: 0,
+  },
+  shareInviteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: Spacing.two,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#8A8A8E',
+  },
+  shareInviteInfo: {
+    flex: 1,
+  },
+  closeButton: {
+    alignItems: 'center',
+    paddingVertical: Spacing.two,
   },
 });

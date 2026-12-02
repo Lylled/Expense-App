@@ -1,21 +1,45 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
+import { useTheme } from '@/hooks/use-theme';
 import { alert } from '@/lib/alert';
 import { describeFunctionError } from '@/lib/edge-functions';
+import { fetchMyProfile, updateDisplayName } from '@/lib/profile';
 import { supabase } from '@/lib/supabase';
 
 export default function SettingsProfileScreen() {
-  const { signOut } = useAuth();
+  const { session, signOut } = useAuth();
+  const theme = useTheme();
+
+  const [displayName, setDisplayName] = useState('');
+  const [isSavingName, setIsSavingName] = useState(false);
+  const [nameMessage, setNameMessage] = useState('');
 
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteMessage, setDeleteMessage] = useState('');
+
+  useEffect(() => {
+    if (!session) return;
+    fetchMyProfile(session.user.id).then(({ data }) => {
+      if (data) setDisplayName(data.display_name);
+    });
+  }, [session]);
+
+  async function handleSaveName() {
+    if (!session) return;
+    setIsSavingName(true);
+    setNameMessage('');
+
+    const error = await updateDisplayName(session.user.id, displayName.trim());
+    setIsSavingName(false);
+    setNameMessage(error ?? 'Nimi tallennettu.');
+  }
 
   async function handleDeleteAccount() {
     setIsDeleting(true);
@@ -60,6 +84,30 @@ export default function SettingsProfileScreen() {
           <ThemedText type="title" style={styles.title}>
             Profiili
           </ThemedText>
+
+          <ThemedView type="backgroundElement" style={styles.section}>
+            <ThemedText type="smallBold">Nimi</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              Näkyy muille, jos jaat luokkia jonkun kanssa.
+            </ThemedText>
+            <TextInput
+              style={[TextFieldStyle, inputColors(theme)]}
+              placeholder="Nimi"
+              placeholderTextColor="#8A8A8E"
+              value={displayName}
+              onChangeText={setDisplayName}
+              onSubmitEditing={handleSaveName}
+            />
+            {nameMessage !== '' && <ThemedText type="small">{nameMessage}</ThemedText>}
+            <Pressable
+              style={[styles.button, styles.saveButton]}
+              onPress={handleSaveName}
+              disabled={isSavingName}>
+              <ThemedText type="smallBold" style={styles.saveButtonText}>
+                {isSavingName ? 'Tallennetaan…' : 'Tallenna'}
+              </ThemedText>
+            </Pressable>
+          </ThemedView>
 
           <ThemedView type="backgroundElement" style={styles.section}>
             <ThemedText type="smallBold">Poista profiili</ThemedText>
@@ -122,6 +170,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#D64545',
   },
   destructiveButtonText: {
+    color: '#ffffff',
+  },
+  saveButton: {
+    backgroundColor: '#208AEF',
+  },
+  saveButtonText: {
     color: '#ffffff',
   },
 });

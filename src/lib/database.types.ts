@@ -126,6 +126,65 @@ export type Database = {
           },
         ];
       };
+      profiles: {
+        Row: {
+          id: string;
+          display_name: string;
+          created_at: string;
+        };
+        Insert: {
+          id: string;
+          display_name?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          display_name?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      category_invites: {
+        Row: {
+          id: string;
+          category_id: string;
+          inviter_id: string;
+          invited_email: string;
+          invited_user_id: string | null;
+          status: 'pending' | 'accepted' | 'declined';
+          created_at: string;
+          responded_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          category_id: string;
+          inviter_id: string;
+          invited_email: string;
+          invited_user_id?: string | null;
+          status?: 'pending' | 'accepted' | 'declined';
+          created_at?: string;
+          responded_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          category_id?: string;
+          inviter_id?: string;
+          invited_email?: string;
+          invited_user_id?: string | null;
+          status?: 'pending' | 'accepted' | 'declined';
+          created_at?: string;
+          responded_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'category_invites_category_id_fkey';
+            columns: ['category_id'];
+            isOneToOne: false;
+            referencedRelation: 'categories';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       recurring_expenses: {
         Row: {
           id: string;
