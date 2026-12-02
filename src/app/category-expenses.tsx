@@ -1,25 +1,39 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Checkbox } from '@/components/checkbox';
+import { flattenCategories } from '@/components/category-dropdown.shared';
 import { ExpenseListItem } from '@/components/expense-list-item';
 import { expenseListStyles as sharedStyles } from '@/components/expense-list.styles';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { alert } from '@/lib/alert';
+import { fetchCategories, groupByParent } from '@/lib/categories';
 import { formatAmount, type ExpenseWithCategory } from '@/lib/expenses';
 import { supabase } from '@/lib/supabase';
+
+type SelectionMode = 'move' | 'delete' | null;
 
 export default function CategoryExpensesScreen() {
   const { categoryId, categoryName } = useLocalSearchParams<{
     categoryId: string;
     categoryName: string;
   }>();
+  const theme = useTheme();
 
   const [expenses, setExpenses] = useState<ExpenseWithCategory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
+
+  const [moveTargets, setMoveTargets] = useState<ReturnType<typeof flattenCategories>>([]);
+  const [selectionMode, setSelectionMode] = useState<SelectionMode>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [isMovePickerOpen, setIsMovePickerOpen] = useState(false);
+  const [moveQuery, setMoveQuery] = useState('');
 
   const fetchExpenses = useCallback(async () => {
     setIsLoading(true);
@@ -56,24 +70,158 @@ export default function CategoryExpensesScreen() {
     fetchExpenses();
   }, [fetchExpenses]);
 
+  useEffect(() => {
+    fetchCategories().then(({ data }) => setMoveTargets(flattenCategories(groupByParent(data))));
+  }, []);
+
+  function startSelecting(mode: SelectionMode) {
+    setSelectionMode(mode);
+    setSelectedIds(new Set());
+  }
+
+  function cancelSelecting() {
+    setSelectionMode(null);
+    setSelectedIds(new Set());
+  }
+
+  function toggleSelected(id: string) {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleSelectAll() {
+    setSelectedIds((current) =>
+      current.size === expenses.length ? new Set() : new Set(expenses.map((expense) => expense.id))
+    );
+  }
+
+  function openActionsMenu() {
+    alert(categoryName, undefined, [
+      { text: 'Valitse siirrettävät kulut', onPress: () => startSelecting('move') },
+      { text: 'Valitse poistettavat kulut', onPress: () => startSelecting('delete') },
+      { text: 'Peruuta', style: 'cancel' },
+    ]);
+  }
+
+  function openMovePicker() {
+    setMoveQuery('');
+    setIsMovePickerOpen(true);
+  }
+
+  async function moveSelectedTo(targetCategoryId: string) {
+    const ids = Array.from(selectedIds);
+    const { error } = await supabase
+      .from('expenses')
+      .update({ category_id: targetCategoryId })
+      .in('id', ids);
+    if (error) {
+      setErrorMessage(error.message);
+      return;
+    }
+    cancelSelecting();
+    fetchExpenses();
+  }
+
+  function confirmMoveSelected(targetCategoryId: string, targetLabel: string) {
+    setIsMovePickerOpen(false);
+    const count = selectedIds.size;
+    alert(
+      'Siirrä kulut',
+      `Siirretäänkö ${count} ${count === 1 ? 'valittu kulu' : 'valittua kulua'} luokkaan "${targetLabel}"?`,
+      [
+        { text: 'Peruuta', style: 'cancel' },
+        { text: 'Siirrä', onPress: () => moveSelectedTo(targetCategoryId) },
+      ]
+    );
+  }
+
+  async function deleteSelected() {
+    const ids = Array.from(selectedIds);
+    const { error } = await supabase.from('expenses').delete().in('id', ids);
+    if (error) {
+      setErrorMessage(error.message);
+      return;
+    }
+    cancelSelecting();
+    fetchExpenses();
+  }
+
+  function confirmDeleteSelected() {
+    const count = selectedIds.size;
+    alert(
+      'Poista kulut',
+      `Poistetaanko ${count} ${count === 1 ? 'valittu kulu' : 'valittua kulua'}?`,
+      [
+        { text: 'Peruuta', style: 'cancel' },
+        { text: 'Poista', style: 'destructive', onPress: deleteSelected },
+      ]
+    );
+  }
+
+  const moveNeedle = moveQuery.trim().toLowerCase();
+  const moveOptions = useMemo(
+    () => moveTargets.filter((option) => option.label.toLowerCase().includes(moveNeedle)),
+    [moveTargets, moveNeedle]
+  );
+
   const total = expenses.reduce((sum, expense) => sum + expense.amount, 0);
 
   return (
     <ThemedView style={sharedStyles.container}>
       <SafeAreaView style={sharedStyles.safeArea}>
         <View style={sharedStyles.header}>
-          <Pressable onPress={() => router.back()} style={styles.closeButton} hitSlop={Spacing.two}>
-            <ThemedText type="link">Sulje</ThemedText>
-          </Pressable>
+          <View style={styles.topRow}>
+            <Pressable onPress={() => router.back()} hitSlop={Spacing.two}>
+              <ThemedText type="link">Sulje</ThemedText>
+            </Pressable>
+            <Pressable
+              onPress={openActionsMenu}
+              hitSlop={Spacing.two}
+              accessibilityLabel={`Toiminnot: ${categoryName}`}>
+              <ThemedText type="smallBold">⋯</ThemedText>
+            </Pressable>
+          </View>
 
           <ThemedText type="title" style={sharedStyles.title}>
             {categoryName}
           </ThemedText>
 
-          {expenses.length > 0 && (
+          {expenses.length > 0 && !selectionMode && (
             <ThemedText type="small" themeColor="textSecondary" style={sharedStyles.centerText}>
               Yhteensä {formatAmount(total)}
             </ThemedText>
+          )}
+
+          {selectionMode && (
+            <View style={styles.selectionBar}>
+              <ThemedText type="small" themeColor="textSecondary">
+                {selectedIds.size} valittu
+              </ThemedText>
+              <Pressable onPress={toggleSelectAll}>
+                <ThemedText type="linkPrimary">
+                  {selectedIds.size === expenses.length ? 'Tyhjennä valinta' : 'Valitse kaikki'}
+                </ThemedText>
+              </Pressable>
+              <Pressable onPress={cancelSelecting}>
+                <ThemedText type="small">Peruuta</ThemedText>
+              </Pressable>
+            </View>
+          )}
+
+          {selectionMode && selectedIds.size > 0 && (
+            <Pressable onPress={selectionMode === 'move' ? openMovePicker : confirmDeleteSelected}>
+              <View style={[styles.actionButton, selectionMode === 'delete' && styles.deleteButton]}>
+                <ThemedText type="smallBold" style={styles.actionButtonText}>
+                  {selectionMode === 'move'
+                    ? `Siirrä valitut (${selectedIds.size})`
+                    : `Poista valitut (${selectedIds.size})`}
+                </ThemedText>
+              </View>
+            </Pressable>
           )}
 
           {errorMessage !== '' && (
@@ -95,16 +243,112 @@ export default function CategoryExpensesScreen() {
                 Ei menoja tässä luokassa.
               </ThemedText>
             }
-            renderItem={({ item }) => <ExpenseListItem expense={item} />}
+            renderItem={({ item }) => (
+              <ExpenseListItem
+                expense={item}
+                highlighted={selectionMode !== null && selectedIds.has(item.id)}
+                actions={
+                  selectionMode && (
+                    <Checkbox
+                      checked={selectedIds.has(item.id)}
+                      onToggle={() => toggleSelected(item.id)}
+                    />
+                  )
+                }
+              />
+            )}
           />
         )}
       </SafeAreaView>
+
+      <Modal
+        visible={isMovePickerOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setIsMovePickerOpen(false)}>
+        <Pressable style={styles.moveBackdrop} onPress={() => setIsMovePickerOpen(false)} />
+        <ThemedView type="backgroundElement" style={styles.moveSheet}>
+          <ThemedText type="smallBold">Siirrä valitut kulut luokkaan</ThemedText>
+          <TextInput
+            style={[TextFieldStyle, inputColors(theme)]}
+            placeholder="Etsi kohdeluokka…"
+            placeholderTextColor="#8A8A8E"
+            value={moveQuery}
+            onChangeText={setMoveQuery}
+            autoFocus
+          />
+          <FlatList
+            data={moveOptions}
+            keyExtractor={(option) => option.id}
+            style={styles.moveList}
+            ListEmptyComponent={
+              <ThemedText type="small" themeColor="textSecondary">
+                Ei tuloksia.
+              </ThemedText>
+            }
+            renderItem={({ item: option }) => (
+              <Pressable
+                onPress={() => confirmMoveSelected(option.id, option.label)}
+                style={styles.moveOptionRow}>
+                <ThemedText type="small">{option.label}</ThemedText>
+              </Pressable>
+            )}
+          />
+          <Pressable onPress={() => setIsMovePickerOpen(false)} style={styles.closeButton}>
+            <ThemedText type="smallBold">Peruuta</ThemedText>
+          </Pressable>
+        </ThemedView>
+      </Modal>
     </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  selectionBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.three,
+  },
+  actionButton: {
+    alignSelf: 'center',
+    backgroundColor: '#208AEF',
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.two,
+    borderRadius: Spacing.two,
+  },
+  deleteButton: {
+    backgroundColor: '#D7342E',
+  },
+  actionButtonText: {
+    color: '#ffffff',
+  },
+  moveBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+  },
+  moveSheet: {
+    maxHeight: '70%',
+    borderTopLeftRadius: Spacing.four,
+    borderTopRightRadius: Spacing.four,
+    padding: Spacing.four,
+    gap: Spacing.three,
+  },
+  moveList: {
+    flexGrow: 0,
+  },
+  moveOptionRow: {
+    paddingVertical: Spacing.three,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#8A8A8E',
+  },
   closeButton: {
-    alignSelf: 'flex-start',
+    alignItems: 'center',
+    paddingVertical: Spacing.two,
   },
 });

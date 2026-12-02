@@ -9,16 +9,12 @@ import { Spacing } from '@/constants/theme';
 export type CategoryActionMenuProps = {
   label: string;
   onEdit: () => void;
-  // Omitted for non-category uses of this menu (e.g. an expense row's
-  // edit/delete actions), where moving "content" to another category
-  // doesn't apply.
-  onMove?: () => void;
   onDelete: () => void;
 };
 
 // Native anchored dropdown menu (Jetpack Compose), matching the system
 // menu look (e.g. Google Photos' "..." menu) instead of a centered alert.
-export function CategoryActionMenu({ label, onEdit, onMove, onDelete }: CategoryActionMenuProps) {
+export function CategoryActionMenu({ label, onEdit, onDelete }: CategoryActionMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -45,17 +41,6 @@ export function CategoryActionMenu({ label, onEdit, onMove, onDelete }: Category
               <ComposeText>Muokkaa</ComposeText>
             </DropdownMenuItem.Text>
           </DropdownMenuItem>
-          {onMove && (
-            <DropdownMenuItem
-              onClick={() => {
-                setIsOpen(false);
-                onMove();
-              }}>
-              <DropdownMenuItem.Text>
-                <ComposeText>Siirrä sisältö toiseen luokkaan</ComposeText>
-              </DropdownMenuItem.Text>
-            </DropdownMenuItem>
-          )}
           <DropdownMenuItem
             onClick={() => {
               setIsOpen(false);
