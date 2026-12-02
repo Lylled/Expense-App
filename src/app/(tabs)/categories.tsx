@@ -36,7 +36,13 @@ import {
   revokeInvite,
   type CategoryInvite,
 } from '@/lib/category-invites';
-import { groupByParent, type Category } from '@/lib/categories';
+import {
+  decorateWithOwnerNames,
+  describeCategoryError,
+  foreignOwnerIds,
+  groupByParent,
+  type Category,
+} from '@/lib/categories';
 import { fetchDisplayNames } from '@/lib/profile';
 import { supabase } from '@/lib/supabase';
 
@@ -183,16 +189,43 @@ export default function CategoriesScreen() {
   const [pendingInvitesForMe, setPendingInvitesForMe] = useState<CategoryInvite[]>([]);
   const [inviterNames, setInviterNames] = useState<Map<string, string>>(new Map());
 
+  // Display names of everyone who owns a category shown here other than
+  // the caller - a shared category can otherwise have the exact same name
+  // as one the caller already had themselves (e.g. each has their own
+  // "Koti"), with nothing to tell the two apart in this list or in any
+  // category picker elsewhere in the app.
+  const [ownerNames, setOwnerNames] = useState<Map<string, string>>(new Map());
+
   const [shareCategory, setShareCategory] = useState<Category | null>(null);
   const [shareInvites, setShareInvites] = useState<CategoryInvite[]>([]);
   const [shareEmail, setShareEmail] = useState('');
   const [shareMessage, setShareMessage] = useState('');
 
+  useEffect(() => {
+    if (!session) return;
+    const ownerIds = foreignOwnerIds(categories, session.user.id);
+    if (ownerIds.length === 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setOwnerNames(new Map());
+      return;
+    }
+    fetchDisplayNames(ownerIds).then(setOwnerNames);
+  }, [categories, session]);
+
   // The full pääluokka/alaluokka tree, reused for the main list, the
   // "sharing this also shares its subcategories" warning, and the
   // pending-invite name lookup below - rebuilding it more than once per
-  // render would just redo the same grouping work.
-  const groupedAll = useMemo(() => groupByParent(categories), [categories]);
+  // render would just redo the same grouping work. Names are decorated
+  // with each category's owner first, so every consumer just reading
+  // `.name` (including category-expenses' header, reached via its
+  // categoryId/categoryName route params below) shows the disambiguated
+  // version automatically.
+  const groupedAll = useMemo(() => {
+    const displayCategories = session
+      ? decorateWithOwnerNames(categories, session.user.id, ownerNames)
+      : categories;
+    return groupByParent(displayCategories);
+  }, [categories, session, ownerNames]);
 
   async function fetchCategories() {
     setIsLoading(true);
@@ -236,7 +269,7 @@ export default function CategoriesScreen() {
       .insert({ name, user_id: session.user.id, parent_id: null });
 
     if (error) {
-      setErrorMessage(error.message);
+      setErrorMessage(describeCategoryError(error, false));
       return;
     }
     setNewCategoryName('');
@@ -252,7 +285,7 @@ export default function CategoriesScreen() {
       .insert({ name, user_id: session.user.id, parent_id: parentId });
 
     if (error) {
-      setErrorMessage(error.message);
+      setErrorMessage(describeCategoryError(error, true));
       return;
     }
     setNewSubcategoryName('');
@@ -279,7 +312,8 @@ export default function CategoriesScreen() {
 
     const { error } = await supabase.from('categories').update({ name }).eq('id', editingId);
     if (error) {
-      setErrorMessage(error.message);
+      const isSubcategory = categories.find((c) => c.id === editingId)?.parent_id !== null;
+      setErrorMessage(describeCategoryError(error, isSubcategory));
       return;
     }
     cancelEditing();

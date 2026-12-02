@@ -20,8 +20,15 @@ import {
   type Budget,
   type BudgetPeriodKind,
 } from '@/lib/budgets';
-import { fetchCategories, groupByParent, type Category } from '@/lib/categories';
+import {
+  decorateWithOwnerNames,
+  fetchCategories,
+  foreignOwnerIds,
+  groupByParent,
+  type Category,
+} from '@/lib/categories';
 import { formatAmount, parseAmountInput } from '@/lib/expenses';
+import { fetchDisplayNames } from '@/lib/profile';
 
 const PERIOD_KIND_LABELS: Record<BudgetPeriodKind, string> = {
   month: 'Kuukausittain',
@@ -39,6 +46,7 @@ export default function BudgetsScreen() {
   const params = useLocalSearchParams<{ categoryId?: string; periodKind?: string }>();
 
   const [categories, setCategories] = useState<Category[]>([]);
+  const [ownerNames, setOwnerNames] = useState<Map<string, string>>(new Map());
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [hasLoadedBudgets, setHasLoadedBudgets] = useState(false);
   const [hasOpenedFromParams, setHasOpenedFromParams] = useState(false);
@@ -51,7 +59,27 @@ export default function BudgetsScreen() {
   const [isSaving, setIsSaving] = useState(false);
   const [formMessage, setFormMessage] = useState('');
 
-  const grouped = useMemo(() => groupByParent(categories), [categories]);
+  useEffect(() => {
+    if (!session) return;
+    const ownerIds = foreignOwnerIds(categories, session.user.id);
+    if (ownerIds.length === 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setOwnerNames(new Map());
+      return;
+    }
+    fetchDisplayNames(ownerIds).then(setOwnerNames);
+  }, [categories, session]);
+
+  // Decorated with each category's owner, so a category shared with the
+  // caller that happens to share a name with one of the caller's own is
+  // still possible to tell apart, both in the picker and in categoryLabel
+  // below (used on each budget row).
+  const grouped = useMemo(() => {
+    const displayCategories = session
+      ? decorateWithOwnerNames(categories, session.user.id, ownerNames)
+      : categories;
+    return groupByParent(displayCategories);
+  }, [categories, session, ownerNames]);
   const flatCategoryOptions = useMemo(() => flattenCategories(grouped), [grouped]);
 
   function categoryLabel(categoryId: string | null): string {

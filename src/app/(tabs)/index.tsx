@@ -16,7 +16,13 @@ import { Spacing, TextFieldStyle, WebTabBarClearance, inputColors } from '@/cons
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { alert } from '@/lib/alert';
-import { fetchCategories, groupByParent, type Category } from '@/lib/categories';
+import {
+  decorateWithOwnerNames,
+  fetchCategories,
+  foreignOwnerIds,
+  groupByParent,
+  type Category,
+} from '@/lib/categories';
 import {
   isoDateToFinnish,
   parseFinnishDate,
@@ -24,6 +30,7 @@ import {
   todayAsIsoDate,
   type ExpenseWithCategory,
 } from '@/lib/expenses';
+import { fetchDisplayNames } from '@/lib/profile';
 import {
   RECURRING_FREQUENCIES,
   RECURRING_FREQUENCY_LABELS,
@@ -65,6 +72,7 @@ export default function ExpensesScreen() {
   const [editingRecurringId, setEditingRecurringId] = useState<string | null>(null);
   const [isRecurring, setIsRecurring] = useState(false);
   const [frequency, setFrequency] = useState<RecurringFrequency>('monthly');
+  const [ownerNames, setOwnerNames] = useState<Map<string, string>>(new Map());
 
   useFocusEffect(
     useCallback(() => {
@@ -108,7 +116,26 @@ export default function ExpensesScreen() {
     });
   }
 
-  const grouped = useMemo(() => groupByParent(categories), [categories]);
+  useEffect(() => {
+    if (!session) return;
+    const ownerIds = foreignOwnerIds(categories, session.user.id);
+    if (ownerIds.length === 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setOwnerNames(new Map());
+      return;
+    }
+    fetchDisplayNames(ownerIds).then(setOwnerNames);
+  }, [categories, session]);
+
+  // Decorated with each category's owner, so a category shared with the
+  // caller that happens to share a name with one of the caller's own
+  // (e.g. each has their own "Koti") is still possible to tell apart here.
+  const grouped = useMemo(() => {
+    const displayCategories = session
+      ? decorateWithOwnerNames(categories, session.user.id, ownerNames)
+      : categories;
+    return groupByParent(displayCategories);
+  }, [categories, session, ownerNames]);
 
   // Expenses are fetched in full (including recurring occurrences
   // materialized up to 24 months ahead, so Koosteet can show them once that

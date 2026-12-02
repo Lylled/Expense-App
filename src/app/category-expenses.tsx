@@ -14,7 +14,12 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { alert } from '@/lib/alert';
-import { fetchCategories, groupByParent } from '@/lib/categories';
+import {
+  decorateWithOwnerNames,
+  fetchCategories,
+  foreignOwnerIds,
+  groupByParent,
+} from '@/lib/categories';
 import { formatAmount, todayAsIsoDate, type ExpenseWithCategory } from '@/lib/expenses';
 import { fetchDisplayNames } from '@/lib/profile';
 import { supabase } from '@/lib/supabase';
@@ -89,8 +94,12 @@ export default function CategoryExpensesScreen() {
   }, [fetchExpenses]);
 
   useEffect(() => {
-    fetchCategories().then(({ data }) => setMoveTargets(groupByParent(data)));
-  }, []);
+    if (!session) return;
+    fetchCategories().then(async ({ data }) => {
+      const ownerNames = await fetchDisplayNames(foreignOwnerIds(data, session.user.id));
+      setMoveTargets(groupByParent(decorateWithOwnerNames(data, session.user.id, ownerNames)));
+    });
+  }, [session]);
 
   function startSelecting(mode: SelectionMode) {
     setSelectionMode(mode);
