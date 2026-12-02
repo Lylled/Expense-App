@@ -13,6 +13,11 @@ type InfoSection = {
 
 const SECTIONS: InfoSection[] = [
   {
+    title: 'Tietoturva osana kehitystä',
+    body:
+      'Tietoturva ei ole tähän sovellukseen jälkikäteen lisätty ominaisuus, vaan se on ollut mukana alusta asti jokaisen uuden toiminnon suunnittelussa. Koodi on käyty läpi erikseen ja huolellisesti nimenomaan tietoturvan näkökulmasta - ei vain sen kannalta, että ominaisuudet toimivat - ja sama ajattelutapa näkyy myös itse rakenteissa: esimerkiksi se, ettei kukaan pääse käsiksi toisen käyttäjän tietoihin, on varmistettu jo tietokannan tasolla, ei pelkästään näytöllä.',
+  },
+  {
     title: 'Salasanat',
     body:
       'Uutta salasanaa tarkistetaan tunnettuja tietovuotoja vastaan (Have I Been Pwned). Vain salasanan tiivisteestä (hash) lähetetään muutama ensimmäinen merkki - itse salasana ei koskaan lähde laitteesta mihinkään tämän tarkistuksen yhteydessä.',
