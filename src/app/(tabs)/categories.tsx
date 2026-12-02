@@ -1,9 +1,11 @@
 import { router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   TextInput,
@@ -180,14 +182,17 @@ export default function CategoriesScreen() {
   const [sharedCategoryIds, setSharedCategoryIds] = useState<Set<string>>(new Set());
   const [pendingInvitesForMe, setPendingInvitesForMe] = useState<CategoryInvite[]>([]);
   const [inviterNames, setInviterNames] = useState<Map<string, string>>(new Map());
-  const [pendingInviteCategoryNames, setPendingInviteCategoryNames] = useState<Map<string, string>>(
-    new Map()
-  );
 
   const [shareCategory, setShareCategory] = useState<Category | null>(null);
   const [shareInvites, setShareInvites] = useState<CategoryInvite[]>([]);
   const [shareEmail, setShareEmail] = useState('');
   const [shareMessage, setShareMessage] = useState('');
+
+  // The full pääluokka/alaluokka tree, reused for the main list, the
+  // "sharing this also shares its subcategories" warning, and the
+  // pending-invite name lookup below - rebuilding it more than once per
+  // render would just redo the same grouping work.
+  const groupedAll = useMemo(() => groupByParent(categories), [categories]);
 
   async function fetchCategories() {
     setIsLoading(true);
@@ -214,21 +219,6 @@ export default function CategoriesScreen() {
     const mine = pending.filter((invite) => invite.invited_email === session.user.email);
     setPendingInvitesForMe(mine);
     setInviterNames(await fetchDisplayNames(mine.map((invite) => invite.inviter_id)));
-
-    if (mine.length > 0) {
-      const { data: invitedCategories } = await supabase
-        .from('categories')
-        .select('id, name')
-        .in(
-          'id',
-          mine.map((invite) => invite.category_id)
-        );
-      setPendingInviteCategoryNames(
-        new Map((invitedCategories ?? []).map((category) => [category.id, category.name]))
-      );
-    } else {
-      setPendingInviteCategoryNames(new Map());
-    }
   }, [session]);
 
   useEffect(() => {
@@ -374,7 +364,7 @@ export default function CategoriesScreen() {
 
   function confirmSendInvite() {
     if (!shareCategory) return;
-    const childNames = groupByParent(categories).find((c) => c.id === shareCategory.id)?.children ?? [];
+    const childNames = groupedAll.find((c) => c.id === shareCategory.id)?.children ?? [];
     if (childNames.length === 0) {
       sendInvite();
       return;
@@ -419,10 +409,13 @@ export default function CategoriesScreen() {
   }
 
   // A still-pending invite makes the category row readable (so the banner
-  // above can name it), but it shouldn't appear as a normal row in the list
-  // until actually accepted.
+  // below can name it, via migration 010's RLS policy), but it shouldn't
+  // appear as a normal row in the list until actually accepted.
   const pendingCategoryIds = new Set(pendingInvitesForMe.map((invite) => invite.category_id));
-  const grouped = groupByParent(categories.filter((category) => !pendingCategoryIds.has(category.id)));
+  const grouped = groupedAll.filter((category) => !pendingCategoryIds.has(category.id));
+  const pendingInviteCategoryNames = new Map(
+    categories.filter((category) => pendingCategoryIds.has(category.id)).map((category) => [category.id, category.name])
+  );
 
   return (
     <ThemedView style={styles.container}>
@@ -539,75 +532,78 @@ export default function CategoriesScreen() {
         animationType="slide"
         transparent
         onRequestClose={closeShareModal}>
-        <Pressable style={styles.shareBackdrop} onPress={closeShareModal} />
-        <ThemedView type="backgroundElement" style={styles.shareSheet}>
-          <ThemedText type="smallBold">Jaa luokka &quot;{shareCategory?.name}&quot;</ThemedText>
+        <KeyboardAvoidingView
+          style={styles.shareKeyboardAvoiding}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <Pressable style={styles.shareBackdrop} onPress={closeShareModal} />
+          <ThemedView type="backgroundElement" style={styles.shareSheet}>
+            <ThemedText type="smallBold">Jaa luokka &quot;{shareCategory?.name}&quot;</ThemedText>
 
-          {shareCategory &&
-            (() => {
-              const children =
-                groupByParent(categories).find((c) => c.id === shareCategory.id)?.children ?? [];
-              return children.length > 0 ? (
-                <ThemedView type="backgroundSelected" style={styles.shareWarning}>
-                  <ThemedText type="small">
-                    Jakaminen koskee myös alaluokkia: {children.map((c) => c.name).join(', ')}.
-                  </ThemedText>
-                </ThemedView>
-              ) : null;
-            })()}
+            {shareCategory &&
+              (() => {
+                const children = groupedAll.find((c) => c.id === shareCategory.id)?.children ?? [];
+                return children.length > 0 ? (
+                  <ThemedView type="backgroundSelected" style={styles.shareWarning}>
+                    <ThemedText type="small">
+                      Jakaminen koskee myös alaluokkia: {children.map((c) => c.name).join(', ')}.
+                    </ThemedText>
+                  </ThemedView>
+                ) : null;
+              })()}
 
-          <FlatList
-            data={shareInvites}
-            keyExtractor={(invite) => invite.id}
-            style={styles.shareList}
-            ListEmptyComponent={
-              <ThemedText type="small" themeColor="textSecondary">
-                Ei vielä jaettu kenellekään.
-              </ThemedText>
-            }
-            renderItem={({ item: invite }) => (
-              <View style={styles.shareInviteRow}>
-                <View style={styles.shareInviteInfo}>
-                  <ThemedText type="small">{invite.invited_email}</ThemedText>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {invite.status === 'accepted'
-                      ? 'Hyväksynyt'
-                      : invite.status === 'declined'
-                        ? 'Hylkäsi'
-                        : 'Odottaa vastausta'}
-                  </ThemedText>
+            <FlatList
+              data={shareInvites}
+              keyExtractor={(invite) => invite.id}
+              style={styles.shareList}
+              ListEmptyComponent={
+                <ThemedText type="small" themeColor="textSecondary">
+                  Ei vielä jaettu kenellekään.
+                </ThemedText>
+              }
+              renderItem={({ item: invite }) => (
+                <View style={styles.shareInviteRow}>
+                  <View style={styles.shareInviteInfo}>
+                    <ThemedText type="small">{invite.invited_email}</ThemedText>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {invite.status === 'accepted'
+                        ? 'Hyväksynyt'
+                        : invite.status === 'declined'
+                          ? 'Hylkäsi'
+                          : 'Odottaa vastausta'}
+                    </ThemedText>
+                  </View>
+                  <Pressable onPress={() => confirmRevokeInvite(invite.id, invite.invited_email)}>
+                    <ThemedText type="small">Poista</ThemedText>
+                  </Pressable>
                 </View>
-                <Pressable onPress={() => confirmRevokeInvite(invite.id, invite.invited_email)}>
-                  <ThemedText type="small">Poista</ThemedText>
-                </Pressable>
-              </View>
-            )}
-          />
-
-          <View style={styles.addRow}>
-            <TextInput
-              style={[TextFieldStyle, inputColors(theme), styles.input]}
-              placeholder="Sähköposti"
-              placeholderTextColor="#8A8A8E"
-              autoCapitalize="none"
-              keyboardType="email-address"
-              value={shareEmail}
-              onChangeText={setShareEmail}
-              onSubmitEditing={confirmSendInvite}
+              )}
             />
-            <Pressable style={styles.addButton} onPress={confirmSendInvite}>
-              <ThemedText type="smallBold" style={styles.addButtonText}>
-                Kutsu
-              </ThemedText>
+
+            <View style={styles.addRow}>
+              <TextInput
+                style={[TextFieldStyle, inputColors(theme), styles.input]}
+                placeholder="Sähköposti"
+                placeholderTextColor="#8A8A8E"
+                autoCapitalize="none"
+                keyboardType="email-address"
+                value={shareEmail}
+                onChangeText={setShareEmail}
+                onSubmitEditing={confirmSendInvite}
+              />
+              <Pressable style={styles.addButton} onPress={confirmSendInvite}>
+                <ThemedText type="smallBold" style={styles.addButtonText}>
+                  Kutsu
+                </ThemedText>
+              </Pressable>
+            </View>
+
+            {shareMessage !== '' && <ThemedText type="small">{shareMessage}</ThemedText>}
+
+            <Pressable onPress={closeShareModal} style={styles.closeButton}>
+              <ThemedText type="smallBold">Sulje</ThemedText>
             </Pressable>
-          </View>
-
-          {shareMessage !== '' && <ThemedText type="small">{shareMessage}</ThemedText>}
-
-          <Pressable onPress={closeShareModal} style={styles.closeButton}>
-            <ThemedText type="smallBold">Sulje</ThemedText>
-          </Pressable>
-        </ThemedView>
+          </ThemedView>
+        </KeyboardAvoidingView>
       </Modal>
     </ThemedView>
   );
@@ -693,6 +689,9 @@ const styles = StyleSheet.create({
   inviteBannerActions: {
     flexDirection: 'row',
     gap: Spacing.four,
+  },
+  shareKeyboardAvoiding: {
+    flex: 1,
   },
   shareBackdrop: {
     flex: 1,

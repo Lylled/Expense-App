@@ -1,18 +1,18 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Checkbox } from '@/components/checkbox';
 import { ChipSelect } from '@/components/chip-select';
-import { flattenCategories } from '@/components/category-dropdown.shared';
+import { findSelectedName } from '@/components/category-dropdown.shared';
+import { CategorySearchPicker } from '@/components/category-search-picker';
 import { ExpenseListItem } from '@/components/expense-list-item';
 import { expenseListStyles as sharedStyles } from '@/components/expense-list.styles';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
-import { useTheme } from '@/hooks/use-theme';
 import { alert } from '@/lib/alert';
 import { fetchCategories, groupByParent } from '@/lib/categories';
 import { formatAmount, todayAsIsoDate, type ExpenseWithCategory } from '@/lib/expenses';
@@ -21,13 +21,16 @@ import { supabase } from '@/lib/supabase';
 
 type SelectionMode = 'move' | 'delete' | null;
 
+function pluralizeKulua(count: number): string {
+  return count === 1 ? 'valittu kulu' : 'valittua kulua';
+}
+
 export default function CategoryExpensesScreen() {
   const { categoryId, categoryName } = useLocalSearchParams<{
     categoryId: string;
     categoryName: string;
   }>();
   const { session } = useAuth();
-  const theme = useTheme();
 
   const [expenses, setExpenses] = useState<ExpenseWithCategory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -36,11 +39,9 @@ export default function CategoryExpensesScreen() {
   const [contributorNames, setContributorNames] = useState<Map<string, string>>(new Map());
   const [adderFilter, setAdderFilter] = useState('all');
 
-  const [moveTargets, setMoveTargets] = useState<ReturnType<typeof flattenCategories>>([]);
+  const [moveTargets, setMoveTargets] = useState<ReturnType<typeof groupByParent>>([]);
   const [selectionMode, setSelectionMode] = useState<SelectionMode>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [isMovePickerOpen, setIsMovePickerOpen] = useState(false);
-  const [moveQuery, setMoveQuery] = useState('');
 
   const fetchExpenses = useCallback(async () => {
     setIsLoading(true);
@@ -88,7 +89,7 @@ export default function CategoryExpensesScreen() {
   }, [fetchExpenses]);
 
   useEffect(() => {
-    fetchCategories().then(({ data }) => setMoveTargets(flattenCategories(groupByParent(data))));
+    fetchCategories().then(({ data }) => setMoveTargets(groupByParent(data)));
   }, []);
 
   function startSelecting(mode: SelectionMode) {
@@ -126,11 +127,6 @@ export default function CategoryExpensesScreen() {
     ]);
   }
 
-  function openMovePicker() {
-    setMoveQuery('');
-    setIsMovePickerOpen(true);
-  }
-
   async function moveSelectedTo(targetCategoryId: string) {
     const ids = Array.from(selectedIds);
     const { error } = await supabase
@@ -145,12 +141,12 @@ export default function CategoryExpensesScreen() {
     fetchExpenses();
   }
 
-  function confirmMoveSelected(targetCategoryId: string, targetLabel: string) {
-    setIsMovePickerOpen(false);
+  function confirmMoveSelected(targetCategoryId: string) {
+    const targetLabel = findSelectedName(moveTargets, targetCategoryId) ?? '';
     const count = selectedIds.size;
     alert(
       'Siirrä kulut',
-      `Siirretäänkö ${count} ${count === 1 ? 'valittu kulu' : 'valittua kulua'} luokkaan "${targetLabel}"?`,
+      `Siirretäänkö ${count} ${pluralizeKulua(count)} luokkaan "${targetLabel}"?`,
       [
         { text: 'Peruuta', style: 'cancel' },
         { text: 'Siirrä', onPress: () => moveSelectedTo(targetCategoryId) },
@@ -171,21 +167,11 @@ export default function CategoryExpensesScreen() {
 
   function confirmDeleteSelected() {
     const count = selectedIds.size;
-    alert(
-      'Poista kulut',
-      `Poistetaanko ${count} ${count === 1 ? 'valittu kulu' : 'valittua kulua'}?`,
-      [
-        { text: 'Peruuta', style: 'cancel' },
-        { text: 'Poista', style: 'destructive', onPress: deleteSelected },
-      ]
-    );
+    alert('Poista kulut', `Poistetaanko ${count} ${pluralizeKulua(count)}?`, [
+      { text: 'Peruuta', style: 'cancel' },
+      { text: 'Poista', style: 'destructive', onPress: deleteSelected },
+    ]);
   }
-
-  const moveNeedle = moveQuery.trim().toLowerCase();
-  const moveOptions = useMemo(
-    () => moveTargets.filter((option) => option.label.toLowerCase().includes(moveNeedle)),
-    [moveTargets, moveNeedle]
-  );
 
   // The filter row only makes sense once more than one person has added
   // something here - an un-shared category always has exactly one.
@@ -255,13 +241,20 @@ export default function CategoryExpensesScreen() {
             </View>
           )}
 
-          {selectionMode && selectedIds.size > 0 && (
-            <Pressable onPress={selectionMode === 'move' ? openMovePicker : confirmDeleteSelected}>
-              <View style={[styles.actionButton, selectionMode === 'delete' && styles.deleteButton]}>
+          {selectionMode === 'move' && selectedIds.size > 0 && (
+            <CategorySearchPicker
+              categories={moveTargets}
+              selectedCategoryId={null}
+              triggerLabel={`Siirrä valitut (${selectedIds.size}) luokkaan`}
+              onSelect={confirmMoveSelected}
+            />
+          )}
+
+          {selectionMode === 'delete' && selectedIds.size > 0 && (
+            <Pressable onPress={confirmDeleteSelected}>
+              <View style={[styles.actionButton, styles.deleteButton]}>
                 <ThemedText type="smallBold" style={styles.actionButtonText}>
-                  {selectionMode === 'move'
-                    ? `Siirrä valitut (${selectedIds.size})`
-                    : `Poista valitut (${selectedIds.size})`}
+                  Poista valitut ({selectedIds.size})
                 </ThemedText>
               </View>
             </Pressable>
@@ -308,45 +301,6 @@ export default function CategoryExpensesScreen() {
           />
         )}
       </SafeAreaView>
-
-      <Modal
-        visible={isMovePickerOpen}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setIsMovePickerOpen(false)}>
-        <Pressable style={styles.moveBackdrop} onPress={() => setIsMovePickerOpen(false)} />
-        <ThemedView type="backgroundElement" style={styles.moveSheet}>
-          <ThemedText type="smallBold">Siirrä valitut kulut luokkaan</ThemedText>
-          <TextInput
-            style={[TextFieldStyle, inputColors(theme)]}
-            placeholder="Etsi kohdeluokka…"
-            placeholderTextColor="#8A8A8E"
-            value={moveQuery}
-            onChangeText={setMoveQuery}
-            autoFocus
-          />
-          <FlatList
-            data={moveOptions}
-            keyExtractor={(option) => option.id}
-            style={styles.moveList}
-            ListEmptyComponent={
-              <ThemedText type="small" themeColor="textSecondary">
-                Ei tuloksia.
-              </ThemedText>
-            }
-            renderItem={({ item: option }) => (
-              <Pressable
-                onPress={() => confirmMoveSelected(option.id, option.label)}
-                style={styles.moveOptionRow}>
-                <ThemedText type="small">{option.label}</ThemedText>
-              </Pressable>
-            )}
-          />
-          <Pressable onPress={() => setIsMovePickerOpen(false)} style={styles.closeButton}>
-            <ThemedText type="smallBold">Peruuta</ThemedText>
-          </Pressable>
-        </ThemedView>
-      </Modal>
     </ThemedView>
   );
 }
@@ -375,28 +329,5 @@ const styles = StyleSheet.create({
   },
   actionButtonText: {
     color: '#ffffff',
-  },
-  moveBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
-  },
-  moveSheet: {
-    maxHeight: '70%',
-    borderTopLeftRadius: Spacing.four,
-    borderTopRightRadius: Spacing.four,
-    padding: Spacing.four,
-    gap: Spacing.three,
-  },
-  moveList: {
-    flexGrow: 0,
-  },
-  moveOptionRow: {
-    paddingVertical: Spacing.three,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#8A8A8E',
-  },
-  closeButton: {
-    alignItems: 'center',
-    paddingVertical: Spacing.two,
   },
 });
