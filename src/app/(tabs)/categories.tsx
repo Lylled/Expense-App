@@ -92,6 +92,14 @@ function InlineCategoryForm({
   );
 }
 
+// Keeps the caption to one line regardless of how many people a category
+// is shared with - past two names it switches to a "+N" count instead of
+// letting the list keep growing sideways.
+function formatSharedWith(names: string[]): string {
+  if (names.length <= 2) return names.join(', ');
+  return `${names.slice(0, 2).join(', ')} +${names.length - 2}`;
+}
+
 type CategoryRowProps = {
   category: Category;
   isSubcategory: boolean;
@@ -105,6 +113,10 @@ type CategoryRowProps = {
   onCancelEdit: () => void;
   onDelete: () => void;
   onShare?: () => void;
+  // Only set on the top-level row (not repeated for every subcategory) -
+  // who this owner has shared the category with, so that's visible without
+  // opening the share sheet just to check.
+  sharedWithNames?: string[];
 };
 
 function CategoryRow({
@@ -120,6 +132,7 @@ function CategoryRow({
   onCancelEdit,
   onDelete,
   onShare,
+  sharedWithNames,
 }: CategoryRowProps) {
   if (isEditing) {
     return (
@@ -152,6 +165,11 @@ function CategoryRow({
           )}
           {category.name}
         </ThemedText>
+        {sharedWithNames && sharedWithNames.length > 0 && (
+          <ThemedText type="small" themeColor="textSecondary">
+            Jaettu: {formatSharedWith(sharedWithNames)}
+          </ThemedText>
+        )}
       </Pressable>
       {isOwner && (
         <>
@@ -188,6 +206,11 @@ export default function CategoriesScreen() {
   const [sharedCategoryIds, setSharedCategoryIds] = useState<Set<string>>(new Set());
   const [pendingInvitesForMe, setPendingInvitesForMe] = useState<CategoryInvite[]>([]);
   const [inviterNames, setInviterNames] = useState<Map<string, string>>(new Map());
+
+  // For a category I own and have shared, who it's shared with - shown
+  // directly under the category name instead of only behind "👥+", which
+  // isn't an obvious place to look to see who already has access.
+  const [sharedWithByCategory, setSharedWithByCategory] = useState<Map<string, string[]>>(new Map());
 
   // Display names of everyone who owns a category shown here other than
   // the caller - a shared category can otherwise have the exact same name
@@ -248,6 +271,20 @@ export default function CategoriesScreen() {
     ]);
 
     setSharedCategoryIds(new Set(accepted.map((invite) => invite.category_id)));
+
+    // Only invites I sent myself - an invited (non-owner) member can't see
+    // their fellow invitees' rows under RLS, so this is owner-only info.
+    const ownedAccepted = accepted.filter((invite) => invite.inviter_id === session.user.id);
+    const memberIds = ownedAccepted
+      .map((invite) => invite.invited_user_id)
+      .filter((id): id is string => id !== null);
+    const memberNames = await fetchDisplayNames(memberIds);
+    const sharedWith = new Map<string, string[]>();
+    for (const invite of ownedAccepted) {
+      const name = (invite.invited_user_id && memberNames.get(invite.invited_user_id)) || invite.invited_email;
+      sharedWith.set(invite.category_id, [...(sharedWith.get(invite.category_id) ?? []), name]);
+    }
+    setSharedWithByCategory(sharedWith);
 
     const mine = pending.filter((invite) => invite.invited_email === session.user.email);
     setPendingInvitesForMe(mine);
@@ -525,6 +562,7 @@ export default function CategoriesScreen() {
                     onCancelEdit={cancelEditing}
                     onDelete={() => confirmDelete(item.id, item.name, item.children.length)}
                     onShare={() => openShareModal(item)}
+                    sharedWithNames={sharedWithByCategory.get(item.id)}
                   />
 
                   {item.children.map((child) => (
