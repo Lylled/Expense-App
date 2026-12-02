@@ -3,14 +3,17 @@ import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
 import { AuthButton } from '@/components/auth/auth-button';
+import { AuthDivider } from '@/components/auth/auth-divider';
 import { AuthForm } from '@/components/auth/auth-form';
 import { AuthPasswordField } from '@/components/auth/auth-password-field';
 import { AuthScreen } from '@/components/auth/auth-screen';
 import { AuthTextField } from '@/components/auth/auth-text-field';
+import { GoogleSignInButton } from '@/components/auth/google-sign-in-button';
 import { ThemedText } from '@/components/themed-text';
 import { useAuth } from '@/hooks/use-auth';
 import { alert } from '@/lib/alert';
 import { translateAuthError } from '@/lib/auth-errors';
+import { signInWithGoogle } from '@/lib/oauth';
 import { checkPasswordBreached } from '@/lib/password-breach';
 
 export default function LoginScreen() {
@@ -18,6 +21,7 @@ export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   async function handleLogin() {
@@ -43,7 +47,16 @@ export default function LoginScreen() {
     });
   }
 
-  const canSubmit = email.trim().length > 0 && password.length > 0 && !isSubmitting;
+  async function handleGoogleSignIn() {
+    setErrorMessage('');
+    setIsGoogleSubmitting(true);
+    const { error } = await signInWithGoogle();
+    setIsGoogleSubmitting(false);
+    if (error) setErrorMessage(translateAuthError(error));
+  }
+
+  const canSubmit =
+    email.trim().length > 0 && password.length > 0 && !isSubmitting && !isGoogleSubmitting;
 
   return (
     <AuthScreen title="Kirjaudu sisään">
@@ -79,6 +92,20 @@ export default function LoginScreen() {
         disabled={!canSubmit}
         isSubmitting={isSubmitting}
       />
+
+      <AuthDivider />
+
+      <GoogleSignInButton
+        onPress={handleGoogleSignIn}
+        disabled={isSubmitting || isGoogleSubmitting}
+        isSubmitting={isGoogleSubmitting}
+      />
+
+      <Link href="/(auth)/forgot-password" asChild>
+        <Pressable>
+          <ThemedText type="linkPrimary">Unohditko salasanan?</ThemedText>
+        </Pressable>
+      </Link>
 
       <Link href="/(auth)/register" asChild>
         <Pressable>
