@@ -70,6 +70,10 @@ describe('isCategoryArchived', () => {
   it('is true once archived_at is set, regardless of archived_from', () => {
     expect(isCategoryArchived(makeCategory({ archived_at: '2026-06-01T00:00:00Z' }))).toBe(true);
   });
+
+  it('is false (not a false positive) when the column is simply absent from the response', () => {
+    expect(isCategoryArchived({ archived_at: undefined } as unknown as Category)).toBe(false);
+  });
 });
 
 describe('isExpenseVisibleForArchiving', () => {

@@ -78,7 +78,7 @@ export function describeCategoryError(
 }
 
 export function isCategoryArchived(category: Pick<Category, 'archived_at'>): boolean {
-  return category.archived_at !== null;
+  return !!category.archived_at;
 }
 
 /** Whether an expense dated `expenseDate` in `category` should still count
