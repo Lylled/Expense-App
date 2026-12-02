@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { Link, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
@@ -15,8 +15,10 @@ import { checkPasswordBreached } from '@/lib/password-breach';
 
 export default function RegisterScreen() {
   const { signUp } = useAuth();
+  // Prefilled when opened from a category-invite email's "luo tili" link.
+  const { email: prefilledEmail } = useLocalSearchParams<{ email?: string }>();
   const [displayName, setDisplayName] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(prefilledEmail ?? '');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);

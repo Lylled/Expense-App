@@ -1,4 +1,5 @@
 import type { Database } from '@/lib/database.types';
+import { describeFunctionError } from '@/lib/edge-functions';
 import { supabase } from '@/lib/supabase';
 
 export type CategoryInvite = Database['public']['Tables']['category_invites']['Row'];
@@ -45,24 +46,38 @@ export async function fetchMyPendingInvites(): Promise<{
 }
 
 /** Invites someone else to a top-level category by email - a fresh invite,
- * or (upsert) re-sending one that was previously declined. */
+ * or (upsert) re-sending one that was previously declined. Also triggers
+ * the actual notification email (send-category-invite), separately from
+ * the database write: a failure to send mail shouldn't look like the
+ * invite itself failed, since the row - and the in-app pending-invite
+ * banner it drives - already exists either way. */
 export async function inviteToCategory(
   categoryId: string,
   inviterId: string,
   invitedEmail: string
-): Promise<string | null> {
-  const { error } = await supabase.from('category_invites').upsert(
-    {
-      category_id: categoryId,
-      inviter_id: inviterId,
-      invited_email: invitedEmail,
-      status: 'pending',
-      invited_user_id: null,
-      responded_at: null,
-    },
-    { onConflict: 'category_id,invited_email' }
-  );
-  return error?.message ?? null;
+): Promise<{ dbError: string | null; mailError: string | null }> {
+  const { data, error } = await supabase
+    .from('category_invites')
+    .upsert(
+      {
+        category_id: categoryId,
+        inviter_id: inviterId,
+        invited_email: invitedEmail,
+        status: 'pending',
+        invited_user_id: null,
+        responded_at: null,
+      },
+      { onConflict: 'category_id,invited_email' }
+    )
+    .select('id')
+    .single();
+
+  if (error || !data) return { dbError: error?.message ?? 'Kutsun tallennus epäonnistui.', mailError: null };
+
+  const { error: mailError } = await supabase.functions.invoke('send-category-invite', {
+    body: { inviteId: data.id },
+  });
+  return { dbError: null, mailError: mailError ? await describeFunctionError(mailError) : null };
 }
 
 export async function respondToInvite(

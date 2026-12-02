@@ -352,13 +352,17 @@ export default function CategoriesScreen() {
     const email = shareEmail.trim();
     if (!email) return;
 
-    const error = await inviteToCategory(shareCategory.id, session.user.id, email);
-    if (error) {
-      setShareMessage(error);
+    const { dbError, mailError } = await inviteToCategory(shareCategory.id, session.user.id, email);
+    if (dbError) {
+      setShareMessage(dbError);
       return;
     }
     setShareEmail('');
-    setShareMessage(`Kutsu lähetetty osoitteeseen ${email}.`);
+    setShareMessage(
+      mailError
+        ? `Kutsu tallennettu, mutta sähköpostin lähetys epäonnistui: ${mailError}`
+        : `Kutsu lähetetty osoitteeseen ${email}.`
+    );
     refreshShareModal();
   }
 
