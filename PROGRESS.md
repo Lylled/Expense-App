@@ -1,4 +1,4 @@
-# Kuittikamu - Progress
+# Menoluotsi - Progress
 
 Tracks what's done, what's left, and why things were built the way they were. See `CLAUDE.md` for architecture/conventions. Issue numbers refer to `Lylled/Expense-App`.
 
@@ -11,17 +11,18 @@ Tracks what's done, what's left, and why things were built the way they were. Se
 - **Budgets**: a flat amount per period (month or all-time) at the whole-household level or per category; Koosteet shows progress against whichever budget applies.
 - **Koosteet (summary)**: spend by category over week/month/year/custom/all-time, biggest expenses, budget comparison; correctly excludes/includes archived-category expenses by date cutoff.
 - **Settings**: display name, theme (light/dark/system), receipt-photo storage mode (none/app-sandboxed/device gallery), app lock setup, Tietoja (about) and Tietoturva (security) info pages, feedback screen (mailto the developer).
+- **Visual identity and rename** (issue #45): the app is now **Menoluotsi** (formerly Kuittikamu; scheme `menoluotsi`, Android package `fi.menoluotsi.app`). "Pohjoinen rauha" palette (spruce green on a green-tinted off-white, muted semantic colors) as semantic light/dark tokens in `theme.ts`, guarded by contrast and no-color-literal tests; Figtree typeface; "Ruori ja euro" logo (ship's wheel with a euro inside) for the app icon, adaptive icon, splash and favicon. Design rationale: `docs/superpowers/specs/2026-12-03-visual-identity-design.md`.
 - **Web support**: the whole app also runs via `expo start --web` / a web build, with its own tab-bar implementation (see `app-tabs.web.tsx` in `CLAUDE.md`).
-- **AI assistant "Kari"** (issue #37): a chat tab backed by the `chat-assistant` edge function (Anthropic Claude, Tool Runner). Explains how to use the app; reads the user's own expenses/categories/budgets (RLS-scoped via the caller's JWT) to answer spending questions; draws bar/line/pie charts (`react-native-svg`) when useful; can propose adding an expense or setting a budget, but never writes directly - the user confirms via a card before anything is saved. Per-user daily message cap (`chat_usage` table + an atomic `increment_chat_usage` RPC) and a 24-month clamp on read-tool date ranges bound API cost; the static part of the system prompt is cache_control'd.
+- **AI assistant "Kari"** (issue #37): a chat tab backed by the `chat-assistant` edge function (Anthropic Claude, Tool Runner). Explains how to use the app; reads the user's own expenses/categories/budgets (RLS-scoped via the caller's JWT) to answer spending questions; draws bar/line/pie charts (`react-native-svg`) when useful; can propose adding an expense or setting a budget, but never writes directly - the user confirms via a card before anything is saved. Per-user daily message cap (`chat_usage` table + an atomic `increment_chat_usage` RPC) and a 24-month clamp on read-tool date ranges bound API cost; the static part of the system prompt is cache_control'd. Deployed and confirmed working end-to-end on 2026-12-03 (migration 016 run, `ANTHROPIC_API_KEY` set, function deployed, native app rebuilt).
 
 ## Unfinished / open
 
 - **Issue #56** - inviting someone to a shared category by email doesn't create an account for them if they don't already have one; they currently have to register separately first, then the invite resolves.
 - **Issue #48** - final pre-release testing pass hasn't been done.
 - **Issue #46** - the web build still looks like the native app (floating pill tab bar etc.); it's an open question whether it should look more like an ordinary website instead.
-- **Issue #45** - no real visual identity yet (color palette, app logo) beyond the functional theme in `theme.ts`.
 - **Issue #44** - no dedicated home/dashboard screen; Menot (the expense list) is the landing tab today.
-- **The AI assistant needs manual setup before it works end-to-end** (nothing here is a code gap, just deploy steps that haven't been done as of this writing): run `supabase/sql/016_chat_usage.sql`, add an `ANTHROPIC_API_KEY` edge function secret, deploy the `chat-assistant` function, and rebuild the native app (it now depends on `react-native-svg` again, a native dependency).
+- **Menoluotsi rename needs manual steps after merge**: in Supabase Dashboard -> Authentication -> URL Configuration add `menoluotsi://auth-callback` and `menoluotsi:///reset-password` (keep the old `kuittisovellus://` ones until every device runs the new build); redeploy `send-category-invite` and `chat-assistant`; rebuild the native app and uninstall the old `com.anonymous.kuittisovellus` app from test devices; register `menoluotsi.fi` and check trademarks (PRH, TMview) before release. Category invites emailed before the rename still link to `kuittisovellus://` and won't open the new app.
+- Card containers still use `backgroundElement`; the new `surface` token (white cards) is available but not yet applied screen by screen - screens behind login weren't visually verifiable when the palette landed.
 - No component/integration tests exist, only unit tests for pure logic in `src/lib/*`. UI changes are currently verified manually (Playwright on web, or a real device/emulator for native-only behavior).
 
 ## Known bugs

@@ -1,8 +1,8 @@
 @AGENTS.md
 
-# Kuittikamu
+# Menoluotsi
 
-A Finnish-language expense-tracking app ("kuitti" = receipt, "kamu" = buddy). Targets Android (native, via a custom dev client) and web; iOS is not actively tested. Supabase is the only backend - there is no separate server you write and run yourself.
+A Finnish-language expense-tracking app ("meno" = expense, "luotsi" = pilot; formerly "Kuittikamu", renamed in issue #45). Targets Android (native, via a custom dev client) and web; iOS is not actively tested. Supabase is the only backend - there is no separate server you write and run yourself.
 
 ## Architecture
 
@@ -25,6 +25,7 @@ A Finnish-language expense-tracking app ("kuitti" = receipt, "kamu" = buddy). Ta
 ## Coding conventions
 
 - **UI text is Finnish; code, identifiers and comments are English.**
+- **Colors only come from the tokens in `src/constants/theme.ts`** (light + dark `Colors`, `ChartPalette`, `Brand`) - `src/constants/no-color-literals.test.ts` fails on any hex or `'white'`/`'black'` literal elsewhere in `src/`, and `theme.test.ts` keeps key text/background pairs at WCAG AA contrast. Text uses Figtree via `FontFamily` (pick weight by family, never `fontWeight`); amounts in columns use `TabularNumbers`. Brand assets are generated from `assets/brand/*.svg` with `node scripts/generate-brand-assets.js`.
 - Theming goes through `ThemedText`/`ThemedView` (`src/components/themed-*.tsx`) and the tokens in `src/constants/theme.ts` (`Colors`, `Spacing`, `PillButtonStyle`/`PillButtonDisabledStyle`, `TextFieldStyle`, etc.) - don't hand-roll a color or spacing value that already has a token, and don't inline a button style that `PillButtonStyle` already covers.
 - Before adding a helper, check `src/lib/categories.ts`, `src/lib/expenses.ts`, `src/lib/budgets.ts`, `src/lib/period.ts`, `src/lib/summary.ts` - small cross-screen helpers (e.g. `categoryDisplayName`, `pickableCategories`, `isExpenseVisibleForArchiving`, `formatAmount`) already exist and are meant to be reused rather than re-derived per screen.
 - **Postgrest column omission is not `null`**: if a column doesn't exist yet on the live table (e.g. a migration hasn't been run), `select('*')` silently omits that key from the response (`undefined`), not `null`. Use a falsy check (`!!value`) on such fields, never a strict `=== null`/`!== null` check, or you'll get a false positive against the live database that `tsc`/tests can't catch.

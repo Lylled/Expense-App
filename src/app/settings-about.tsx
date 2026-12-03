@@ -25,7 +25,7 @@ export default function SettingsAboutScreen() {
           </ThemedText>
 
           <ThemedView type="backgroundElement" style={styles.section}>
-            <ThemedText type="smallBold">Kuittikamu</ThemedText>
+            <ThemedText type="smallBold">Menoluotsi</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               Versio {version}
             </ThemedText>

@@ -36,7 +36,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 // Where a password-recovery email's link should land - expo-router routes
 // it straight to that screen (registered in (auth)/_layout.tsx), which
 // reads the `code` param and calls exchangeRecoveryCode.
-const PASSWORD_RESET_REDIRECT_URL = 'kuittisovellus:///reset-password';
+const PASSWORD_RESET_REDIRECT_URL = 'menoluotsi:///reset-password';
 
 export function AuthProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<Session | null>(null);
