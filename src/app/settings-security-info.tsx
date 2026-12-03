@@ -1,11 +1,8 @@
-import { Platform, ScrollView, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Platform } from 'react-native';
 
-import { PageBack } from '@/components/page-back';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, PageGutter, Spacing } from '@/constants/theme';
-import { usePageColumn } from '@/hooks/use-page-column';
+import { SettingsPage, settingsStyles } from '@/components/settings-page';
 
 const IS_WEB = Platform.OS === 'web';
 
@@ -67,56 +64,20 @@ const SECTIONS: InfoSection[] = [
 ];
 
 export default function SettingsSecurityInfoScreen() {
-  const pageColumn = usePageColumn({ includesGutter: true });
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={[styles.scroll, pageColumn]}>
-          <PageBack title="Tietoturva" />
-
-          <ThemedText type="title">Tietoturva</ThemedText>
-
-          {SECTIONS.map((section) => {
-            if (section.nativeOnly && IS_WEB) return null;
-            return (
-              <ThemedView key={section.title} type="surface" style={styles.section}>
-                <ThemedText type="smallBold">{section.title}</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {section.body}
-                </ThemedText>
-              </ThemedView>
-            );
-          })}
-        </ScrollView>
-      </SafeAreaView>
-    </ThemedView>
+    <SettingsPage title="Tietoturva">
+      {SECTIONS.map((section) => {
+        if (section.nativeOnly && IS_WEB) return null;
+        return (
+          <ThemedView key={section.title} type="surface" style={settingsStyles.section}>
+            <ThemedText type="smallBold">{section.title}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {section.body}
+            </ThemedText>
+          </ThemedView>
+        );
+      })}
+    </SettingsPage>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  safeArea: {
-    flex: 1,
-    paddingTop: Spacing.three,
-  },
-  // Full width (not centered) so the ScrollView measures its web scrollbar
-  // against the real viewport edge; alignSelf/maxWidth below centers its
-  // contents within that full-width scroll area instead.
-  // The side padding lives inside the scroll area, so on the web its
-  // scrollbar sits at the window edge rather than a gutter's width inside it.
-  scroll: {
-    gap: Spacing.three,
-    paddingBottom: Spacing.six,
-    alignSelf: 'center',
-    maxWidth: MaxContentWidth + 2 * PageGutter,
-    width: '100%',
-    paddingHorizontal: PageGutter,
-  },
-  section: {
-    borderRadius: Spacing.three,
-    padding: Spacing.three,
-    gap: Spacing.two,
-  },
-});
