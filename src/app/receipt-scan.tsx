@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -19,7 +18,7 @@ import { Checkbox } from '@/components/checkbox';
 import { PageBack } from '@/components/page-back';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { IconButton } from '@/components/icon-button';
+import { ReceiptItemCard } from '@/components/receipt-item-card';
 import { MaxContentWidth, Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
 import { useOwnerNames } from '@/hooks/use-owner-names';
 import { useAuth } from '@/hooks/use-auth';
@@ -368,18 +367,12 @@ export default function ReceiptScanScreen() {
                   </ThemedText>
                 ) : (
                   <>
-                    <Pressable
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked: allChecked }}
-                      onPress={toggleAllChecked}
-                      style={styles.selectAllRow}>
-                      <Checkbox
-                        checked={allChecked}
-                        onToggle={toggleAllChecked}
-                        accessibilityLabel="Valitse kaikki"
-                      />
-                      <ThemedText type="small">Valitse kaikki</ThemedText>
-                    </Pressable>
+                    <Checkbox
+                      checked={allChecked}
+                      onToggle={toggleAllChecked}
+                      accessibilityLabel="Valitse kaikki"
+                      label="Valitse kaikki"
+                    />
 
                     <CategorySearchPicker
                       categories={displayGrouped}
@@ -389,64 +382,23 @@ export default function ReceiptScanScreen() {
                     />
 
                     {items.map((item) => {
-                      const isEditing = editingKeys.has(item.key);
                       const categoryName = item.categoryId
                         ? (findSelectedName(displayGrouped, item.categoryId) ?? 'Luokka poistettu')
                         : 'Ei luokkaa';
                       return (
-                        <ThemedView key={item.key} type="surface" style={styles.itemCard}>
-                          <View style={styles.itemHeaderRow}>
-                            <Checkbox
-                              checked={item.checked}
-                              onToggle={() => toggleItemChecked(item.key)}
-                              accessibilityLabel={`Valitse rivi: ${item.name}`}
-                            />
-
-                            {isEditing ? (
-                              <>
-                                <TextInput
-                                  style={[TextFieldStyle, inputColors(theme), styles.itemNameInput]}
-                                  value={item.name}
-                                  onChangeText={(name) => setItemName(item.key, name)}
-                                />
-                                <TextInput
-                                  style={[TextFieldStyle, inputColors(theme), styles.itemPriceInput]}
-                                  keyboardType="decimal-pad"
-                                  value={item.priceText}
-                                  onChangeText={(priceText) => setItemPriceText(item.key, priceText)}
-                                />
-                              </>
-                            ) : (
-                              <>
-                                <ThemedText
-                                  type="smallBold"
-                                  style={styles.itemNameText}
-                                  numberOfLines={1}>
-                                  {item.name}
-                                </ThemedText>
-                                <ThemedText type="smallBold">{item.priceText} €</ThemedText>
-                              </>
-                            )}
-
-                            <IconButton
-                              icon={isEditing ? 'check' : 'edit'}
-                              onPress={() => toggleEditing(item.key)}
-                              accessibilityLabel={
-                                isEditing ? 'Vahvista muokkaus' : `Muokkaa riviä: ${item.name}`
-                              }
-                            />
-                          </View>
-                          <View style={styles.itemFooterRow}>
-                            <ThemedText type="small" themeColor="textSecondary">
-                              Luokka: {categoryName}
-                            </ThemedText>
-                            <IconButton
-                              icon="delete"
-                              onPress={() => removeItem(item.key)}
-                              accessibilityLabel={`Poista rivi: ${item.name}`}
-                            />
-                          </View>
-                        </ThemedView>
+                        <ReceiptItemCard
+                          key={item.key}
+                          name={item.name}
+                          priceText={item.priceText}
+                          categoryName={categoryName}
+                          checked={item.checked}
+                          isEditing={editingKeys.has(item.key)}
+                          onToggleChecked={() => toggleItemChecked(item.key)}
+                          onToggleEditing={() => toggleEditing(item.key)}
+                          onChangeName={(name) => setItemName(item.key, name)}
+                          onChangePriceText={(priceText) => setItemPriceText(item.key, priceText)}
+                          onRemove={() => removeItem(item.key)}
+                        />
                       );
                     })}
                   </>
@@ -506,34 +458,5 @@ const styles = StyleSheet.create({
     width: '100%',
     aspectRatio: 3 / 4,
     borderRadius: Spacing.three,
-  },
-  selectAllRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  itemCard: {
-    borderRadius: Spacing.three,
-    padding: Spacing.three,
-    gap: Spacing.two,
-  },
-  itemHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  itemFooterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  itemNameText: {
-    flex: 1,
-  },
-  itemNameInput: {
-    flex: 1,
-  },
-  itemPriceInput: {
-    width: 80,
   },
 });
