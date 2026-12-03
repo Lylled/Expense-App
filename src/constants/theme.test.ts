@@ -17,6 +17,7 @@ describe.each(['light', 'dark'] as const)('%s palette', (scheme) => {
     ['onPrimary', 'primary', BODY],
     ['onDanger', 'danger', BODY],
     ['primary', 'background', UI],
+    ['primary', 'primarySoft', BODY],
     ['danger', 'surface', BODY],
     ['success', 'successSoft', BODY],
     ['warning', 'warningSoft', BODY],
