@@ -1,1 +1,44 @@
 @AGENTS.md
+
+# Kuittikamu
+
+A Finnish-language expense-tracking app ("kuitti" = receipt, "kamu" = buddy). Targets Android (native, via a custom dev client) and web; iOS is not actively tested. Supabase is the only backend - there is no separate server you write and run yourself.
+
+## Architecture
+
+- **Routing**: `expo-router` file-based routing under `src/app`. `(auth)` and `(tabs)` are route groups; `src/app/_layout.tsx` guards between them based on `useAuth()`'s session (see `src/hooks/use-auth.tsx`). Everything outside the two groups (`receipt-scan`, `budgets`, `category-expenses`, `settings-*`, `feedback`) is a modal pushed on top of the tabs stack.
+- **Tabs are defined TWICE, on purpose**: `src/components/app-tabs.tsx` uses `expo-router/unstable-native-tabs` (native Android/iOS only - this API does not meaningfully render on web), and `src/components/app-tabs.web.tsx` is a separate, hand-rolled implementation using `expo-router/ui`'s `Tabs`/`TabList`/`TabTrigger` for the web build. **Adding, removing or relabeling a tab means editing both files** - this has already caused one real bug (a new tab working on native but silently missing on web) in this project.
+- **Layers**: `src/app` (screens/routes) -> `src/components` (presentational + a few screen-specific pieces) -> `src/lib` (all business logic and every Supabase call) -> `src/hooks` (cross-cutting state: auth, theme). Screens should not call `supabase` directly for anything that already has a `src/lib` helper; add one instead of inlining a query a second time.
+- **Database**: Postgres via Supabase, migrations as plain numbered `.sql` files in `supabase/sql/` (001, 002, ... - there is no Supabase CLI/project access from this environment, so migrations are written by hand and the user runs them manually in the Supabase SQL editor; tell them when a new one needs running). **Row Level Security is the actual access-control boundary**, not the app's UI - every table has RLS policies, and a shared/multi-user feature (category sharing) is enforced by a `has_category_access()` function used in policies, not by client-side filtering alone.
+- **`src/lib/database.types.ts` is hand-written**, not generated (no CLI access). Keep it in sync by hand whenever a migration changes a table's shape - it's intentionally shaped exactly like real Supabase codegen output (Row/Insert/Update/Relationships per table) so it's a drop-in replacement if real codegen is ever wired up.
+- **Edge Functions** (`supabase/functions/*/index.ts`, Deno): `parse-receipt` (Gemini vision, reads a receipt photo), `chat-assistant` (Anthropic Claude, the "Kari" AI assistant), `send-category-invite` (Resend, emails a category-share invite), `delete-account`. Each is a single self-contained file meant to be pasted directly into the Supabase Dashboard's edge function editor - **no shared imports between them**, by established convention; copy boilerplate (CORS headers, `jsonResponse` helper, `Deno.serve` structure) rather than extracting a shared module. Each function's own top-of-file comment documents which secret(s) it needs and the deploy command.
+- Most edge functions that touch the database build their Supabase client with the **caller's own forwarded JWT** (anon key + `Authorization` header), not the service-role key, so normal RLS applies with no extra access-control code. `send-category-invite` is the one deliberate exception (needs to look up another user's data to send an invite) and uses the service-role key for that specific, narrow reason.
+
+## Technologies
+
+- Expo SDK 57 (see `AGENTS.md` - the API has changed from what you may remember; check https://docs.expo.dev/versions/v57.0.0/ before writing Expo-specific code), React Native 0.86, React 19, TypeScript (strict).
+- `expo-router` (including `unstable-native-tabs` and `expo-router/ui`), `react-native-reanimated`, `react-native-svg` (chat assistant's charts + the Google logo asset), `expo-image`, `expo-local-authentication` + `expo-secure-store` (app lock), `expo-file-system` + `expo-media-library` (receipt photo storage).
+- Supabase: Postgres + RLS, Auth (email/password + Google OAuth, PKCE flow), Storage is not used (receipt photos are either device-local or app-sandboxed, never uploaded), Edge Functions.
+- Gemini (`parse-receipt`) and Anthropic Claude (`chat-assistant`) as the two external AI APIs, both called only from edge functions - API keys never reach the client.
+- Jest + `jest-expo` for unit tests (`src/lib/*.test.ts` - pure logic only, no component/integration tests exist). ESLint (`eslint-config-expo`), React Compiler is enabled.
+
+## Coding conventions
+
+- **UI text is Finnish; code, identifiers and comments are English.**
+- Theming goes through `ThemedText`/`ThemedView` (`src/components/themed-*.tsx`) and the tokens in `src/constants/theme.ts` (`Colors`, `Spacing`, `PillButtonStyle`/`PillButtonDisabledStyle`, `TextFieldStyle`, etc.) - don't hand-roll a color or spacing value that already has a token, and don't inline a button style that `PillButtonStyle` already covers.
+- Before adding a helper, check `src/lib/categories.ts`, `src/lib/expenses.ts`, `src/lib/budgets.ts`, `src/lib/period.ts`, `src/lib/summary.ts` - small cross-screen helpers (e.g. `categoryDisplayName`, `pickableCategories`, `isExpenseVisibleForArchiving`, `formatAmount`) already exist and are meant to be reused rather than re-derived per screen.
+- **Postgrest column omission is not `null`**: if a column doesn't exist yet on the live table (e.g. a migration hasn't been run), `select('*')` silently omits that key from the response (`undefined`), not `null`. Use a falsy check (`!!value`) on such fields, never a strict `=== null`/`!== null` check, or you'll get a false positive against the live database that `tsc`/tests can't catch.
+- **A PARTIAL unique index cannot be an `ON CONFLICT` inference target for a simple-column-list `.upsert()`** unless the `WHERE` clause is repeated in the conflict target, which `supabase-js` can't express - this has bitten this project once already (migration 015 fixed it by dropping the `WHERE`, since Postgres never treats two NULLs as equal in a unique index anyway, so the partial index wasn't adding real protection).
+- The project maintains a **zero-ESLint-warning standard** - fix a newly introduced warning rather than accepting it, including React Compiler's `react-hooks/*` rules (e.g. don't mutate a `let` declared in render scope; build a derived array with `.reduce`/`.map` instead).
+- Anything that writes data on the AI assistant's behalf follows a **propose-then-confirm** pattern: a tool only validates and echoes its input back (never calls `.insert()`/`.upsert()` itself), the app renders a confirm/cancel card, and only the user's own tap performs the real write through the same `src/lib` helper (`addExpense`, `setBudget`) every other screen already uses. Don't shortcut this for a "convenience" write path - it's the actual security control, not just UX.
+
+## Build & test commands
+
+- `npm run typecheck` - `tsc --noEmit`
+- `npm run lint` - `expo lint` (must stay at zero warnings)
+- `npm test` - `jest` (unit tests for `src/lib/*` only)
+- `npm run web` - `expo start --web` (fastest way to manually verify a UI change; Playwright can drive it headlessly)
+- `npm run android` - `expo run:android` (full native rebuild; required after adding/removing a native dependency such as `react-native-svg`, not just a JS change)
+- `npm run reset-project` - do not run this; it resets the template to a blank starter app
+
+Run `typecheck`, `lint` and `test` after any non-trivial change, before considering it done.
