@@ -24,6 +24,7 @@ import {
 import { formatAmount, todayAsIsoDate, type ExpenseWithCategory } from '@/lib/expenses';
 import { fetchDisplayNames } from '@/lib/profile';
 import { supabase } from '@/lib/supabase';
+import { useTheme } from '@/hooks/use-theme';
 
 type SelectionMode = 'move' | 'delete' | null;
 
@@ -32,6 +33,7 @@ function pluralizeKulua(count: number): string {
 }
 
 export default function CategoryExpensesScreen() {
+  const theme = useTheme();
   const { categoryId, categoryName } = useLocalSearchParams<{
     categoryId: string;
     categoryName: string;
@@ -266,8 +268,8 @@ export default function CategoryExpensesScreen() {
 
           {selectionMode === 'delete' && selectedIds.size > 0 && (
             <Pressable onPress={confirmDeleteSelected}>
-              <View style={[styles.actionButton, styles.deleteButton]}>
-                <ThemedText type="smallBold" style={styles.actionButtonText}>
+              <View style={[[styles.actionButton, { backgroundColor: theme.primary }], [styles.deleteButton, { backgroundColor: theme.danger }]]}>
+                <ThemedText type="smallBold" style={[styles.actionButtonText, { color: theme.onPrimary }]}>
                   Poista valitut ({selectedIds.size})
                 </ThemedText>
               </View>
@@ -333,15 +335,14 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     alignSelf: 'center',
-    backgroundColor: '#208AEF',
     paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.two,
     borderRadius: Spacing.two,
   },
   deleteButton: {
-    backgroundColor: '#D7342E',
+
   },
   actionButtonText: {
-    color: '#ffffff',
+
   },
 });

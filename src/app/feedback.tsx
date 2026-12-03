@@ -5,10 +5,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 const FEEDBACK_EMAIL = 'liinamaalyydi@gmail.com';
 
 export default function FeedbackScreen() {
+  const theme = useTheme();
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
@@ -27,9 +29,9 @@ export default function FeedbackScreen() {
               yhteyttä sähköpostitse - jokainen viesti luetaan.
             </ThemedText>
             <Pressable
-              style={styles.emailButton}
+              style={[styles.emailButton, { backgroundColor: theme.primary }]}
               onPress={() => Linking.openURL(`mailto:${FEEDBACK_EMAIL}`)}>
-              <ThemedText type="smallBold" style={styles.emailButtonText}>
+              <ThemedText type="smallBold" style={[styles.emailButtonText, { color: theme.onPrimary }]}>
                 {FEEDBACK_EMAIL}
               </ThemedText>
             </Pressable>
@@ -71,12 +73,12 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
   },
   emailButton: {
-    backgroundColor: '#208AEF',
+
     paddingVertical: Spacing.two,
     borderRadius: Spacing.five,
     alignItems: 'center',
   },
   emailButtonText: {
-    color: '#ffffff',
+
   },
 });

@@ -35,7 +35,7 @@ Light / dark. Values come from the approved mockup; the builder may nudge a valu
 | `border` (new) | `#E1E6E1` | `#222925` | hairlines, card borders |
 | `text` | `#1E2421` | `#E8ECE9` | primary text |
 | `textSecondary` | `#5C665F` | `#97A29B` | secondary text |
-| `textTertiary` (new) | `#88918B` | `#6F7A73` | placeholders, disabled (replaces `#8A8A8E`) |
+| `textTertiary` (new) | `#88918B` | `#7E8982` | placeholders, disabled (replaces `#8A8A8E`) |
 | `primary` (new) | `#1F4D3F` | `#86BFA4` | buttons, links, active states, bars |
 | `onPrimary` (new) | `#FFFFFF` | `#0F1311` | text/icons on `primary` |
 | `primarySoft` (new) | `#DCE7E0` | `#1E3128` | tinted fills, active tab indicator |
@@ -44,7 +44,7 @@ Light / dark. Values come from the approved mockup; the builder may nudge a valu
 | `onDanger` (new) | `#FFFFFF` | `#0F1311` | text on `danger` |
 | `success` / `successSoft` (new) | `#2F6B4F` / `#E0EDE5` | `#8FC9A8` / `#1B2E24` | on-track states |
 | `warning` / `warningSoft` (new) | `#8A6220` / `#F3EAD8` | `#D9B36E` / `#2E2617` | near-budget states |
-| `inputBackground` | `#FFFFFF` | `#232A26` | text inputs |
+| `inputBackground` | `#FFFFFF` | `#2D3530` | text inputs (dark: one step lighter than `backgroundElement`, so fields stand out from their form container) |
 
 Chart palette (for `chat/chart-view.tsx`, replacing its hardcoded six colors): six muted, distinguishable hues harmonized with the palette, spruce first, then sage, amber, slate blue, clay and plum. Exact values are the builder's call, checked for contrast against both `surface` colors.
 

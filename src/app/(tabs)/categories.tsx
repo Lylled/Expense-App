@@ -77,14 +77,14 @@ function InlineCategoryForm({
       <TextInput
         style={[TextFieldStyle, inputColors(theme), styles.input]}
         placeholder={placeholder}
-        placeholderTextColor="#8A8A8E"
+        placeholderTextColor={theme.textTertiary}
         value={value}
         onChangeText={onChangeText}
         onSubmitEditing={onSubmit}
         autoFocus={autoFocus}
       />
-      <Pressable style={styles.addButton} onPress={onSubmit}>
-        <ThemedText type="smallBold" style={styles.addButtonText}>
+      <Pressable style={[styles.addButton, { backgroundColor: theme.primary }]} onPress={onSubmit}>
+        <ThemedText type="smallBold" style={[styles.addButtonText, { color: theme.onPrimary }]}>
           {submitLabel}
         </ThemedText>
       </Pressable>
@@ -771,7 +771,7 @@ export default function CategoriesScreen() {
                 </ThemedText>
               }
               renderItem={({ item: invite }) => (
-                <View style={styles.shareInviteRow}>
+                <View style={[styles.shareInviteRow, { borderBottomColor: theme.border }]}>
                   <View style={styles.shareInviteInfo}>
                     <ThemedText type="small">{invite.invited_email}</ThemedText>
                     <ThemedText type="small" themeColor="textSecondary">
@@ -793,15 +793,15 @@ export default function CategoriesScreen() {
               <TextInput
                 style={[TextFieldStyle, inputColors(theme), styles.input]}
                 placeholder="Sähköposti"
-                placeholderTextColor="#8A8A8E"
+                placeholderTextColor={theme.textTertiary}
                 autoCapitalize="none"
                 keyboardType="email-address"
                 value={shareEmail}
                 onChangeText={setShareEmail}
                 onSubmitEditing={confirmSendInvite}
               />
-              <Pressable style={styles.addButton} onPress={confirmSendInvite}>
-                <ThemedText type="smallBold" style={styles.addButtonText}>
+              <Pressable style={[styles.addButton, { backgroundColor: theme.primary }]} onPress={confirmSendInvite}>
+                <ThemedText type="smallBold" style={[styles.addButtonText, { color: theme.onPrimary }]}>
                   Kutsu
                 </ThemedText>
               </Pressable>
@@ -843,8 +843,8 @@ export default function CategoriesScreen() {
                 <ThemedText type="small">{isoDateToFinnish(archiveFromDate)}</ThemedText>
               </View>
             </Pressable>
-            <Pressable style={styles.addButton} onPress={() => handleArchive(archiveFromDate)}>
-              <ThemedText type="smallBold" style={styles.addButtonText}>
+            <Pressable style={[styles.addButton, { backgroundColor: theme.primary }]} onPress={() => handleArchive(archiveFromDate)}>
+              <ThemedText type="smallBold" style={[styles.addButtonText, { color: theme.onPrimary }]}>
                 Arkistoi tästä päivästä alkaen
               </ThemedText>
             </Pressable>
@@ -902,14 +902,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   addButton: {
-    backgroundColor: '#208AEF',
+
     paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.two,
     justifyContent: 'center',
     borderRadius: Spacing.two,
   },
   addButtonText: {
-    color: '#ffffff',
+
   },
   // Full width (not centered) so the FlatList measures its web scrollbar
   // against the real viewport edge; alignSelf/maxWidth below centers the
@@ -976,7 +976,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: Spacing.two,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#8A8A8E',
   },
   shareInviteInfo: {
     flex: 1,

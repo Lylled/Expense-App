@@ -2,15 +2,17 @@ import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 export function AuthDivider() {
+  const theme = useTheme();
   return (
     <View style={styles.row}>
-      <View style={styles.line} />
+      <View style={[styles.line, { backgroundColor: theme.border }]} />
       <ThemedText type="small" themeColor="textSecondary">
         tai
       </ThemedText>
-      <View style={styles.line} />
+      <View style={[styles.line, { backgroundColor: theme.border }]} />
     </View>
   );
 }
@@ -24,6 +26,5 @@ const styles = StyleSheet.create({
   line: {
     flex: 1,
     height: StyleSheet.hairlineWidth,
-    backgroundColor: '#8A8A8E',
   },
 });

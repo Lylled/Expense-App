@@ -26,8 +26,10 @@ import {
   type SavedReceiptPhoto,
 } from '@/lib/receipt-storage';
 import { supabase } from '@/lib/supabase';
+import { useTheme } from '@/hooks/use-theme';
 
 export default function SettingsReceiptsScreen() {
+  const theme = useTheme();
   const [receiptStorageMode, setReceiptStorageMode] = usePersistedChoice(
     RECEIPT_STORAGE_STORAGE_KEY,
     RECEIPT_STORAGE_MODES,
@@ -142,9 +144,9 @@ export default function SettingsReceiptsScreen() {
                   </Pressable>
                   <Pressable
                     onPress={() => confirmDeletePhoto(photo.uri)}
-                    style={styles.photoDeleteButton}
+                    style={[styles.photoDeleteButton, { backgroundColor: theme.danger }]}
                     hitSlop={Spacing.two}>
-                    <ThemedText type="small" style={styles.photoDeleteText}>
+                    <ThemedText type="small" style={[styles.photoDeleteText, { color: theme.onDanger }]}>
                       ✕
                     </ThemedText>
                   </Pressable>
@@ -208,11 +210,10 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#D64545',
     alignItems: 'center',
     justifyContent: 'center',
   },
   photoDeleteText: {
-    color: '#ffffff',
+
   },
 });

@@ -30,7 +30,7 @@ export function SelectDropdown({ options, selectedValue, onSelect }: SelectDropd
   return (
     <Pressable onPress={openMenu} style={[styles.trigger, { backgroundColor: theme.inputBackground }]}>
       <ThemedText type="small">{label}</ThemedText>
-      <ThemedText type="small" style={styles.chevron}>
+      <ThemedText type="small" themeColor="textTertiary">
         ⌄
       </ThemedText>
     </Pressable>

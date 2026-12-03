@@ -425,7 +425,7 @@ export default function ExpensesScreen() {
             <TextInput
               style={[TextFieldStyle, inputColors(theme)]}
               placeholder="Summa (€)"
-              placeholderTextColor="#8A8A8E"
+              placeholderTextColor={theme.textTertiary}
               keyboardType="decimal-pad"
               value={amount}
               onChangeText={setAmount}
@@ -434,7 +434,7 @@ export default function ExpensesScreen() {
             <TextInput
               style={[TextFieldStyle, inputColors(theme)]}
               placeholder="Kuvaus (valinnainen)"
-              placeholderTextColor="#8A8A8E"
+              placeholderTextColor={theme.textTertiary}
               value={description}
               onChangeText={setDescription}
               onSubmitEditing={handleSubmit}

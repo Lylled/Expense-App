@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { PillButtonDisabledStyle, PillButtonStyle, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 type ActionConfirmCardProps = {
   description: string;
@@ -19,6 +20,7 @@ type CardState = 'pending' | 'confirming' | 'done' | 'dismissed';
  * already uses (see chat.tsx). This is the actual security control, not
  * just UX: the AI's tools never touch the database themselves. */
 export function ActionConfirmCard({ description, onConfirm }: ActionConfirmCardProps) {
+  const theme = useTheme();
   const [state, setState] = useState<CardState>('pending');
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -56,19 +58,19 @@ export function ActionConfirmCard({ description, onConfirm }: ActionConfirmCardP
       {!!errorMessage && <ThemedText type="small">{errorMessage}</ThemedText>}
       <View style={styles.buttonRow}>
         <Pressable
-          style={[styles.button, styles.confirmButton, state === 'confirming' && styles.buttonDisabled]}
+          style={[styles.button, [styles.confirmButton, { backgroundColor: theme.primary }], state === 'confirming' && styles.buttonDisabled]}
           disabled={state === 'confirming'}
           onPress={handleConfirm}>
           {state === 'confirming' ? (
-            <ActivityIndicator color="#ffffff" />
+            <ActivityIndicator color={theme.onPrimary} />
           ) : (
-            <ThemedText type="smallBold" style={styles.confirmButtonText}>
+            <ThemedText type="smallBold" style={[styles.confirmButtonText, { color: theme.onPrimary }]}>
               Vahvista
             </ThemedText>
           )}
         </Pressable>
         <Pressable
-          style={[styles.button, styles.cancelButton, state === 'confirming' && styles.buttonDisabled]}
+          style={[styles.button, [styles.cancelButton, { borderColor: theme.textTertiary }], state === 'confirming' && styles.buttonDisabled]}
           disabled={state === 'confirming'}
           onPress={() => setState('dismissed')}>
           <ThemedText type="smallBold">Hylkää</ThemedText>
@@ -95,14 +97,13 @@ const styles = StyleSheet.create({
   },
   buttonDisabled: PillButtonDisabledStyle,
   confirmButton: {
-    backgroundColor: '#208AEF',
+
   },
   confirmButtonText: {
-    color: '#ffffff',
+
   },
   cancelButton: {
     backgroundColor: 'transparent',
     borderWidth: 1,
-    borderColor: '#8A8A8E',
   },
 });

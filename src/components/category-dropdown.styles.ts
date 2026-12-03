@@ -12,7 +12,4 @@ export const categoryDropdownStyles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
   },
-  chevron: {
-    color: '#8A8A8E',
-  },
 });

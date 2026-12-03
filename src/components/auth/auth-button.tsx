@@ -2,6 +2,7 @@ import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { PillButtonDisabledStyle, PillButtonStyle } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 type AuthButtonProps = {
   label: string;
@@ -11,15 +12,16 @@ type AuthButtonProps = {
 };
 
 export function AuthButton({ label, onPress, disabled, isSubmitting }: AuthButtonProps) {
+  const theme = useTheme();
   return (
     <Pressable
-      style={[styles.button, disabled && styles.buttonDisabled]}
+      style={[[styles.button, { backgroundColor: theme.primary }], disabled && styles.buttonDisabled]}
       onPress={onPress}
       disabled={disabled}>
       {isSubmitting ? (
-        <ActivityIndicator color="#ffffff" />
+        <ActivityIndicator color={theme.onPrimary} />
       ) : (
-        <ThemedText type="smallBold" style={styles.buttonText}>
+        <ThemedText type="smallBold" style={[styles.buttonText, { color: theme.onPrimary }]}>
           {label}
         </ThemedText>
       )}
@@ -30,10 +32,9 @@ export function AuthButton({ label, onPress, disabled, isSubmitting }: AuthButto
 const styles = StyleSheet.create({
   button: {
     ...PillButtonStyle,
-    backgroundColor: '#208AEF',
   },
   buttonDisabled: PillButtonDisabledStyle,
   buttonText: {
-    color: '#ffffff',
+
   },
 });

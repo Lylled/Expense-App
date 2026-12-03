@@ -297,14 +297,14 @@ export default function SummaryScreen() {
               <TextInput
                 style={[TextFieldStyle, inputColors(theme), styles.customDateInput]}
                 placeholder="Alku pp.kk.vvvv"
-                placeholderTextColor="#8A8A8E"
+                placeholderTextColor={theme.textTertiary}
                 value={customStartText}
                 onChangeText={setCustomStartText}
               />
               <TextInput
                 style={[TextFieldStyle, inputColors(theme), styles.customDateInput]}
                 placeholder="Loppu pp.kk.vvvv"
-                placeholderTextColor="#8A8A8E"
+                placeholderTextColor={theme.textTertiary}
                 value={customEndText}
                 onChangeText={setCustomEndText}
               />
@@ -372,12 +372,12 @@ export default function SummaryScreen() {
 
                       {budget ? (
                         <>
-                          <View style={styles.breakdownBarTrack}>
+                          <View style={[styles.breakdownBarTrack, { backgroundColor: theme.backgroundElement }]}>
                             <View
                               style={[
-                                styles.breakdownBarFill,
+                                [styles.breakdownBarFill, { backgroundColor: theme.primary }],
                                 { width: `${Math.min(budgetSpentPercentage ?? 0, 100)}%` },
-                                (budgetSpentPercentage ?? 0) > 100 && styles.budgetBarOverBudget,
+                                (budgetSpentPercentage ?? 0) > 100 && [styles.budgetBarOverBudget, { backgroundColor: theme.danger }],
                               ]}
                             />
                           </View>
@@ -427,8 +427,8 @@ export default function SummaryScreen() {
                             {formatAmount(row.amount)} ({row.percentage.toFixed(0)} %)
                           </ThemedText>
                         </View>
-                        <View style={styles.breakdownBarTrack}>
-                          <View style={[styles.breakdownBarFill, { width: `${row.percentage}%` }]} />
+                        <View style={[styles.breakdownBarTrack, { backgroundColor: theme.backgroundElement }]}>
+                          <View style={[[styles.breakdownBarFill, { backgroundColor: theme.primary }], { width: `${row.percentage}%` }]} />
                         </View>
                       </>
                     );
@@ -567,13 +567,11 @@ const styles = StyleSheet.create({
   breakdownBarTrack: {
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#8A8A8E33',
     overflow: 'hidden',
   },
   breakdownBarFill: {
     height: '100%',
     borderRadius: 3,
-    backgroundColor: '#208AEF',
   },
   budgetCard: {
     borderRadius: Spacing.three,
@@ -581,6 +579,6 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   budgetBarOverBudget: {
-    backgroundColor: '#D64545',
+
   },
 });

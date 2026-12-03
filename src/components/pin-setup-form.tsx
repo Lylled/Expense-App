@@ -39,7 +39,7 @@ export function PinSetupForm({ onSave, onCancel, saveLabel = 'Tallenna' }: PinSe
       <TextInput
         style={[TextFieldStyle, inputColors(theme)]}
         placeholder="Uusi PIN (4-6 numeroa)"
-        placeholderTextColor="#8A8A8E"
+        placeholderTextColor={theme.textTertiary}
         keyboardType="number-pad"
         secureTextEntry
         value={newPin}
@@ -49,7 +49,7 @@ export function PinSetupForm({ onSave, onCancel, saveLabel = 'Tallenna' }: PinSe
       <TextInput
         style={[TextFieldStyle, inputColors(theme)]}
         placeholder="Vahvista PIN"
-        placeholderTextColor="#8A8A8E"
+        placeholderTextColor={theme.textTertiary}
         keyboardType="number-pad"
         secureTextEntry
         value={confirmPin}

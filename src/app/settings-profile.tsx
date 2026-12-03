@@ -93,17 +93,17 @@ export default function SettingsProfileScreen() {
             <TextInput
               style={[TextFieldStyle, inputColors(theme)]}
               placeholder="Nimi"
-              placeholderTextColor="#8A8A8E"
+              placeholderTextColor={theme.textTertiary}
               value={displayName}
               onChangeText={setDisplayName}
               onSubmitEditing={handleSaveName}
             />
             {nameMessage !== '' && <ThemedText type="small">{nameMessage}</ThemedText>}
             <Pressable
-              style={[styles.button, styles.saveButton]}
+              style={[styles.button, [styles.saveButton, { backgroundColor: theme.primary }]]}
               onPress={handleSaveName}
               disabled={isSavingName}>
-              <ThemedText type="smallBold" style={styles.saveButtonText}>
+              <ThemedText type="smallBold" style={[styles.saveButtonText, { color: theme.onPrimary }]}>
                 {isSavingName ? 'Tallennetaan…' : 'Tallenna'}
               </ThemedText>
             </Pressable>
@@ -116,10 +116,10 @@ export default function SettingsProfileScreen() {
             </ThemedText>
             {deleteMessage !== '' && <ThemedText type="small">{deleteMessage}</ThemedText>}
             <Pressable
-              style={[styles.button, styles.destructiveButton]}
+              style={[styles.button, [styles.destructiveButton, { backgroundColor: theme.danger }]]}
               onPress={confirmDeleteAccount}
               disabled={isDeleting}>
-              <ThemedText type="smallBold" style={styles.destructiveButtonText}>
+              <ThemedText type="smallBold" style={[styles.destructiveButtonText, { color: theme.onDanger }]}>
                 {isDeleting ? 'Poistetaan…' : 'Poista profiili'}
               </ThemedText>
             </Pressable>
@@ -167,15 +167,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   destructiveButton: {
-    backgroundColor: '#D64545',
+
   },
   destructiveButtonText: {
-    color: '#ffffff',
+
   },
   saveButton: {
-    backgroundColor: '#208AEF',
+
   },
   saveButtonText: {
-    color: '#ffffff',
+
   },
 });

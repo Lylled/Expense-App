@@ -219,10 +219,10 @@ export default function ChatScreen() {
               multiline
             />
             <Pressable
-              style={[styles.sendButton, (!inputText.trim() || isSending) && styles.sendButtonDisabled]}
+              style={[[styles.sendButton, { backgroundColor: theme.primary }], (!inputText.trim() || isSending) && styles.sendButtonDisabled]}
               disabled={!inputText.trim() || isSending}
               onPress={handleSend}>
-              <ThemedText type="smallBold" style={styles.sendButtonText}>
+              <ThemedText type="smallBold" style={[styles.sendButtonText, { color: theme.onPrimary }]}>
                 Lähetä
               </ThemedText>
             </Pressable>
@@ -285,12 +285,11 @@ const styles = StyleSheet.create({
   },
   sendButton: {
     ...PillButtonStyle,
-    backgroundColor: '#208AEF',
     paddingHorizontal: Spacing.four,
     justifyContent: 'center',
   },
   sendButtonDisabled: PillButtonDisabledStyle,
   sendButtonText: {
-    color: '#ffffff',
+
   },
 });

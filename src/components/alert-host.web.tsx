@@ -4,8 +4,10 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { dismissAlert, useAlertState, type AlertButton } from '@/lib/alert-store';
+import { useTheme } from '@/hooks/use-theme';
 
 export function AlertHost() {
+  const theme = useTheme();
   const state = useAlertState();
 
   if (!state) return null;
@@ -37,7 +39,7 @@ export function AlertHost() {
                 <ThemedText
                   type="smallBold"
                   themeColor={button.style === 'cancel' ? 'textSecondary' : 'text'}
-                  style={button.style === 'destructive' && styles.destructiveText}>
+                  style={button.style === 'destructive' && [styles.destructiveText, { color: theme.danger }]}>
                   {button.text}
                 </ThemedText>
               </Pressable>
@@ -79,6 +81,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   destructiveText: {
-    color: '#D64545',
+
   },
 });

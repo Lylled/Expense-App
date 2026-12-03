@@ -24,7 +24,7 @@ export function SelectDropdown({ options, selectedValue, onSelect }: SelectDropd
             onPress={() => setIsOpen(true)}
             style={[styles.trigger, { backgroundColor: theme.inputBackground }]}>
             <ThemedText type="small">{label}</ThemedText>
-            <ThemedText type="small" style={styles.chevron}>
+            <ThemedText type="small" themeColor="textTertiary">
               ⌄
             </ThemedText>
           </Pressable>

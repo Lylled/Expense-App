@@ -356,7 +356,7 @@ export default function ReceiptScanScreen() {
                 <TextInput
                   style={[TextFieldStyle, inputColors(theme)]}
                   placeholder="pp.kk.vvvv"
-                  placeholderTextColor="#8A8A8E"
+                  placeholderTextColor={theme.textTertiary}
                   value={dateText}
                   onChangeText={setDateText}
                 />
@@ -453,10 +453,10 @@ export default function ReceiptScanScreen() {
                 )}
 
                 <Pressable
-                  style={[styles.button, styles.saveButton]}
+                  style={[styles.button, [styles.saveButton, { backgroundColor: theme.primary }]]}
                   onPress={handleSave}
                   disabled={status === 'saving'}>
-                  <ThemedText type="smallBold" style={styles.saveButtonText}>
+                  <ThemedText type="smallBold" style={[styles.saveButtonText, { color: theme.onPrimary }]}>
                     {status === 'saving' ? 'Tallennetaan…' : 'Tallenna menot'}
                   </ThemedText>
                 </Pressable>
@@ -507,11 +507,11 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.five,
   },
   saveButton: {
-    backgroundColor: '#208AEF',
+
     alignItems: 'center',
   },
   saveButtonText: {
-    color: '#ffffff',
+
   },
   resultScroll: {
     gap: Spacing.three,

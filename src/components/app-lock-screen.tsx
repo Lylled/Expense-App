@@ -73,7 +73,7 @@ export function AppLockScreen({
         <TextInput
           style={[TextFieldStyle, inputColors(theme), styles.pinInput]}
           placeholder="PIN-koodi"
-          placeholderTextColor="#8A8A8E"
+          placeholderTextColor={theme.textTertiary}
           keyboardType="number-pad"
           secureTextEntry
           value={pin}

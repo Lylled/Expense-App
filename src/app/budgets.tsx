@@ -239,7 +239,7 @@ export default function BudgetsScreen() {
             <TextInput
               style={[TextFieldStyle, inputColors(theme)]}
               placeholder="Summa (€)"
-              placeholderTextColor="#8A8A8E"
+              placeholderTextColor={theme.textTertiary}
               keyboardType="decimal-pad"
               value={formAmountText}
               onChangeText={setFormAmountText}
@@ -249,8 +249,8 @@ export default function BudgetsScreen() {
             {formMessage !== '' && <ThemedText type="small">{formMessage}</ThemedText>}
 
             <View style={styles.formActions}>
-              <Pressable style={styles.saveButton} onPress={handleSubmit} disabled={isSaving}>
-                <ThemedText type="smallBold" style={styles.saveButtonText}>
+              <Pressable style={[styles.saveButton, { backgroundColor: theme.primary }]} onPress={handleSubmit} disabled={isSaving}>
+                <ThemedText type="smallBold" style={[styles.saveButtonText, { color: theme.onPrimary }]}>
                   {isSaving ? 'Tallennetaan…' : editingId ? 'Tallenna muutokset' : 'Lisää budjetti'}
                 </ThemedText>
               </Pressable>
@@ -352,13 +352,12 @@ const styles = StyleSheet.create({
   },
   saveButton: {
     flex: 1,
-    backgroundColor: '#208AEF',
     paddingVertical: Spacing.three,
     borderRadius: Spacing.five,
     alignItems: 'center',
   },
   saveButtonText: {
-    color: '#ffffff',
+
   },
   section: {
     gap: Spacing.two,

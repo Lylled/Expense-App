@@ -141,7 +141,7 @@ export function CategorySearchPicker({
         onPress={() => setIsOpen(true)}
         style={[triggerStyles.trigger, { backgroundColor: theme.inputBackground }]}>
         <ThemedText type="small">{label}</ThemedText>
-        <ThemedText type="small" style={triggerStyles.chevron}>
+        <ThemedText type="small" themeColor="textTertiary">
           ⌄
         </ThemedText>
       </Pressable>
@@ -153,7 +153,7 @@ export function CategorySearchPicker({
           <TextInput
             style={[TextFieldStyle, inputColors(theme)]}
             placeholder="Etsi luokka…"
-            placeholderTextColor="#8A8A8E"
+            placeholderTextColor={theme.textTertiary}
             value={query}
             onChangeText={setQuery}
             autoFocus
@@ -168,7 +168,7 @@ export function CategorySearchPicker({
               </ThemedText>
             }
             renderItem={({ item: row }) => (
-              <Pressable onPress={() => handleRowPress(row)} style={styles.optionRow}>
+              <Pressable onPress={() => handleRowPress(row)} style={[styles.optionRow, { borderBottomColor: theme.border }]}>
                 <ThemedText type="small">
                   {row.kind === 'back' ? '← Takaisin' : row.label}
                 </ThemedText>
@@ -210,7 +210,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: Spacing.three,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#8A8A8E',
   },
   closeButton: {
     alignItems: 'center',

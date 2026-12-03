@@ -181,9 +181,9 @@ export default function SettingsSecurityScreen() {
               </Pressable>
 
               <Pressable
-                style={[styles.button, styles.destructiveButton]}
+                style={[styles.button, [styles.destructiveButton, { backgroundColor: theme.danger }]]}
                 onPress={() => requestAuthFor('disable')}>
-                <ThemedText type="smallBold" style={styles.destructiveButtonText}>
+                <ThemedText type="smallBold" style={[styles.destructiveButtonText, { color: theme.onDanger }]}>
                   Poista lukitus käytöstä
                 </ThemedText>
               </Pressable>
@@ -205,7 +205,7 @@ export default function SettingsSecurityScreen() {
               <TextInput
                 style={[TextFieldStyle, inputColors(theme)]}
                 placeholder="PIN-koodi"
-                placeholderTextColor="#8A8A8E"
+                placeholderTextColor={theme.textTertiary}
                 keyboardType="number-pad"
                 secureTextEntry
                 value={authPin}
@@ -219,14 +219,14 @@ export default function SettingsSecurityScreen() {
                   style={[
                     styles.button,
                     pendingAction === 'disable'
-                      ? styles.destructiveButton
+                      ? [styles.destructiveButton, { backgroundColor: theme.danger }]
                       : { backgroundColor: theme.backgroundSelected },
                   ]}
                   onPress={handleAuthWithPin}
                   disabled={isVerifying || !authPin}>
                   <ThemedText
                     type="smallBold"
-                    style={pendingAction === 'disable' ? styles.destructiveButtonText : undefined}>
+                    style={pendingAction === 'disable' ? [styles.destructiveButtonText, { color: theme.onDanger }] : undefined}>
                     {isVerifying ? 'Tarkistetaan…' : 'Vahvista'}
                   </ThemedText>
                 </Pressable>
@@ -297,10 +297,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   destructiveButton: {
-    backgroundColor: '#D64545',
+
   },
   destructiveButtonText: {
-    color: '#ffffff',
+
   },
   formActions: {
     flexDirection: 'row',

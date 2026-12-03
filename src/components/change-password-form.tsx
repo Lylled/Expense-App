@@ -74,7 +74,7 @@ export function ChangePasswordForm() {
       <TextInput
         style={[TextFieldStyle, inputColors(theme)]}
         placeholder="Nykyinen salasana"
-        placeholderTextColor="#8A8A8E"
+        placeholderTextColor={theme.textTertiary}
         secureTextEntry
         value={currentPassword}
         onChangeText={setCurrentPassword}
@@ -83,7 +83,7 @@ export function ChangePasswordForm() {
       <TextInput
         style={[TextFieldStyle, inputColors(theme)]}
         placeholder="Uusi salasana"
-        placeholderTextColor="#8A8A8E"
+        placeholderTextColor={theme.textTertiary}
         secureTextEntry
         value={newPassword}
         onChangeText={setNewPassword}
@@ -92,7 +92,7 @@ export function ChangePasswordForm() {
       <TextInput
         style={[TextFieldStyle, inputColors(theme)]}
         placeholder="Vahvista uusi salasana"
-        placeholderTextColor="#8A8A8E"
+        placeholderTextColor={theme.textTertiary}
         secureTextEntry
         value={confirmPassword}
         onChangeText={setConfirmPassword}
