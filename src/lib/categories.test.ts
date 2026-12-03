@@ -1,4 +1,5 @@
 import {
+  archivedRowLabel,
   categoryDisplayName,
   decorateWithOwnerNames,
   describeCategoryError,
@@ -114,5 +115,24 @@ describe('describeCategoryError', () => {
     expect(describeCategoryError({ code: '42501', message: 'permission denied' }, false)).toBe(
       'permission denied'
     );
+  });
+});
+
+describe('archivedRowLabel', () => {
+  const parent = makeCategory({ id: 'koti', name: 'KOTI' });
+  const child = makeCategory({ id: 'ruoka', name: 'Ruoka', parent_id: 'koti' });
+
+  it('is just the name for a top-level category', () => {
+    expect(archivedRowLabel(parent, [parent, child])).toBe('KOTI');
+  });
+
+  it('prefixes a subcategory with its parent, archived or not', () => {
+    expect(archivedRowLabel(child, [parent, child])).toBe('KOTI › Ruoka');
+    const archivedParent = { ...parent, archived_at: '2026-02-01T00:00:00Z' };
+    expect(archivedRowLabel(child, [archivedParent, child])).toBe('KOTI › Ruoka');
+  });
+
+  it('falls back to the name when the parent is not in the list', () => {
+    expect(archivedRowLabel(child, [child])).toBe('Ruoka');
   });
 });

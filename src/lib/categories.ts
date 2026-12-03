@@ -164,3 +164,13 @@ export async function unarchiveCategory(categoryId: string): Promise<string | nu
     .eq('id', categoryId);
   return error?.message ?? null;
 }
+
+/** A category's label in Luokat's archived section, which isn't grouped by
+ * parent (an archived subcategory's parent may still be active, so it has
+ * no top-level entry to sit under there): "Parent › Child" for a
+ * subcategory, looked up in the full list whatever the parent's own state. */
+export function archivedRowLabel(category: Category, allCategories: Category[]): string {
+  if (!category.parent_id) return category.name;
+  const parent = allCategories.find((candidate) => candidate.id === category.parent_id);
+  return parent ? `${parent.name} › ${category.name}` : category.name;
+}

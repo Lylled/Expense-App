@@ -1,50 +1,26 @@
-import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button } from '@/components/button';
-import { CategoryActionMenu } from '@/components/category-action-menu';
-import { DatePickerModal } from '@/components/date-picker-modal';
+import { ArchiveCategoryModal } from '@/components/categories/archive-category-modal';
+import { CategoryRow, InlineCategoryForm, categoryRowStyles } from '@/components/categories/category-row';
+import { ShareCategoryModal } from '@/components/categories/share-category-modal';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Icon } from '@/components/icon';
-import { IconButton } from '@/components/icon-button';
-import {
-  BottomTabInset,
-  PageGutter,
-  PageMaxWidth,
-  Spacing,
-  TextFieldStyle,
-  inputColors,
-} from '@/constants/theme';
+import { BottomTabInset, PageGutter, PageMaxWidth, Spacing } from '@/constants/theme';
 import { useOwnerNames } from '@/hooks/use-owner-names';
 import { useAuth } from '@/hooks/use-auth';
-import { useTheme } from '@/hooks/use-theme';
 import { useWideLayout } from '@/hooks/use-wide-layout';
 import { alert } from '@/lib/alert';
 import {
-  fetchInvitesForCategory,
   fetchMyAcceptedInvites,
   fetchMyPendingInvites,
-  inviteToCategory,
-  normalizeInviteEmail,
   respondToInvite,
-  revokeInvite,
   type CategoryInvite,
 } from '@/lib/category-invites';
 import {
-  archiveCategory,
+  archivedRowLabel,
   decorateWithOwnerNames,
   createCategory,
   fetchCategories,
@@ -55,167 +31,11 @@ import {
   unarchiveCategory,
   type Category,
 } from '@/lib/categories';
-import { isoDateToFinnish, todayAsIsoDate } from '@/lib/expenses';
+import { isoDateToFinnish } from '@/lib/expenses';
 import { fetchDisplayNames } from '@/lib/profile';
-
-type InlineCategoryFormProps = {
-  value: string;
-  onChangeText: (text: string) => void;
-  onSubmit: () => void;
-  placeholder?: string;
-  submitLabel?: string;
-  onCancel?: () => void;
-  autoFocus?: boolean;
-};
-
-function InlineCategoryForm({
-  value,
-  onChangeText,
-  onSubmit,
-  placeholder,
-  submitLabel = 'Lisää',
-  onCancel,
-  autoFocus,
-}: InlineCategoryFormProps) {
-  const theme = useTheme();
-
-  return (
-    <View style={styles.addRow}>
-      <TextInput
-        style={[TextFieldStyle, inputColors(theme), styles.input]}
-        placeholder={placeholder}
-        placeholderTextColor={theme.textTertiary}
-        value={value}
-        onChangeText={onChangeText}
-        onSubmitEditing={onSubmit}
-        autoFocus={autoFocus}
-      />
-      <Button label={submitLabel} size="compact" onPress={onSubmit} />
-      {onCancel && (
-        <Pressable accessibilityRole="button" onPress={onCancel}>
-          <ThemedText type="small">Peruuta</ThemedText>
-        </Pressable>
-      )}
-    </View>
-  );
-}
-
-// Keeps the caption to one line regardless of how many people a category
-// is shared with - past two names it switches to a "+N" count instead of
-// letting the list keep growing sideways.
-function formatSharedWith(names: string[]): string {
-  if (names.length <= 2) return names.join(', ');
-  return `${names.slice(0, 2).join(', ')} +${names.length - 2}`;
-}
-
-// For the archived section, which doesn't group by parent (an archived
-// subcategory's own parent might still be active, so it has no top-level
-// entry to render under there) - looks the parent up by id instead, from
-// the full unfiltered list, regardless of the parent's own archived state.
-function archivedRowLabel(category: Category, allCategories: Category[]): string {
-  if (!category.parent_id) return category.name;
-  const parent = allCategories.find((c) => c.id === category.parent_id);
-  return parent ? `${parent.name} › ${category.name}` : category.name;
-}
-
-type CategoryRowProps = {
-  category: Category;
-  isSubcategory: boolean;
-  isShared: boolean;
-  isOwner: boolean;
-  isEditing: boolean;
-  editingName: string;
-  onChangeEditingName: (name: string) => void;
-  onStartEdit: () => void;
-  onArchive: () => void;
-  onSaveEdit: () => void;
-  onCancelEdit: () => void;
-  onDelete: () => void;
-  onShare?: () => void;
-  // Only set on the top-level row (not repeated for every subcategory) -
-  // who this owner has shared the category with, so that's visible without
-  // opening the share sheet just to check.
-  sharedWithNames?: string[];
-};
-
-function CategoryRow({
-  category,
-  isSubcategory,
-  isShared,
-  isOwner,
-  isEditing,
-  editingName,
-  onChangeEditingName,
-  onStartEdit,
-  onArchive,
-  onSaveEdit,
-  onCancelEdit,
-  onDelete,
-  onShare,
-  sharedWithNames,
-}: CategoryRowProps) {
-  if (isEditing) {
-    return (
-      <InlineCategoryForm
-        value={editingName}
-        onChangeText={onChangeEditingName}
-        onSubmit={onSaveEdit}
-        submitLabel="Tallenna"
-        onCancel={onCancelEdit}
-        autoFocus
-      />
-    );
-  }
-
-  return (
-    <View style={[styles.categoryRow, isSubcategory && styles.subcategoryRow]}>
-      <Pressable
-        accessibilityRole="button"
-        style={styles.categoryRowName}
-        onPress={() =>
-          router.push({
-            pathname: '/category-expenses',
-            params: { categoryId: category.id, categoryName: category.name },
-          })
-        }>
-        <View style={styles.nameRow}>
-          {isShared && <Icon name="group" size={16} color="textSecondary" />}
-          <ThemedText
-            type={isSubcategory ? 'small' : 'smallBold'}
-            accessibilityLabel={isShared ? `${category.name}, jaettu luokka` : undefined}>
-            {category.name}
-          </ThemedText>
-        </View>
-        {sharedWithNames && sharedWithNames.length > 0 && (
-          <ThemedText type="small" themeColor="textSecondary">
-            Jaettu: {formatSharedWith(sharedWithNames)}
-          </ThemedText>
-        )}
-      </Pressable>
-      {isOwner && (
-        <>
-          {onShare && (
-            <IconButton
-              icon="personAdd"
-              onPress={onShare}
-              accessibilityLabel={`Jaa luokka: ${category.name}`}
-            />
-          )}
-          <CategoryActionMenu
-            label={category.name}
-            onEdit={onStartEdit}
-            onArchive={onArchive}
-            onDelete={onDelete}
-          />
-        </>
-      )}
-    </View>
-  );
-}
 
 export default function CategoriesScreen() {
   const { session } = useAuth();
-  const theme = useTheme();
   const wide = useWideLayout();
 
   const [categories, setCategories] = useState<Category[]>([]);
@@ -248,14 +68,7 @@ export default function CategoriesScreen() {
   // category picker elsewhere in the app.
 
   const [shareCategory, setShareCategory] = useState<Category | null>(null);
-  const [shareInvites, setShareInvites] = useState<CategoryInvite[]>([]);
-  const [shareEmail, setShareEmail] = useState('');
-  const [shareMessage, setShareMessage] = useState('');
-
   const [archiveCategoryTarget, setArchiveCategoryTarget] = useState<Category | null>(null);
-  const [archiveFromDate, setArchiveFromDate] = useState(todayAsIsoDate());
-  const [isArchiveDatePickerOpen, setIsArchiveDatePickerOpen] = useState(false);
-  const [archiveMessage, setArchiveMessage] = useState('');
   const [showArchived, setShowArchived] = useState(false);
 
   const ownerNames = useOwnerNames(categories, session?.user.id);
@@ -416,30 +229,6 @@ export default function CategoriesScreen() {
     reloadCategories();
   }
 
-  function openArchiveModal(category: Category) {
-    setArchiveCategoryTarget(category);
-    setArchiveFromDate(todayAsIsoDate());
-    setArchiveMessage('');
-  }
-
-  function closeArchiveModal() {
-    setArchiveCategoryTarget(null);
-    setArchiveMessage('');
-  }
-
-  // archivedFrom null archives the whole history (mode 1); a date archives
-  // only from that point on (mode 2) - see archiveCategory's own doc comment.
-  async function handleArchive(archivedFrom: string | null) {
-    if (!archiveCategoryTarget) return;
-    const error = await archiveCategory(archiveCategoryTarget.id, archivedFrom);
-    if (error) {
-      setArchiveMessage(error);
-      return;
-    }
-    closeArchiveModal();
-    reloadCategories();
-  }
-
   function confirmUnarchive(category: Category) {
     alert('Palauta luokka', `Palautetaanko luokka "${category.name}" käyttöön?`, [
       { text: 'Peruuta', style: 'cancel' },
@@ -449,67 +238,6 @@ export default function CategoriesScreen() {
           const error = await unarchiveCategory(category.id);
           if (error) setErrorMessage(error);
           else reloadCategories();
-        },
-      },
-    ]);
-  }
-
-  async function openShareModal(category: Category) {
-    setShareCategory(category);
-    setShareEmail('');
-    setShareMessage('');
-    const { data, error } = await fetchInvitesForCategory(category.id);
-    if (error) setShareMessage(error);
-    else setShareInvites(data);
-  }
-
-  function closeShareModal() {
-    setShareCategory(null);
-    setShareInvites([]);
-    setShareEmail('');
-    setShareMessage('');
-  }
-
-  async function refreshShareModal() {
-    if (!shareCategory) return;
-    const { data, error } = await fetchInvitesForCategory(shareCategory.id);
-    if (error) setShareMessage(error);
-    else setShareInvites(data);
-    fetchSharingInfo();
-  }
-
-  async function sendInvite() {
-    if (!session || !shareCategory) return;
-    const email = normalizeInviteEmail(shareEmail);
-    if (!email) {
-      setShareMessage('Anna kelvollinen sähköpostiosoite.');
-      return;
-    }
-
-    const { dbError, mailError } = await inviteToCategory(shareCategory.id, session.user.id, email);
-    if (dbError) {
-      setShareMessage(dbError);
-      return;
-    }
-    setShareEmail('');
-    setShareMessage(
-      mailError
-        ? `Kutsu tallennettu, mutta sähköpostin lähetys epäonnistui: ${mailError}`
-        : `Kutsu lähetetty osoitteeseen ${email}.`
-    );
-    refreshShareModal();
-  }
-
-  function confirmRevokeInvite(inviteId: string, email: string) {
-    alert('Poista kutsu', `Poistetaanko kutsu osoitteelle ${email}?`, [
-      { text: 'Peruuta', style: 'cancel' },
-      {
-        text: 'Poista',
-        style: 'destructive',
-        onPress: async () => {
-          const error = await revokeInvite(inviteId);
-          if (error) setShareMessage(error);
-          else refreshShareModal();
         },
       },
     ]);
@@ -638,11 +366,11 @@ export default function CategoriesScreen() {
                     editingName={editingName}
                     onChangeEditingName={setEditingName}
                     onStartEdit={() => startEditing(item.id, item.name)}
-                    onArchive={() => openArchiveModal(item)}
+                    onArchive={() => setArchiveCategoryTarget(item)}
                     onSaveEdit={saveEditing}
                     onCancelEdit={cancelEditing}
                     onDelete={() => confirmDelete(item.id, item.name, item.children.length)}
-                    onShare={() => openShareModal(item)}
+                    onShare={() => setShareCategory(item)}
                     sharedWithNames={sharedWithByCategory.get(item.id)}
                   />
 
@@ -657,7 +385,7 @@ export default function CategoriesScreen() {
                       editingName={editingName}
                       onChangeEditingName={setEditingName}
                       onStartEdit={() => startEditing(child.id, child.name)}
-                      onArchive={() => openArchiveModal(child)}
+                      onArchive={() => setArchiveCategoryTarget(child)}
                       onSaveEdit={saveEditing}
                       onCancelEdit={cancelEditing}
                       onDelete={() => confirmDelete(child.id, child.name, 0)}
@@ -692,7 +420,7 @@ export default function CategoriesScreen() {
                     accessibilityRole="button"
                     accessibilityState={{ expanded: showArchived }}
                     onPress={() => setShowArchived((current) => !current)}
-                    style={styles.nameRow}>
+                    style={categoryRowStyles.nameRow}>
                     <Icon name={showArchived ? 'chevronDown' : 'chevronRight'} size={18} color="primary" />
                     <ThemedText type="linkPrimary">
                       Arkistoidut luokat ({archivedCategories.length})
@@ -702,8 +430,8 @@ export default function CategoriesScreen() {
                   {showArchived &&
                     archivedCategories.map((category) => (
                       <ThemedView key={category.id} type="surface" style={styles.categoryCard}>
-                        <View style={styles.categoryRow}>
-                          <View style={styles.categoryRowName}>
+                        <View style={categoryRowStyles.row}>
+                          <View style={categoryRowStyles.name}>
                             <ThemedText type="smallBold">
                               {archivedRowLabel(category, categories)}
                             </ThemedText>
@@ -728,145 +456,27 @@ export default function CategoriesScreen() {
         )}
       </SafeAreaView>
 
-      <Modal
-        visible={shareCategory !== null}
-        animationType="slide"
-        transparent
-        onRequestClose={closeShareModal}>
-        <KeyboardAvoidingView
-          style={styles.shareKeyboardAvoiding}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-          <Pressable
-            accessibilityRole="button"
-            style={styles.shareBackdrop}
-            onPress={closeShareModal}/>
-          <ThemedView type="surface" style={styles.shareSheet}>
-            <ThemedText type="smallBold">Jaa luokka &quot;{shareCategory?.name}&quot;</ThemedText>
+      {session && (
+        <ShareCategoryModal
+          key={`share-${shareCategory?.id ?? 'none'}`}
+          category={shareCategory}
+          subcategoryNames={
+            groupedAll.find((category) => category.id === shareCategory?.id)?.children.map((c) => c.name) ?? []
+          }
+          userId={session.user.id}
+          onClose={() => setShareCategory(null)}
+          onInvitesChanged={fetchSharingInfo}
+        />
+      )}
 
-            {shareCategory &&
-              (() => {
-                const children = groupedAll.find((c) => c.id === shareCategory.id)?.children ?? [];
-                return children.length > 0 ? (
-                  <ThemedView type="backgroundSelected" style={styles.shareWarning}>
-                    <ThemedText type="small">
-                      Jakaminen koskee myös alaluokkia: {children.map((c) => c.name).join(', ')}.
-                    </ThemedText>
-                  </ThemedView>
-                ) : null;
-              })()}
-
-            <FlatList
-              data={shareInvites}
-              keyExtractor={(invite) => invite.id}
-              style={styles.shareList}
-              ListEmptyComponent={
-                <ThemedText type="small" themeColor="textSecondary">
-                  Ei vielä jaettu kenellekään.
-                </ThemedText>
-              }
-              renderItem={({ item: invite }) => (
-                <View style={[styles.shareInviteRow, { borderBottomColor: theme.border }]}>
-                  <View style={styles.shareInviteInfo}>
-                    <ThemedText type="small">{invite.invited_email}</ThemedText>
-                    <ThemedText type="small" themeColor="textSecondary">
-                      {invite.status === 'accepted'
-                        ? 'Hyväksynyt'
-                        : invite.status === 'declined'
-                          ? 'Hylkäsi'
-                          : 'Odottaa vastausta'}
-                    </ThemedText>
-                  </View>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => confirmRevokeInvite(invite.id, invite.invited_email)}>
-                    <ThemedText type="small">Poista</ThemedText>
-                  </Pressable>
-                </View>
-              )}
-            />
-
-            <View style={styles.addRow}>
-              <TextInput
-                style={[TextFieldStyle, inputColors(theme), styles.input]}
-                placeholder="Sähköposti"
-                placeholderTextColor={theme.textTertiary}
-                autoCapitalize="none"
-                keyboardType="email-address"
-                value={shareEmail}
-                onChangeText={setShareEmail}
-                onSubmitEditing={sendInvite}
-              />
-              <Button label="Kutsu" size="compact" onPress={sendInvite} />
-            </View>
-
-            {shareMessage !== '' && <ThemedText type="small">{shareMessage}</ThemedText>}
-
-            <Pressable
-              accessibilityRole="button"
-              onPress={closeShareModal}
-              style={styles.closeButton}>
-              <ThemedText type="smallBold">Sulje</ThemedText>
-            </Pressable>
-          </ThemedView>
-        </KeyboardAvoidingView>
-      </Modal>
-
-      <Modal
-        visible={archiveCategoryTarget !== null}
-        animationType="slide"
-        transparent
-        onRequestClose={closeArchiveModal}>
-        <Pressable
-          accessibilityRole="button"
-          style={styles.shareBackdrop}
-          onPress={closeArchiveModal}/>
-        <ThemedView type="surface" style={styles.shareSheet}>
-          <ThemedText type="smallBold">Arkistoi luokka &quot;{archiveCategoryTarget?.name}&quot;</ThemedText>
-
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => handleArchive(null)}
-            style={styles.archiveOption}>
-            <ThemedText type="smallBold">Koko historia</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              Luokka ja sen aiemmatkin menot katoavat kokonaan näkyvistä.
-            </ThemedText>
-          </Pressable>
-
-          <View style={styles.archiveOption}>
-            <ThemedText type="smallBold">Tietystä päivästä alkaen</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              Luokka ja sen menot näkyvät yhä Koosteissa ennen tätä päivää, mutta ei enää sen jälkeen
-              eikä uusille menoille.
-            </ThemedText>
-            <Pressable accessibilityRole="button" onPress={() => setIsArchiveDatePickerOpen(true)}>
-              <View style={[TextFieldStyle, inputColors(theme)]}>
-                <ThemedText type="small">{isoDateToFinnish(archiveFromDate)}</ThemedText>
-              </View>
-            </Pressable>
-            <Button
-              label="Arkistoi tästä päivästä alkaen"
-              size="compact"
-              onPress={() => handleArchive(archiveFromDate)}
-            />
-          </View>
-
-          {archiveMessage !== '' && <ThemedText type="small">{archiveMessage}</ThemedText>}
-
-          <Pressable
-            accessibilityRole="button"
-            onPress={closeArchiveModal}
-            style={styles.closeButton}>
-            <ThemedText type="smallBold">Peruuta</ThemedText>
-          </Pressable>
-        </ThemedView>
-      </Modal>
-
-      <DatePickerModal
-        visible={isArchiveDatePickerOpen}
-        value={archiveFromDate}
-        onSelect={setArchiveFromDate}
-        onClose={() => setIsArchiveDatePickerOpen(false)}
+      <ArchiveCategoryModal
+        key={`archive-${archiveCategoryTarget?.id ?? 'none'}`}
+        category={archiveCategoryTarget}
+        onClose={() => setArchiveCategoryTarget(null)}
+        onArchived={() => {
+          setArchiveCategoryTarget(null);
+          reloadCategories();
+        }}
       />
     </ThemedView>
   );
@@ -893,14 +503,6 @@ const styles = StyleSheet.create({
   centerText: {
     textAlign: 'center',
   },
-  addRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  input: {
-    flex: 1,
-  },
   // Full width (not centered) so the FlatList measures its web scrollbar
   // against the real viewport edge; alignSelf/maxWidth below centers the
   // rendered rows within that full-width scroll area instead.
@@ -926,27 +528,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
   },
-  categoryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-  },
-  subcategoryRow: {
-    paddingLeft: Spacing.three,
-  },
-  categoryRowName: {
-    flex: 1,
-  },
   addSubcategory: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.one,
     minHeight: 44,
-  },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one,
   },
   inviteBanner: {
     borderRadius: Spacing.three,
@@ -957,46 +543,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: Spacing.four,
   },
-  shareKeyboardAvoiding: {
-    flex: 1,
-  },
-  shareBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
-  },
-  shareSheet: {
-    maxHeight: '80%',
-    borderTopLeftRadius: Spacing.four,
-    borderTopRightRadius: Spacing.four,
-    padding: Spacing.four,
-    gap: Spacing.three,
-  },
-  shareWarning: {
-    borderRadius: Spacing.two,
-    padding: Spacing.three,
-  },
-  shareList: {
-    flexGrow: 0,
-  },
-  shareInviteRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: Spacing.two,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  shareInviteInfo: {
-    flex: 1,
-  },
-  closeButton: {
-    alignItems: 'center',
-    paddingVertical: Spacing.two,
-  },
   archivedSection: {
     gap: Spacing.two,
     marginTop: Spacing.three,
-  },
-  archiveOption: {
-    gap: Spacing.one,
   },
 });
