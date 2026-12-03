@@ -14,6 +14,7 @@
 // Secrets) from https://resend.com/api-keys; SUPABASE_URL and
 // SUPABASE_SERVICE_ROLE_KEY are provided automatically. "Verify JWT" is left
 // on (the default), so only a signed-in caller can reach this code.
+// Needs migration 017 (last_emailed_at column, email_has_account()).
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -29,6 +30,11 @@ function jsonResponse(body: unknown, status: number) {
     headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
   });
 }
+
+// How soon the same invite may be emailed again. Without this an inviter
+// could call the function in a loop and use it to flood any address with
+// mail sent in the app's name.
+const RESEND_COOLDOWN_MS = 10 * 60 * 1000;
 
 function escapeHtml(value: string): string {
   return value
@@ -70,12 +76,18 @@ Deno.serve(async (req) => {
 
   const { data: invite, error: inviteError } = await admin
     .from('category_invites')
-    .select('category_id, inviter_id, invited_email')
+    .select('category_id, inviter_id, invited_email, status, last_emailed_at')
     .eq('id', inviteId)
     .single();
   if (inviteError || !invite) return jsonResponse({ error: 'Kutsua ei löytynyt.' }, 404);
   if (invite.inviter_id !== callerData.user.id) {
     return jsonResponse({ error: 'Kutsu ei kuulu sinulle.' }, 403);
+  }
+  if (invite.status !== 'pending') {
+    return jsonResponse({ error: 'Kutsuun on jo vastattu.' }, 409);
+  }
+  if (invite.last_emailed_at && Date.now() - Date.parse(invite.last_emailed_at) < RESEND_COOLDOWN_MS) {
+    return jsonResponse({ error: 'Kutsu on juuri lähetetty. Odota hetki ennen kuin lähetät sen uudelleen.' }, 429);
   }
 
   const { data: category } = await admin
@@ -93,14 +105,17 @@ Deno.serve(async (req) => {
   const inviterName = inviterProfile?.display_name || callerData.user.email || 'Joku';
   const inviterEmail = callerData.user.email ?? '';
 
-  // listUsers() rather than a direct auth.users query - the admin SDK
-  // doesn't expose a getUserByEmail, and pagination's default (50/page) is
-  // far more than this app will ever have signed-up users.
-  const { data: usersPage } = await admin.auth.admin.listUsers();
-  const invitedEmailLower = invite.invited_email.toLowerCase();
-  const recipientHasAccount = (usersPage?.users ?? []).some(
-    (user) => user.email?.toLowerCase() === invitedEmailLower
-  );
+  // A service-role-only SQL function (migration 017) rather than
+  // admin.listUsers(), whose first page of 50 silently gave the wrong answer
+  // for every account beyond it.
+  const { data: hasAccount, error: lookupError } = await admin.rpc('email_has_account', {
+    p_email: invite.invited_email,
+  });
+  if (lookupError) {
+    console.error('send-category-invite: email_has_account failed', lookupError);
+    return jsonResponse({ error: 'Kutsun lähetys epäonnistui.' }, 500);
+  }
+  const recipientHasAccount = hasAccount === true;
 
   const inviterLine = `${escapeHtml(inviterName)} (${escapeHtml(inviterEmail)})`;
   const categoryLabel = escapeHtml(categoryName);
@@ -130,9 +145,17 @@ Deno.serve(async (req) => {
   });
 
   if (!sendResult.ok) {
-    const detail = await sendResult.text();
-    return jsonResponse({ error: `Sähköpostin lähetys epäonnistui: ${detail}` }, 502);
+    // Logged, not echoed - Resend's error body describes the account setup.
+    console.error('send-category-invite: Resend error', sendResult.status, await sendResult.text());
+    return jsonResponse({ error: 'Sähköpostin lähetys epäonnistui.' }, 502);
   }
+
+  const { error: stampError } = await admin
+    .from('category_invites')
+    .update({ last_emailed_at: new Date().toISOString() })
+    .eq('id', inviteId);
+  // The mail already went out; a failed stamp only weakens the cooldown.
+  if (stampError) console.error('send-category-invite: last_emailed_at update failed', stampError);
 
   return jsonResponse({ success: true }, 200);
 });

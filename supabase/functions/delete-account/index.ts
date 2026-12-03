@@ -49,7 +49,10 @@ Deno.serve(async (req) => {
   if (userError || !userData.user) return jsonResponse({ error: 'Virheellinen istunto.' }, 401);
 
   const { error: deleteError } = await admin.auth.admin.deleteUser(userData.user.id);
-  if (deleteError) return jsonResponse({ error: deleteError.message }, 500);
+  if (deleteError) {
+    console.error('delete-account: deleteUser failed', deleteError);
+    return jsonResponse({ error: 'Tilin poistaminen epäonnistui. Yritä myöhemmin uudelleen.' }, 500);
+  }
 
   return jsonResponse({ success: true }, 200);
 });

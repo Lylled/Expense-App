@@ -12,8 +12,16 @@
 // Deploy via the Supabase Dashboard (Edge Functions -> Deploy a new
 // function, paste this file) or `supabase functions deploy parse-receipt`.
 // Requires a GEMINI_API_KEY secret (Edge Functions -> Secrets), from
-// https://aistudio.google.com/apikey. Supabase verifies the caller's
-// login before this code runs, so only signed-in users can invoke it.
+// https://aistudio.google.com/apikey. SUPABASE_URL and SUPABASE_ANON_KEY are
+// provided automatically.
+//
+// The gateway's "Verify JWT" check alone is not enough here: the public anon
+// key shipped in the app is itself a valid JWT, so anyone holding it could
+// call this function and spend the project's Gemini quota. The handler
+// therefore resolves the caller's own session (auth.getUser) and refuses
+// anything that isn't a signed-in user.
+
+import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const GEMINI_MODEL = Deno.env.get('GEMINI_MODEL') ?? 'gemini-flash-lite-latest';
 
@@ -161,9 +169,23 @@ Deno.serve(async (req) => {
     return new Response('Method not allowed', { status: 405, headers: CORS_HEADERS });
   }
 
+  const authHeader = req.headers.get('Authorization');
+  if (!authHeader) return jsonResponse({ error: 'Valtuutus puuttuu.' }, 401);
+
   const apiKey = Deno.env.get('GEMINI_API_KEY');
-  if (!apiKey) {
-    return jsonResponse({ error: 'GEMINI_API_KEY ei ole asetettu palvelimelle.' }, 500);
+  const supabaseUrl = Deno.env.get('SUPABASE_URL');
+  const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY');
+  if (!apiKey || !supabaseUrl || !supabaseAnonKey) {
+    console.error('parse-receipt: GEMINI_API_KEY, SUPABASE_URL or SUPABASE_ANON_KEY missing');
+    return jsonResponse({ error: 'Palvelinta ei ole määritetty oikein.' }, 500);
+  }
+
+  const userClient = createClient(supabaseUrl, supabaseAnonKey, {
+    global: { headers: { Authorization: authHeader } },
+  });
+  const { data: userData, error: userError } = await userClient.auth.getUser();
+  if (userError || !userData.user) {
+    return jsonResponse({ error: 'Kirjautumista ei voitu vahvistaa.' }, 401);
   }
 
   let body: RequestBody;
@@ -183,11 +205,13 @@ Deno.serve(async (req) => {
     buildCategorySection(body.categories ?? []) +
     buildHistorySection(body.history ?? []);
 
+  // The key goes in a header, not the `?key=` query parameter: URLs end up
+  // in proxy and platform request logs, headers don't.
   const geminiResponse = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({
         contents: [
           {
@@ -211,8 +235,10 @@ Deno.serve(async (req) => {
   );
 
   if (!geminiResponse.ok) {
-    const errorText = await geminiResponse.text();
-    return jsonResponse({ error: `Gemini-API palautti virheen: ${errorText}` }, 502);
+    // Logged for the developer, not echoed to the client: Gemini's error
+    // body can describe the project's own API configuration.
+    console.error('parse-receipt: Gemini error', geminiResponse.status, await geminiResponse.text());
+    return jsonResponse({ error: 'Kuitin lukeminen epäonnistui. Yritä hetken päästä uudelleen.' }, 502);
   }
 
   const geminiResult = await geminiResponse.json();

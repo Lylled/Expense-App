@@ -193,7 +193,10 @@ Deno.serve(async (req) => {
   const { data: messageCountToday, error: usageError } = await userClient.rpc('increment_chat_usage', {
     p_day: today,
   });
-  if (usageError) return jsonResponse({ error: usageError.message }, 500);
+  if (usageError) {
+    console.error('chat-assistant: increment_chat_usage failed', usageError);
+    return jsonResponse({ error: 'Avustaja ei ole juuri nyt käytettävissä.' }, 500);
+  }
   if (messageCountToday > DAILY_MESSAGE_LIMIT) {
     return jsonResponse(
       { error: 'Olet saavuttanut päivittäisen viestirajan avustajalle. Yritä huomenna uudelleen.' },
@@ -392,10 +395,13 @@ Deno.serve(async (req) => {
       messages: body.messages!.map((m) => ({ role: m.role, content: m.content })),
     });
   } catch (err) {
-    if (err instanceof Anthropic.APIError) {
-      return jsonResponse({ error: `Tekoälypalvelu palautti virheen: ${err.message}` }, 502);
-    }
-    throw err;
+    // Logged, not echoed: an API error message can describe the account's
+    // own configuration. Anything else (not just APIError) still gets a
+    // JSON body with CORS headers - a bare rethrow would surface on the web
+    // build as an opaque CORS failure instead of an error message.
+    console.error('chat-assistant: Claude call failed', err);
+    const status = err instanceof Anthropic.APIError ? 502 : 500;
+    return jsonResponse({ error: 'Tekoälypalvelu ei vastannut. Yritä hetken päästä uudelleen.' }, status);
   }
 
   const replyText = finalMessage.content
