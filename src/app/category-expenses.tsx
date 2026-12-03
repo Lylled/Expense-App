@@ -25,7 +25,7 @@ import {
   groupByParent,
   pickableCategories,
 } from '@/lib/categories';
-import { formatAmount, todayAsIsoDate, type ExpenseWithCategory } from '@/lib/expenses';
+import { fetchPastExpensesInCategories, formatAmount, type ExpenseWithCategory } from '@/lib/expenses';
 import { fetchDisplayNames } from '@/lib/profile';
 import { supabase } from '@/lib/supabase';
 
@@ -79,22 +79,16 @@ export default function CategoryExpensesScreen() {
     // Like the Menot list, a recurring expense's not-yet-happened
     // occurrences (materialized ahead of time so Koosteet can show them
     // once that future month comes into view) are left out here too.
-    const { data, error } = await supabase
-      .from('expenses')
-      .select('*, category:categories(name)')
-      .in('category_id', categoryIds)
-      .lte('expense_date', todayAsIsoDate())
-      .order('expense_date', { ascending: false })
-      .order('created_at', { ascending: false });
+    const { data, error } = await fetchPastExpensesInCategories(categoryIds);
 
     if (error) {
-      setErrorMessage(error.message);
+      setErrorMessage(error);
       setIsLoading(false);
       return;
     }
 
-    setExpenses(data ?? []);
-    setContributorNames(await fetchDisplayNames((data ?? []).map((expense) => expense.user_id)));
+    setExpenses(data);
+    setContributorNames(await fetchDisplayNames(data.map((expense) => expense.user_id)));
     setIsLoading(false);
   }, [categoryId]);
 

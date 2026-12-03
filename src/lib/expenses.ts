@@ -1,4 +1,5 @@
 import type { Database } from '@/lib/database.types';
+import type { DateRange } from '@/lib/period';
 import { supabase } from '@/lib/supabase';
 
 export type Expense = Database['public']['Tables']['expenses']['Row'];
@@ -138,4 +139,83 @@ export async function fetchExpenseById(id: string): Promise<ExpenseWithCategory 
     .eq('id', id)
     .maybeSingle();
   return data;
+}
+
+// Supabase caps every response at 1000 rows by default (the project's "Max
+// rows" setting) and says nothing when it does - a plain select over a long
+// history silently returns only the first 1000, so totals computed from it
+// come out too low. Anything that needs every row in a set goes through
+// fetchAllPages instead.
+export const MAX_ROWS_PER_REQUEST = 1000;
+
+type PageResult<T> = { data: T[] | null; error: { message: string } | null };
+
+/** Calls `fetchPage(from, to)` (an inclusive Postgrest .range()) page after
+ * page until one comes back short, and returns every row. The query behind
+ * it must have a total order (end with a unique column such as id), or rows
+ * can shift between pages. */
+export async function fetchAllPages<T>(
+  fetchPage: (from: number, to: number) => PromiseLike<PageResult<T>>,
+  pageSize: number = MAX_ROWS_PER_REQUEST
+): Promise<{ data: T[]; error: string | null }> {
+  const rows: T[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const [from, to] = expensePageRange(offset, pageSize);
+    const { data, error } = await fetchPage(from, to);
+    if (error) return { data: rows, error: error.message };
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < pageSize) return { data: rows, error: null };
+  }
+}
+
+/** Every expense dated within `range` (all of them for null), biggest first
+ * - Koosteet's totals, breakdown, biggest expenses and CSV export. */
+export function fetchExpensesInRange(
+  range: DateRange | null
+): Promise<{ data: ExpenseWithCategory[]; error: string | null }> {
+  return fetchAllPages((from, to) => {
+    let query = supabase.from('expenses').select('*, category:categories(name)');
+    if (range) query = query.gte('expense_date', range.startIso).lte('expense_date', range.endIso);
+    return query
+      .order('amount', { ascending: false })
+      .order('id', { ascending: true })
+      .range(from, to);
+  });
+}
+
+export type ExpenseAmount = Pick<Expense, 'category_id' | 'amount' | 'expense_date'>;
+
+/** Just the amounts within `range` - Koosteet's previous-period comparison. */
+export function fetchExpenseAmountsInRange(
+  range: DateRange
+): Promise<{ data: ExpenseAmount[]; error: string | null }> {
+  return fetchAllPages((from, to) =>
+    supabase
+      .from('expenses')
+      .select('category_id, amount, expense_date')
+      .gte('expense_date', range.startIso)
+      .lte('expense_date', range.endIso)
+      .order('id', { ascending: true })
+      .range(from, to)
+  );
+}
+
+/** Every already-happened expense in any of `categoryIds`, newest first - a
+ * category's own expense list, whose total and "Valitse kaikki" need them
+ * all. Future recurring occurrences are left out, as on Menot. */
+export function fetchPastExpensesInCategories(
+  categoryIds: string[]
+): Promise<{ data: ExpenseWithCategory[]; error: string | null }> {
+  return fetchAllPages((from, to) =>
+    supabase
+      .from('expenses')
+      .select('*, category:categories(name)')
+      .in('category_id', categoryIds)
+      .lte('expense_date', todayAsIsoDate())
+      .order('expense_date', { ascending: false })
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(from, to)
+  );
 }

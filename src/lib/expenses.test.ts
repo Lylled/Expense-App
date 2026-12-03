@@ -1,4 +1,5 @@
 import {
+  fetchAllPages,
   EXPENSE_PAGE_SIZE,
   expensePageRange,
   formatAmount,
@@ -115,4 +116,48 @@ describe('mergeExpensePage', () => {
 
 it('loads expenses in pages of 50', () => {
   expect(EXPENSE_PAGE_SIZE).toBe(50);
+});
+
+describe('fetchAllPages', () => {
+  function pagedSource(total: number) {
+    const rows = Array.from({ length: total }, (_, i) => i);
+    const calls: [number, number][] = [];
+    const fetchPage = async (from: number, to: number) => {
+      calls.push([from, to]);
+      return { data: rows.slice(from, to + 1), error: null };
+    };
+    return { fetchPage, calls };
+  }
+
+  it('keeps fetching past the first page until a short page comes back', async () => {
+    const { fetchPage, calls } = pagedSource(2500);
+    const result = await fetchAllPages(fetchPage, 1000);
+    expect(result.error).toBeNull();
+    expect(result.data).toHaveLength(2500);
+    expect(calls).toEqual([
+      [0, 999],
+      [1000, 1999],
+      [2000, 2999],
+    ]);
+  });
+
+  it('asks once more after an exactly full last page, and stops on the empty one', async () => {
+    const { fetchPage, calls } = pagedSource(2000);
+    expect((await fetchAllPages(fetchPage, 1000)).data).toHaveLength(2000);
+    expect(calls).toHaveLength(3);
+  });
+
+  it('returns nothing for an empty set', async () => {
+    const { fetchPage } = pagedSource(0);
+    expect(await fetchAllPages(fetchPage, 1000)).toEqual({ data: [], error: null });
+  });
+
+  it('reports an error from any page', async () => {
+    let call = 0;
+    const result = await fetchAllPages(async () => {
+      call += 1;
+      return call === 1 ? { data: [1, 2], error: null } : { data: null, error: { message: 'timeout' } };
+    }, 2);
+    expect(result.error).toBe('timeout');
+  });
 });

@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -36,7 +36,15 @@ import {
   type Category,
 } from '@/lib/categories';
 import { expensesToCsv } from '@/lib/csv-export';
-import { formatAmount, isoDateToFinnish, parseFinnishDate, type ExpenseWithCategory } from '@/lib/expenses';
+import {
+  fetchExpenseAmountsInRange,
+  fetchExpensesInRange,
+  formatAmount,
+  isoDateToFinnish,
+  parseFinnishDate,
+  type ExpenseAmount,
+  type ExpenseWithCategory,
+} from '@/lib/expenses';
 import { saveTextFile } from '@/lib/export-file';
 import {
   countDaysInRange,
@@ -56,7 +64,6 @@ import {
   parentScopeId,
   totalForScope,
 } from '@/lib/summary';
-import { supabase } from '@/lib/supabase';
 
 const PERIOD_LABELS: Record<PeriodKind, string> = {
   week: 'Viikko',
@@ -89,9 +96,10 @@ export default function SummaryScreen() {
   const [customEndText, setCustomEndText] = useState('');
   const [scopeCategoryId, setScopeCategoryId] = useState<string | null>(null);
   const [expenses, setExpenses] = useState<ExpenseWithCategory[]>([]);
-  const [previousExpenses, setPreviousExpenses] = useState<
-    { category_id: string; amount: number; expense_date: string }[]
-  >([]);
+  const [previousExpenses, setPreviousExpenses] = useState<ExpenseAmount[]>([]);
+  // Which fetchExpenses call is the latest: switching periods quickly can
+  // let an older, slower response land after a newer one and overwrite it.
+  const latestRequestRef = useRef(0);
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
@@ -151,58 +159,40 @@ export default function SummaryScreen() {
 
   const fetchExpenses = useCallback(() => {
     if (!range) return;
+    const requestId = ++latestRequestRef.current;
     setIsLoading(true);
     setErrorMessage('');
 
-    const isAllTime = periodKind === 'allTime';
-
-    let currentQuery = supabase.from('expenses').select('*, category:categories(name)');
-    if (!isAllTime) {
-      currentQuery = currentQuery.gte('expense_date', range.startIso).lte('expense_date', range.endIso);
-    }
-
     // "All time" has no preceding period to compare against.
-    const previousQuery = isAllTime
-      ? Promise.resolve({
-          data: [] as { category_id: string; amount: number; expense_date: string }[],
-          error: null,
-        })
-      : (() => {
-          const previousRange = getPreviousRange(range);
-          return supabase
-            .from('expenses')
-            .select('category_id, amount, expense_date')
-            .gte('expense_date', previousRange.startIso)
-            .lte('expense_date', previousRange.endIso);
-        })();
+    const isAllTime = periodKind === 'allTime';
+    Promise.all([
+      fetchExpensesInRange(isAllTime ? null : range),
+      isAllTime
+        ? Promise.resolve({ data: [] as ExpenseAmount[], error: null })
+        : fetchExpenseAmountsInRange(getPreviousRange(range)),
+    ]).then(([currentResult, previousResult]) => {
+      if (requestId !== latestRequestRef.current) return;
 
-    Promise.all([currentQuery.order('amount', { ascending: false }), previousQuery]).then(
-      ([currentResult, previousResult]) => {
-        if (currentResult.error) setErrorMessage(currentResult.error.message);
-        else setExpenses(currentResult.data ?? []);
+      if (currentResult.error) setErrorMessage(currentResult.error);
+      else setExpenses(currentResult.data);
 
-        if (previousResult.error) setErrorMessage(previousResult.error.message);
-        else setPreviousExpenses(previousResult.data ?? []);
+      if (previousResult.error) setErrorMessage(previousResult.error);
+      else setPreviousExpenses(previousResult.data);
 
-        setIsLoading(false);
-      }
-    );
+      setIsLoading(false);
+    });
   }, [range, periodKind]);
 
-  useEffect(() => {
-    // Refetches when the chosen period/range changes while already focused -
-    // useFocusEffect below only covers mount and refocus, not an in-place
-    // period change.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchExpenses();
-  }, [fetchExpenses]);
+  // Runs on focus and again whenever the chosen period changes while
+  // focused (useFocusEffect re-runs when its callback changes) - one fetch
+  // per change, not one from here and another from a plain useEffect.
+  useFocusEffect(fetchExpenses);
 
   useFocusEffect(
     useCallback(() => {
       fetchCategoriesList();
-      fetchExpenses();
       fetchBudgetsList();
-    }, [fetchCategoriesList, fetchExpenses, fetchBudgetsList])
+    }, [fetchCategoriesList, fetchBudgetsList])
   );
 
   const { total, previousTotal, breakdown, topExpenses, scopedExpenses } = useMemo(() => {
