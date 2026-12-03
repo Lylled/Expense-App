@@ -7,7 +7,9 @@ import {
   useState,
   type PropsWithChildren,
 } from 'react';
+import { Platform } from 'react-native';
 
+import { resetAppLockForSignOut } from '@/lib/app-lock';
 import { supabase } from '@/lib/supabase';
 
 type AuthContextValue = {
@@ -75,6 +77,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   async function signOut() {
     setIsPasswordRecovery(false);
+    // Native only: the app lock doesn't exist on web. A failure here must
+    // not keep the user signed in, so it's logged rather than thrown.
+    if (Platform.OS !== 'web') {
+      await resetAppLockForSignOut().catch((error) => console.warn('resetAppLockForSignOut:', error));
+    }
     await supabase.auth.signOut();
   }
 

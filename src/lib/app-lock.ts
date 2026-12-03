@@ -131,6 +131,17 @@ export async function disableAppLock(): Promise<void> {
   await resetFailedPinAttempts();
 }
 
+/** Clears the app lock completely - PIN, preferences and the "already asked"
+ * onboarding flag - when the user signs out. The lock belongs to whoever set
+ * it: without this, the next person to sign in on the device would land
+ * behind a PIN they don't know, and "Kirjaudu toisella tunnuksella" on the
+ * lock screen would just sign them out into the same lock again. Safe to do:
+ * getting back in after a sign-out takes the account's password anyway. */
+export async function resetAppLockForSignOut(): Promise<void> {
+  await disableAppLock();
+  await AsyncStorage.multiRemove([BIOMETRICS_ENABLED_KEY, ONBOARDING_SEEN_KEY]);
+}
+
 export async function canUseBiometrics(): Promise<boolean> {
   const [hasHardware, isEnrolled] = await Promise.all([
     LocalAuthentication.hasHardwareAsync(),
