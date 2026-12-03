@@ -6,7 +6,7 @@ import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Icon } from '@/components/icon';
-import { MaxContentWidth, Spacing, WebTabBarClearance } from '@/constants/theme';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 
 type SettingsPathname =
@@ -37,9 +37,7 @@ export default function SettingsScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ScrollView contentContainerStyle={styles.scroll}>
-          <ThemedText type="title" style={styles.title}>
-            Asetukset
-          </ThemedText>
+          <ThemedText type="title">Asetukset</ThemedText>
 
           <ThemedView type="surface" style={styles.section}>
             <ThemedText type="smallBold">Tili</ThemedText>
@@ -97,9 +95,6 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     maxWidth: MaxContentWidth,
     width: '100%',
-  },
-  title: {
-    marginTop: WebTabBarClearance,
   },
   section: {
     borderRadius: Spacing.three,

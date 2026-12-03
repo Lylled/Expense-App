@@ -19,7 +19,6 @@ import {
   MaxContentWidth,
   Spacing,
   TextFieldStyle,
-  WebTabBarClearance,
   inputColors,
 } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
@@ -152,9 +151,7 @@ export default function ChatScreen() {
         <KeyboardAvoidingView
           style={styles.keyboardAvoiding}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-          <ThemedText type="title" style={styles.title}>
-            Avustaja
-          </ThemedText>
+          <ThemedText type="title">Avustaja</ThemedText>
 
           <ScrollView
             ref={scrollRef}
@@ -244,9 +241,6 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     maxWidth: MaxContentWidth,
     width: '100%',
-  },
-  title: {
-    marginTop: WebTabBarClearance,
   },
   messageList: { flex: 1 },
   messageListContent: {

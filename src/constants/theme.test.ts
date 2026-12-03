@@ -1,6 +1,6 @@
 import { contrastRatio } from '@/lib/color-contrast';
 
-import { ChartPalette, Colors, inputColors, TextFieldStyle } from './theme';
+import { Brand, ChartPalette, Colors, inputColors, TextFieldStyle } from './theme';
 
 // WCAG AA: 4.5:1 for body text, 3:1 for large text and UI glyphs.
 const BODY = 4.5;
@@ -60,3 +60,10 @@ it.each(['light', 'dark'] as const)('keeps %s hairlines visible against surface'
 it.each(['light', 'dark'] as const)('starts the %s chart palette with primary', (scheme) => {
   expect(ChartPalette[scheme][0]).toBe(Colors[scheme].primary);
 });
+
+it.each(['markLight', 'onSpruceMuted'] as const)(
+  'keeps %s text readable on the spruce brand panel',
+  (key) => {
+    expect(contrastRatio(Brand[key], Brand.spruce)).toBeGreaterThanOrEqual(4.5);
+  },
+);

@@ -9,6 +9,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing, TabularNumbers } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useWideLayout } from '@/hooks/use-wide-layout';
 import { formatAmount, type ExpenseWithCategory } from '@/lib/expenses';
 import { receiptPhotoExists } from '@/lib/receipt-storage';
 
@@ -24,6 +25,9 @@ export type ExpenseListItemProps = {
   // A lone row (the defaults) is a card of its own.
   isFirst?: boolean;
   isLast?: boolean;
+  // Keeps the two-line row layout even on a wide screen - for a list in a
+  // narrow column, where the table columns wouldn't fit.
+  compact?: boolean;
 };
 
 export function ExpenseListItem({
@@ -33,8 +37,10 @@ export function ExpenseListItem({
   addedByName,
   isFirst = true,
   isLast = true,
+  compact = false,
 }: ExpenseListItemProps) {
   const theme = useTheme();
+  const wide = useWideLayout() && !compact;
   const [viewingUri, setViewingUri] = useState<string | null>(null);
   const hasPhoto = !!expense.receipt_photo_uri && receiptPhotoExists(expense.receipt_photo_uri);
   // Date first: a long description gets truncated, the date never should.
@@ -49,20 +55,46 @@ export function ExpenseListItem({
         isLast && styles.last,
         highlighted && { backgroundColor: theme.backgroundSelected },
       ]}>
-      <View style={styles.text}>
-        <ThemedText type="smallBold" numberOfLines={1}>
-          {expense.category?.name ?? '(luokka poistettu)'}
-        </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-          {details}
-        </ThemedText>
-        {addedByName && (
-          <ThemedText type="small" themeColor="textSecondary">
-            Lisäsi: {addedByName}
+      {wide ? (
+        // Website layout: the same fields as aligned table columns, under
+        // the column labels of ExpenseTableHeader.
+        <>
+          <ThemedText
+            type="small"
+            themeColor="textSecondary"
+            style={[styles.dateColumn, TabularNumbers]}>
+            {expense.expense_date}
           </ThemedText>
-        )}
-      </View>
-      <View style={styles.amount}>
+          <ThemedText type="smallBold" numberOfLines={1} style={styles.categoryColumn}>
+            {expense.category?.name ?? '(luokka poistettu)'}
+          </ThemedText>
+          <View style={styles.text}>
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+              {expense.description || '—'}
+            </ThemedText>
+            {addedByName && (
+              <ThemedText type="small" themeColor="textSecondary">
+                Lisäsi: {addedByName}
+              </ThemedText>
+            )}
+          </View>
+        </>
+      ) : (
+        <View style={styles.text}>
+          <ThemedText type="smallBold" numberOfLines={1}>
+            {expense.category?.name ?? '(luokka poistettu)'}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            {details}
+          </ThemedText>
+          {addedByName && (
+            <ThemedText type="small" themeColor="textSecondary">
+              Lisäsi: {addedByName}
+            </ThemedText>
+          )}
+        </View>
+      )}
+      <View style={[styles.amount, wide && styles.amountColumn]}>
         {!!expense.recurring_expense_id && (
           <Icon name="repeat" size={16} color="textSecondary" />
         )}
@@ -70,16 +102,43 @@ export function ExpenseListItem({
           {formatAmount(expense.amount)}
         </ThemedText>
       </View>
-      {hasPhoto && (
-        <IconButton
-          icon="receipt"
-          onPress={() => setViewingUri(expense.receipt_photo_uri)}
-          accessibilityLabel="Näytä kuitin kuva"
-        />
-      )}
-      {actions}
+      <View style={[styles.actions, wide && styles.actionsColumn]}>
+        {hasPhoto && (
+          <IconButton
+            icon="receipt"
+            onPress={() => setViewingUri(expense.receipt_photo_uri)}
+            accessibilityLabel="Näytä kuitin kuva"
+          />
+        )}
+        {actions}
+      </View>
 
       <PhotoViewerModal uri={viewingUri} onClose={() => setViewingUri(null)} />
+    </ThemedView>
+  );
+}
+
+// Column labels for the wide (web) table layout; render it as the first row
+// of the list, so the rows below start with isFirst={false}.
+export function ExpenseTableHeader() {
+  return (
+    <ThemedView type="surface" style={[styles.row, styles.first, styles.headerRow]}>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.dateColumn}>
+        Päivämäärä
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.categoryColumn}>
+        Luokka
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.text}>
+        Kuvaus
+      </ThemedText>
+      <ThemedText
+        type="small"
+        themeColor="textSecondary"
+        style={[styles.amountColumn, styles.right]}>
+        Summa
+      </ThemedText>
+      <View style={styles.actionsColumn} />
     </ThemedView>
   );
 }
@@ -116,5 +175,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.one,
+  },
+  actions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  headerRow: {
+    minHeight: 40,
+  },
+  dateColumn: {
+    width: 110,
+  },
+  categoryColumn: {
+    width: 180,
+  },
+  amountColumn: {
+    width: 110,
+    justifyContent: 'flex-end',
+  },
+  right: {
+    textAlign: 'right',
+  },
+  // Room for the receipt and "..." buttons, so header and rows line up.
+  actionsColumn: {
+    width: 88,
+    justifyContent: 'flex-end',
   },
 });

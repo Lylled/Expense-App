@@ -65,6 +65,8 @@ export const Brand = {
   spruce: '#1F4D3F',
   markLight: '#DCE7E0',
   markSecondary: '#8FB8A2',
+  // Secondary text on a spruce background (the web sign-in brand panel).
+  onSpruceMuted: '#B9D3C4',
 } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
@@ -110,16 +112,14 @@ export const Spacing = {
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
+// The web build's site header, and the list/report pages under it (Menot,
+// Luokat, Koosteet), use this wider measure; forms keep MaxContentWidth.
+export const PageMaxWidth = 1040;
 // Auth screens (login/register) hold a single narrow form, not a list or
 // dashboard - the app-wide MaxContentWidth would stretch their fields
 // absurdly wide on a desktop browser.
 export const AuthMaxWidth = 420;
 
-// On web the floating tab bar overlaps the top of the screen instead of
-// reserving its own space; a (tabs) screen's heading needs this much extra
-// top clearance so it doesn't end up hidden (and unclickable, for anything
-// interactive) underneath it.
-export const WebTabBarClearance = Platform.select({ web: 64 }) ?? 0;
 
 // Shared layout for every plain text input in the app (forms, search
 // fields). Combine with inputColors(theme) for the colors, which follow the

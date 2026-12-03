@@ -26,6 +26,7 @@ const ICONS = {
   personAdd: { ios: 'person.badge.plus', material: 'person_add' },
   receipt: { ios: 'doc.text', material: 'receipt_long' },
   repeat: { ios: 'repeat', material: 'repeat' },
+  settings: { ios: 'gearshape', material: 'settings' },
 } as const satisfies Record<string, { ios: SFSymbol; material: MaterialSymbol }>;
 
 export type IconName = keyof typeof ICONS;

@@ -8,13 +8,14 @@ import { Checkbox } from '@/components/checkbox';
 import { ChipSelect } from '@/components/chip-select';
 import { findSelectedName } from '@/components/category-dropdown.shared';
 import { CategorySearchPicker } from '@/components/category-search-picker';
-import { ExpenseListItem } from '@/components/expense-list-item';
+import { ExpenseListItem, ExpenseTableHeader } from '@/components/expense-list-item';
 import { expenseListStyles as sharedStyles } from '@/components/expense-list.styles';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { IconButton } from '@/components/icon-button';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
+import { useWideLayout } from '@/hooks/use-wide-layout';
 import { alert } from '@/lib/alert';
 import {
   decorateWithOwnerNames,
@@ -38,6 +39,7 @@ function selectionLabel(expense: ExpenseWithCategory): string {
 }
 
 export default function CategoryExpensesScreen() {
+  const wide = useWideLayout();
   const { categoryId, categoryName } = useLocalSearchParams<{
     categoryId: string;
     categoryName: string;
@@ -296,6 +298,7 @@ export default function CategoryExpensesScreen() {
             data={visibleExpenses}
             keyExtractor={(item) => item.id}
             contentContainerStyle={sharedStyles.listContent}
+            ListHeaderComponent={wide && visibleExpenses.length > 0 ? ExpenseTableHeader : null}
             ListEmptyComponent={
               <ThemedText type="small" themeColor="textSecondary" style={sharedStyles.centerText}>
                 Ei menoja tässä luokassa.
@@ -304,7 +307,7 @@ export default function CategoryExpensesScreen() {
             renderItem={({ item, index }) => (
               <ExpenseListItem
                 expense={item}
-                isFirst={index === 0}
+                isFirst={index === 0 && !wide}
                 isLast={index === visibleExpenses.length - 1}
                 highlighted={selectionMode !== null && selectedIds.has(item.id)}
                 addedByName={

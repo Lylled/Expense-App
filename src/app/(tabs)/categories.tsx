@@ -22,14 +22,14 @@ import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
 import {
   BottomTabInset,
-  MaxContentWidth,
+  PageMaxWidth,
   Spacing,
   TextFieldStyle,
-  WebTabBarClearance,
   inputColors,
 } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
+import { useWideLayout } from '@/hooks/use-wide-layout';
 import { alert } from '@/lib/alert';
 import {
   fetchInvitesForCategory,
@@ -212,6 +212,7 @@ function CategoryRow({
 export default function CategoriesScreen() {
   const { session } = useAuth();
   const theme = useTheme();
+  const wide = useWideLayout();
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -598,9 +599,7 @@ export default function CategoriesScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.header}>
-          <ThemedText type="title" style={styles.title}>
-            Luokat
-          </ThemedText>
+          <ThemedText type="title">Luokat</ThemedText>
 
           {pendingInvitesForMe.map((invite) => (
             <ThemedView key={invite.id} type="backgroundSelected" style={styles.inviteBanner}>
@@ -641,6 +640,11 @@ export default function CategoriesScreen() {
           <ActivityIndicator />
         ) : (
           <FlatList
+            // numColumns can't change on a mounted list, so the key remounts
+            // it when the layout switches between one and two columns.
+            key={wide ? 'grid' : 'list'}
+            numColumns={wide ? 2 : 1}
+            columnWrapperStyle={wide ? styles.gridRow : undefined}
             data={grouped}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.listContent}
@@ -654,7 +658,7 @@ export default function CategoriesScreen() {
               const isShared = sharedCategoryIds.has(item.id);
 
               return (
-                <ThemedView type="surface" style={styles.categoryCard}>
+                <ThemedView type="surface" style={[styles.categoryCard, wide && styles.gridCell]}>
                   <CategoryRow
                     category={item}
                     isSubcategory={false}
@@ -714,9 +718,12 @@ export default function CategoriesScreen() {
                 <View style={styles.archivedSection}>
                   <Pressable
                     accessibilityRole="button"
-                    onPress={() => setShowArchived((current) => !current)}>
+                    accessibilityState={{ expanded: showArchived }}
+                    onPress={() => setShowArchived((current) => !current)}
+                    style={styles.nameRow}>
+                    <Icon name={showArchived ? 'chevronDown' : 'chevronRight'} size={18} color="primary" />
                     <ThemedText type="linkPrimary">
-                      {showArchived ? '▾' : '▸'} Arkistoidut luokat ({archivedCategories.length})
+                      Arkistoidut luokat ({archivedCategories.length})
                     </ThemedText>
                   </Pressable>
 
@@ -908,11 +915,8 @@ const styles = StyleSheet.create({
   header: {
     gap: Spacing.three,
     alignSelf: 'center',
-    maxWidth: MaxContentWidth,
+    maxWidth: PageMaxWidth,
     width: '100%',
-  },
-  title: {
-    marginTop: WebTabBarClearance,
   },
   centerText: {
     textAlign: 'center',
@@ -932,8 +936,15 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     paddingBottom: BottomTabInset + Spacing.three,
     alignSelf: 'center',
-    maxWidth: MaxContentWidth,
+    maxWidth: PageMaxWidth,
     width: '100%',
+  },
+  gridRow: {
+    gap: Spacing.three,
+    alignItems: 'flex-start',
+  },
+  gridCell: {
+    flex: 1,
   },
   categoryCard: {
     borderRadius: Spacing.three,
