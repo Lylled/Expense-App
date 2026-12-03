@@ -368,6 +368,15 @@ export default function SummaryScreen() {
                   <ThemedText type="subtitle" style={[styles.totalAmount, TabularNumbers]}>
                     {formatAmount(total)}
                   </ThemedText>
+                  {/* While a period is in progress its total can include
+                      upcoming recurring expenses; the comparison and the
+                      daily average only count what has happened so far,
+                      so show that figure too. */}
+                  {comparison?.partial && comparableTotal !== total && (
+                    <ThemedText type="small" themeColor="textSecondary" style={TabularNumbers}>
+                      Tähän mennessä {formatAmount(comparableTotal)}
+                    </ThemedText>
+                  )}
                   {comparisonPercentage !== null && (
                     <ThemedText type="small" themeColor="textSecondary">
                       {comparisonPercentage >= 0 ? '+' : ''}
