@@ -8,6 +8,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Icon } from '@/components/icon';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
+import { usePageColumn } from '@/hooks/use-page-column';
 
 type SettingsPathname =
   | '/settings-profile'
@@ -31,12 +32,13 @@ const SETTINGS_LINKS: { pathname: SettingsPathname; label: string }[] = [
 ];
 
 export default function SettingsScreen() {
+  const pageColumn = usePageColumn();
   const { session, signOut } = useAuth();
 
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.scroll}>
+        <ScrollView contentContainerStyle={[styles.scroll, pageColumn]}>
           <ThemedText type="title">Asetukset</ThemedText>
 
           <ThemedView type="surface" style={styles.section}>

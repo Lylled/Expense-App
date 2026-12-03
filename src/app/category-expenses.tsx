@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import { findSelectedName } from '@/components/category-dropdown.shared';
 import { CategorySearchPicker } from '@/components/category-search-picker';
 import { ExpenseListItem, ExpenseTableHeader } from '@/components/expense-list-item';
 import { expenseListStyles as sharedStyles } from '@/components/expense-list.styles';
+import { PageBack } from '@/components/page-back';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { IconButton } from '@/components/icon-button';
@@ -222,12 +223,7 @@ export default function CategoryExpensesScreen() {
       <SafeAreaView style={sharedStyles.safeArea}>
         <View style={sharedStyles.header}>
           <View style={styles.topRow}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.back()}
-              hitSlop={Spacing.two}>
-              <ThemedText type="link">Sulje</ThemedText>
-            </Pressable>
+            <PageBack title={categoryName ?? 'Luokka'} />
             <IconButton
               icon="more"
               onPress={openActionsMenu}
@@ -235,9 +231,7 @@ export default function CategoryExpensesScreen() {
             />
           </View>
 
-          <ThemedText type="title">
-            {categoryName}
-          </ThemedText>
+          <ThemedText type="title">{categoryName}</ThemedText>
 
           {expenses.length > 0 && !selectionMode && (
             <ThemedText type="small" themeColor="textSecondary" style={sharedStyles.centerText}>

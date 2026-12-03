@@ -1,11 +1,12 @@
 import { Image } from 'expo-image';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ChipSelect } from '@/components/chip-select';
 import { PhotoViewerModal } from '@/components/photo-viewer-modal';
+import { PageBack } from '@/components/page-back';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Icon } from '@/components/icon';
@@ -28,8 +29,10 @@ import {
 } from '@/lib/receipt-storage';
 import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/hooks/use-theme';
+import { usePageColumn } from '@/hooks/use-page-column';
 
 export default function SettingsReceiptsScreen() {
+  const pageColumn = usePageColumn({ includesGutter: true });
   const theme = useTheme();
   const [receiptStorageMode, setReceiptStorageMode] = usePersistedChoice(
     RECEIPT_STORAGE_STORAGE_KEY,
@@ -88,14 +91,8 @@ export default function SettingsReceiptsScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.back()}
-          style={styles.closeButton}
-          hitSlop={Spacing.two}>
-          <ThemedText type="link">Sulje</ThemedText>
-        </Pressable>
+      <SafeAreaView style={[styles.safeArea, pageColumn]}>
+        <PageBack title="Kuittikuvat" />
 
         <ThemedText type="title">Kuittikuvat</ThemedText>
 
@@ -177,9 +174,6 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     maxWidth: MaxContentWidth,
     width: '100%',
-  },
-  closeButton: {
-    alignSelf: 'flex-start',
   },
   disclaimer: {
     textAlign: 'center',

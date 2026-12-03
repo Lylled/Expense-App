@@ -1,10 +1,11 @@
-import { router } from 'expo-router';
-import { Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { Platform, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PageBack } from '@/components/page-back';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { usePageColumn } from '@/hooks/use-page-column';
 
 type InfoSection = {
   title: string;
@@ -59,17 +60,12 @@ const SECTIONS: InfoSection[] = [
 ];
 
 export default function SettingsSecurityInfoScreen() {
+  const pageColumn = usePageColumn();
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.scroll}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.back()}
-            style={styles.closeButton}
-            hitSlop={Spacing.two}>
-            <ThemedText type="link">Sulje</ThemedText>
-          </Pressable>
+        <ScrollView contentContainerStyle={[styles.scroll, pageColumn]}>
+          <PageBack title="Tietoturva" />
 
           <ThemedText type="title">Tietoturva</ThemedText>
 
@@ -111,9 +107,6 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     maxWidth: MaxContentWidth,
     width: '100%',
-  },
-  closeButton: {
-    alignSelf: 'flex-start',
   },
   section: {
     borderRadius: Spacing.three,

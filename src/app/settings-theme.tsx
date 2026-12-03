@@ -1,12 +1,13 @@
-import { router } from 'expo-router';
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ChipSelect } from '@/components/chip-select';
+import { PageBack } from '@/components/page-back';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useThemePreference, type ThemePreference } from '@/hooks/use-theme-preference';
+import { usePageColumn } from '@/hooks/use-page-column';
 
 const THEME_PREFERENCE_LABELS: Record<ThemePreference, string> = {
   light: 'Vaalea',
@@ -15,18 +16,13 @@ const THEME_PREFERENCE_LABELS: Record<ThemePreference, string> = {
 };
 
 export default function SettingsThemeScreen() {
+  const pageColumn = usePageColumn({ includesGutter: true });
   const { preference, setPreference } = useThemePreference();
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.back()}
-          style={styles.closeButton}
-          hitSlop={Spacing.two}>
-          <ThemedText type="link">Sulje</ThemedText>
-        </Pressable>
+      <SafeAreaView style={[styles.safeArea, pageColumn]}>
+        <PageBack title="Teema" />
 
         <ThemedText type="title">Teema</ThemedText>
 
@@ -57,9 +53,6 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     maxWidth: MaxContentWidth,
     width: '100%',
-  },
-  closeButton: {
-    alignSelf: 'flex-start',
   },
   section: {
     borderRadius: Spacing.three,

@@ -3,27 +3,24 @@ import { router } from 'expo-router';
 import { Linking, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PageBack } from '@/components/page-back';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Icon } from '@/components/icon';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { usePageColumn } from '@/hooks/use-page-column';
 
 const GITHUB_URL = 'https://github.com/Lylled/Expense-App';
 
 export default function SettingsAboutScreen() {
+  const pageColumn = usePageColumn();
   const version = Constants.expoConfig?.version ?? '-';
 
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.scroll}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.back()}
-            style={styles.closeButton}
-            hitSlop={Spacing.two}>
-            <ThemedText type="link">Sulje</ThemedText>
-          </Pressable>
+        <ScrollView contentContainerStyle={[styles.scroll, pageColumn]}>
+          <PageBack title="Tietoja" />
 
           <ThemedText type="title">Tietoja</ThemedText>
 
@@ -78,9 +75,6 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     maxWidth: MaxContentWidth,
     width: '100%',
-  },
-  closeButton: {
-    alignSelf: 'flex-start',
   },
   section: {
     borderRadius: Spacing.three,

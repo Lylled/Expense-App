@@ -115,6 +115,11 @@ export const MaxContentWidth = 800;
 // The web build's site header, and the list/report pages under it (Menot,
 // Luokat, Koosteet), use this wider measure; forms keep MaxContentWidth.
 export const PageMaxWidth = 1040;
+// Side padding of a page (and of the web site header, so they line up).
+export const PageGutter = Spacing.four;
+// The web build's forms and settings pages: left-aligned under the site
+// header, but no wider than this.
+export const FormMaxWidth = 680;
 // Auth screens (login/register) hold a single narrow form, not a list or
 // dashboard - the app-wide MaxContentWidth would stretch their fields
 // absurdly wide on a desktop browser.

@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,10 +5,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/button';
 import { ChangePasswordForm } from '@/components/change-password-form';
 import { PinSetupForm } from '@/components/pin-setup-form';
+import { PageBack } from '@/components/page-back';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { usePageColumn } from '@/hooks/use-page-column';
 import {
   authenticateWithBiometrics,
   canUseBiometrics,
@@ -44,6 +45,7 @@ function pendingActionPrompt(action: PendingAction, biometricsEnabled: boolean):
 const IS_WEB = Platform.OS === 'web';
 
 export default function SettingsSecurityScreen() {
+  const pageColumn = usePageColumn();
   const theme = useTheme();
   const [status, setStatus] = useState<Status>('loading');
   const [hasBiometrics, setHasBiometrics] = useState(false);
@@ -127,14 +129,8 @@ export default function SettingsSecurityScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.scroll}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.back()}
-            style={styles.closeButton}
-            hitSlop={Spacing.two}>
-            <ThemedText type="link">Sulje</ThemedText>
-          </Pressable>
+        <ScrollView contentContainerStyle={[styles.scroll, pageColumn]}>
+          <PageBack title="Lukitus" />
 
           <ThemedText type="title">Lukitus</ThemedText>
 
@@ -280,9 +276,6 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     maxWidth: MaxContentWidth,
     width: '100%',
-  },
-  closeButton: {
-    alignSelf: 'flex-start',
   },
   section: {
     borderRadius: Spacing.three,

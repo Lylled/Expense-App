@@ -16,6 +16,7 @@ import { Button } from '@/components/button';
 import { findSelectedName, flattenCategories } from '@/components/category-dropdown.shared';
 import { CategorySearchPicker } from '@/components/category-search-picker';
 import { Checkbox } from '@/components/checkbox';
+import { PageBack } from '@/components/page-back';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { IconButton } from '@/components/icon-button';
@@ -23,6 +24,8 @@ import { MaxContentWidth, Spacing, TextFieldStyle, inputColors } from '@/constan
 import { useAuth } from '@/hooks/use-auth';
 import { usePersistedChoice } from '@/hooks/use-persisted-choice';
 import { useTheme } from '@/hooks/use-theme';
+import { usePageColumn } from '@/hooks/use-page-column';
+import { useWideLayout } from '@/hooks/use-wide-layout';
 import {
   decorateWithOwnerNames,
   fetchCategories,
@@ -57,6 +60,11 @@ function hasCategoryId(item: ReviewItem): item is ReviewItem & { categoryId: str
 }
 
 export default function ReceiptScanScreen() {
+  const pageColumn = usePageColumn({ includesGutter: true });
+  // Wide web: a left-aligned page under the site header; on a phone the
+  // picker screen stays centered.
+  const wide = useWideLayout();
+  const centerText = wide ? undefined : styles.centerText;
   const { session } = useAuth();
   const theme = useTheme();
   const [receiptStorageMode] = usePersistedChoice(
@@ -285,56 +293,45 @@ export default function ReceiptScanScreen() {
     router.back();
   }
 
-  const closeButton = (
-    <Pressable
-      accessibilityRole="button"
-      onPress={() => router.back()}
-      style={styles.closeButton}
-      hitSlop={Spacing.two}>
-      <ThemedText type="link">Sulje</ThemedText>
-    </Pressable>
-  );
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        {closeButton}
+      <SafeAreaView style={[styles.safeArea, wide && styles.alignStart, pageColumn]}>
+        <PageBack title={Platform.OS === 'web' ? 'Lataa kuitin kuva' : 'Kuvaa kuitti'} />
 
         {!photoUri && (
           <>
             <ThemedText type="subtitle">
               {Platform.OS === 'web' ? 'Lataa kuitin kuva' : 'Kuvaa kuitti'}
             </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>
+            <ThemedText type="small" themeColor="textSecondary" style={centerText}>
               {Platform.OS === 'web'
                 ? 'Lataa kuva kuitista niin, että koko kuitti näkyy kuvassa. Tekoäly lukee kuvan sellaisenaan, joten kuvaa ei tarvitse rajata tai suoristaa erikseen.'
                 : 'Ota kuva kuitista tai valitse jo olemassa oleva kuva niin, että koko kuitti näkyy kuvassa. Tekoäly lukee kuvan sellaisenaan, joten kuvaa ei tarvitse rajata tai suoristaa erikseen.'}
             </ThemedText>
 
-            <View style={styles.pickButtonsRow}>
+            <View style={[styles.pickButtonsRow, wide && styles.alignStart]}>
               {Platform.OS !== 'web' && (
-                <Pressable
-                  accessibilityRole="button"
-                  style={[styles.button, { backgroundColor: theme.backgroundElement }]}
+                <Button
+                  label="Ota kuva"
+                  variant="secondary"
+                  size="compact"
                   onPress={() => handlePickImage('camera')}
-                  disabled={status === 'scanning'}>
-                  <ThemedText type="smallBold">Ota kuva</ThemedText>
-                </Pressable>
+                  disabled={status === 'scanning'}
+                />
               )}
-              <Pressable
-                accessibilityRole="button"
-                style={[styles.button, { backgroundColor: theme.backgroundElement }]}
+              <Button
+                label={Platform.OS === 'web' ? 'Lataa kuva kuitista' : 'Valitse kuvista'}
+                variant="secondary"
+                size="compact"
                 onPress={() => handlePickImage('library')}
-                disabled={status === 'scanning'}>
-                <ThemedText type="smallBold">
-                  {Platform.OS === 'web' ? 'Lataa kuva kuitista' : 'Valitse kuvista'}
-                </ThemedText>
-              </Pressable>
+                disabled={status === 'scanning'}
+              />
             </View>
 
             {status === 'scanning' && <ActivityIndicator />}
             {status === 'error' && (
-              <ThemedText style={styles.centerText}>Virhe: {errorMessage}</ThemedText>
+              <ThemedText style={centerText}>Virhe: {errorMessage}</ThemedText>
             )}
           </>
         )}
@@ -346,13 +343,13 @@ export default function ReceiptScanScreen() {
             {status === 'recognizing' && (
               <>
                 <ActivityIndicator />
-                <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>
+                <ThemedText type="small" themeColor="textSecondary" style={centerText}>
                   Tekoäly lukee kuittia…
                 </ThemedText>
               </>
             )}
             {status === 'error' && (
-              <ThemedText style={styles.centerText}>Virhe: {errorMessage}</ThemedText>
+              <ThemedText style={centerText}>Virhe: {errorMessage}</ThemedText>
             )}
 
             {(status === 'reviewing' || status === 'saving') && (
@@ -370,7 +367,7 @@ export default function ReceiptScanScreen() {
                 />
 
                 {items.length === 0 ? (
-                  <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>
+                  <ThemedText type="small" themeColor="textSecondary" style={centerText}>
                     Tuotteita ei tunnistettu kuitilta.
                   </ThemedText>
                 ) : (
@@ -460,25 +457,13 @@ export default function ReceiptScanScreen() {
                 )}
 
                 {errorMessage !== '' && (
-                  <ThemedText type="small" style={styles.centerText}>
+                  <ThemedText type="small" style={centerText}>
                     {errorMessage}
                   </ThemedText>
                 )}
 
-                <Button
-                  label="Tallenna menot"
-                  style={styles.flexButton}
-                  onPress={handleSave}
-                  loading={status === 'saving'}
-                />
-
-                <Pressable
-
-                  accessibilityRole="button"
-                  style={[styles.button, { backgroundColor: theme.backgroundElement }]}
-                  onPress={handleReset}>
-                  <ThemedText type="smallBold">Valitse toinen kuva</ThemedText>
-                </Pressable>
+                <Button label="Tallenna menot" onPress={handleSave} loading={status === 'saving'} />
+                <Button label="Valitse toinen kuva" variant="secondary" onPress={handleReset} />
               </>
             )}
           </ScrollView>
@@ -489,9 +474,6 @@ export default function ReceiptScanScreen() {
 }
 
 const styles = StyleSheet.create({
-  flexButton: {
-    flex: 1,
-  },
   container: {
     flex: 1,
   },
@@ -505,22 +487,18 @@ const styles = StyleSheet.create({
     maxWidth: MaxContentWidth,
     width: '100%',
   },
+  alignStart: {
+    alignItems: 'flex-start',
+    justifyContent: 'flex-start',
+  },
   centerText: {
     textAlign: 'center',
-  },
-  closeButton: {
-    alignSelf: 'flex-start',
   },
   pickButtonsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
     gap: Spacing.three,
-  },
-  button: {
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
   },
   resultScroll: {
     gap: Spacing.three,

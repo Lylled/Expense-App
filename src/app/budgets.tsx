@@ -1,4 +1,4 @@
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,12 +7,14 @@ import { Button } from '@/components/button';
 import { flattenCategories } from '@/components/category-dropdown.shared';
 import { CategorySearchPicker } from '@/components/category-search-picker';
 import { ChipSelect } from '@/components/chip-select';
+import { PageBack } from '@/components/page-back';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { IconButton } from '@/components/icon-button';
 import { MaxContentWidth, Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
+import { usePageColumn } from '@/hooks/use-page-column';
 import { alert } from '@/lib/alert';
 import {
   BUDGET_PERIOD_KINDS,
@@ -44,6 +46,7 @@ const PERIOD_KIND_LABELS: Record<BudgetPeriodKind, string> = {
 const HOUSEHOLD_SENTINEL = '__household__';
 
 export default function BudgetsScreen() {
+  const pageColumn = usePageColumn();
   const theme = useTheme();
   const { session } = useAuth();
   const params = useLocalSearchParams<{ categoryId?: string; periodKind?: string }>();
@@ -213,14 +216,8 @@ export default function BudgetsScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.scroll}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.back()}
-            style={styles.closeButton}
-            hitSlop={Spacing.two}>
-            <ThemedText type="link">Sulje</ThemedText>
-          </Pressable>
+        <ScrollView contentContainerStyle={[styles.scroll, pageColumn]}>
+          <PageBack title="Budjetit" />
 
           <ThemedText type="title">Budjetit</ThemedText>
 
@@ -337,9 +334,6 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     maxWidth: MaxContentWidth,
     width: '100%',
-  },
-  closeButton: {
-    alignSelf: 'flex-start',
   },
   centerText: {
     textAlign: 'center',

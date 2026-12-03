@@ -2,44 +2,56 @@ import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import type { PropsWithChildren } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { AlertHost } from '@/components/alert-host';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { AppLockGate } from '@/components/app-lock-gate';
+import { SiteHeader } from '@/components/site-header';
 import { Colors, FontFamily } from '@/constants/theme';
 import { AuthProvider, useAuth } from '@/hooks/use-auth';
 import { ThemePreferenceProvider, useThemePreference } from '@/hooks/use-theme-preference';
 
 SplashScreen.preventAutoHideAsync();
 
+// Pages opened on top of the tabs: a modal sheet on a phone, an ordinary
+// page under the site header on the web.
+const pageOverTabs =
+  Platform.OS === 'web' ? { animation: 'none' as const } : { presentation: 'modal' as const };
+
 function RootNavigator() {
   const { session, isLoading, isPasswordRecovery } = useAuth();
 
   if (isLoading) return null;
 
+  const signedIn = !!session && !isPasswordRecovery;
+
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      {/* isPasswordRecovery overrides both guards - exchanging a recovery
-          link's code creates a real session, but the user still needs to
-          see the reset-password screen (in the auth stack) before landing
-          in the app, not skip straight past it into the tabs. */}
-      <Stack.Protected guard={!session || isPasswordRecovery}>
-        <Stack.Screen name="(auth)" />
-      </Stack.Protected>
-      <Stack.Protected guard={!!session && !isPasswordRecovery}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="receipt-scan" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="category-expenses" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="settings-profile" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="settings-theme" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="settings-receipts" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="settings-security" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="settings-about" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="settings-security-info" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="feedback" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="budgets" options={{ presentation: 'modal' }} />
-      </Stack.Protected>
-    </Stack>
+    <View style={styles.root}>
+      {signedIn && <SiteHeader />}
+      <Stack screenOptions={{ headerShown: false }}>
+        {/* isPasswordRecovery overrides both guards - exchanging a recovery
+            link's code creates a real session, but the user still needs to
+            see the reset-password screen (in the auth stack) before landing
+            in the app, not skip straight past it into the tabs. */}
+        <Stack.Protected guard={!signedIn}>
+          <Stack.Screen name="(auth)" />
+        </Stack.Protected>
+        <Stack.Protected guard={signedIn}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="receipt-scan" options={pageOverTabs} />
+          <Stack.Screen name="category-expenses" options={pageOverTabs} />
+          <Stack.Screen name="settings-profile" options={pageOverTabs} />
+          <Stack.Screen name="settings-theme" options={pageOverTabs} />
+          <Stack.Screen name="settings-receipts" options={pageOverTabs} />
+          <Stack.Screen name="settings-security" options={pageOverTabs} />
+          <Stack.Screen name="settings-about" options={pageOverTabs} />
+          <Stack.Screen name="settings-security-info" options={pageOverTabs} />
+          <Stack.Screen name="feedback" options={pageOverTabs} />
+          <Stack.Screen name="budgets" options={pageOverTabs} />
+        </Stack.Protected>
+      </Stack>
+    </View>
   );
 }
 
@@ -106,3 +118,9 @@ export default function RootLayout() {
     </ThemePreferenceProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+});

@@ -23,6 +23,7 @@ import {
 } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
+import { usePageColumn } from '@/hooks/use-page-column';
 import { setBudget } from '@/lib/budgets';
 import { categoryDisplayName, fetchCategories, foreignOwnerIds, type Category } from '@/lib/categories';
 import {
@@ -54,6 +55,7 @@ const WELCOME_MESSAGE: DisplayMessage = {
 };
 
 export default function ChatScreen() {
+  const pageColumn = usePageColumn();
   const theme = useTheme();
   const { session } = useAuth();
   const scrollRef = useRef<ScrollView>(null);
@@ -149,7 +151,7 @@ export default function ChatScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <KeyboardAvoidingView
-          style={styles.keyboardAvoiding}
+          style={[styles.keyboardAvoiding, pageColumn]}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <ThemedText type="title">Avustaja</ThemedText>
 
