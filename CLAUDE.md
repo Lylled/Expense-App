@@ -20,7 +20,7 @@ A Finnish-language expense-tracking app ("meno" = expense, "luotsi" = pilot; for
 - `expo-router` (including `unstable-native-tabs` and `expo-router/ui`), `react-native-reanimated`, `react-native-svg` (chat assistant's charts + the Google logo asset), `expo-image`, `expo-local-authentication` + `expo-secure-store` (app lock), `expo-file-system` + `expo-media-library` (receipt photo storage).
 - Supabase: Postgres + RLS, Auth (email/password + Google OAuth, PKCE flow), Storage is not used (receipt photos are either device-local or app-sandboxed, never uploaded), Edge Functions.
 - Gemini (`parse-receipt`) and Anthropic Claude (`chat-assistant`) as the two external AI APIs, both called only from edge functions - API keys never reach the client.
-- Jest + `jest-expo` for unit tests (`src/lib/*.test.ts` - pure logic only, no component/integration tests exist). ESLint (`eslint-config-expo`), React Compiler is enabled.
+- Jest + `jest-expo` for unit tests (`src/lib/*.test.ts` - pure logic only, no component/integration tests exist), and SQL RLS tests in `supabase/tests/` (`npm run test:rls`). ESLint (`eslint-config-expo`), React Compiler is enabled.
 
 ## Coding conventions
 
@@ -40,8 +40,9 @@ A Finnish-language expense-tracking app ("meno" = expense, "luotsi" = pilot; for
 - `npm run typecheck` - `tsc --noEmit`
 - `npm run lint` - `expo lint` (must stay at zero warnings)
 - `npm test` - `jest` (unit tests for `src/lib/*` only)
+- `npm run test:rls` - runs every migration in `supabase/sql/` on a throwaway local Postgres (`supabase/tests/supabase-shim.sql` stands in for Supabase's auth schema and roles), then `supabase/tests/rls.test.sql`, which acts as different users and checks what RLS allows. Needs a local PostgreSQL server install. Run it after writing a migration, and add a check there for any new policy.
 - `npm run web` - `expo start --web` (fastest way to manually verify a UI change; Playwright can drive it headlessly)
 - `npm run android` - `expo run:android` (full native rebuild; required after adding/removing a native dependency such as `react-native-svg`, not just a JS change)
 - `npm run reset-project` - do not run this; it resets the template to a blank starter app
 
-Run `typecheck`, `lint` and `test` after any non-trivial change, before considering it done.
+Run `typecheck`, `lint` and `test` after any non-trivial change, before considering it done - plus `test:rls` after any change under `supabase/sql/`.
