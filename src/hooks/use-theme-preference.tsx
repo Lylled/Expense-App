@@ -18,9 +18,19 @@ const ThemePreferenceContext = createContext<ThemePreferenceContextValue | null>
 
 export function ThemePreferenceProvider({ children }: PropsWithChildren) {
   const systemScheme = useSystemColorScheme();
-  const [preference, setPreference] = usePersistedChoice(STORAGE_KEY, THEME_PREFERENCE_VALUES, 'system');
+  const [preference, setPreference, isLoaded] = usePersistedChoice(
+    STORAGE_KEY,
+    THEME_PREFERENCE_VALUES,
+    'system'
+  );
 
   const colorScheme = preference === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : preference;
+
+  // Nothing renders until the stored choice is known: otherwise the first
+  // frames use the system scheme and then flip, a visible flash for anyone
+  // who picked the other one. A native app's splash screen stays up
+  // meanwhile (its overlay is rendered inside this provider).
+  if (!isLoaded) return null;
 
   return (
     <ThemePreferenceContext.Provider value={{ preference, colorScheme, setPreference }}>
