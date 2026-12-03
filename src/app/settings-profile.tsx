@@ -19,6 +19,9 @@ import { usePageColumn } from '@/hooks/use-page-column';
 import { alert } from '@/lib/alert';
 import { fetchMyProfile, updateDisplayName } from '@/lib/profile';
 import { deleteMyAccount } from '@/lib/account';
+import { hasPasswordLogin } from '@/lib/password-rules';
+
+const DELETE_CONFIRMATION_WORD = 'POISTA';
 
 export default function SettingsProfileScreen() {
   const pageColumn = usePageColumn({ includesGutter: true });
@@ -31,6 +34,13 @@ export default function SettingsProfileScreen() {
 
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteMessage, setDeleteMessage] = useState('');
+  // The account's password - or, for one made with Google (no password),
+  // the word POISTA typed out - before the delete button does anything.
+  const [deleteConfirmation, setDeleteConfirmation] = useState('');
+  const hasPassword = !!session && hasPasswordLogin(session.user);
+  const canDelete = hasPassword
+    ? deleteConfirmation.length > 0
+    : deleteConfirmation.trim().toUpperCase() === DELETE_CONFIRMATION_WORD;
 
   useEffect(() => {
     if (!session) return;
@@ -53,9 +63,13 @@ export default function SettingsProfileScreen() {
     setIsDeleting(true);
     setDeleteMessage('');
 
-    const error = await deleteMyAccount();
+    const email = session?.user.email;
+    const error = await deleteMyAccount(
+      hasPassword && email ? { email, password: deleteConfirmation } : null
+    );
     if (error) {
       setDeleteMessage(error);
+      setDeleteConfirmation('');
       setIsDeleting(false);
       return;
     }
@@ -116,12 +130,25 @@ export default function SettingsProfileScreen() {
             <ThemedText type="small" themeColor="textSecondary">
               Poistaa tilisi ja kaikki menosi ja kategoriasi pysyvästi.
             </ThemedText>
+            <TextInput
+              style={[TextFieldStyle, inputColors(theme)]}
+              placeholder={
+                hasPassword ? 'Vahvista salasanallasi' : `Kirjoita ${DELETE_CONFIRMATION_WORD} vahvistukseksi`
+              }
+              placeholderTextColor={theme.textTertiary}
+              secureTextEntry={hasPassword}
+              autoComplete={hasPassword ? 'current-password' : 'off'}
+              autoCapitalize={hasPassword ? 'none' : 'characters'}
+              value={deleteConfirmation}
+              onChangeText={setDeleteConfirmation}
+            />
             {deleteMessage !== '' && <ThemedText type="small">{deleteMessage}</ThemedText>}
             <Button
               label="Poista profiili"
               variant="danger"
               size="compact"
               onPress={confirmDeleteAccount}
+              disabled={!canDelete}
               loading={isDeleting}
             />
           </ThemedView>

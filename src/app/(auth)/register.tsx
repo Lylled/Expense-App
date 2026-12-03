@@ -14,7 +14,7 @@ import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { translateAuthError } from '@/lib/auth-errors';
 import { signInWithGoogle } from '@/lib/oauth';
-import { checkPasswordBreached } from '@/lib/password-breach';
+import { checkNewPassword, MIN_PASSWORD_LENGTH } from '@/lib/password-rules';
 
 export default function RegisterScreen() {
   const { signUp } = useAuth();
@@ -32,19 +32,12 @@ export default function RegisterScreen() {
   async function handleRegister() {
     setErrorMessage('');
 
-    if (password !== confirmPassword) {
-      setErrorMessage('Salasanat eivät täsmää.');
-      return;
-    }
-
     setIsSubmitting(true);
 
-    const breachResult = await checkPasswordBreached(password);
-    if (breachResult.status === 'checked' && breachResult.breached) {
+    const passwordProblem = await checkNewPassword(password, confirmPassword);
+    if (passwordProblem) {
       setIsSubmitting(false);
-      setErrorMessage(
-        `Tämä salasana on esiintynyt tietovuodoissa (${breachResult.count} kertaa) - valitse toinen salasana.`
-      );
+      setErrorMessage(passwordProblem);
       return;
     }
 
@@ -127,7 +120,7 @@ export default function RegisterScreen() {
           onSubmitEditing={() => canSubmit && handleRegister()}
         />
         <ThemedText type="small" themeColor="textSecondary" style={styles.hintText}>
-          Vähintään 6 merkkiä
+          Vähintään {MIN_PASSWORD_LENGTH} merkkiä
         </ThemedText>
         <AuthPasswordField
           placeholder="Vahvista salasana"

@@ -3,9 +3,15 @@ import { describeFunctionError } from '@/lib/edge-functions';
 import { supabase } from '@/lib/supabase';
 
 /** Permanently deletes the signed-in user's account (delete-account edge
- * function - only the service role can remove an auth user). Returns a
- * message to show, or null once the account is gone. */
-export async function deleteMyAccount(): Promise<string | null> {
+ * function - only the service role can remove an auth user). An account
+ * with a password must give it again first, as for a password change: a
+ * session alone - say, an unlocked phone - shouldn't be enough to wipe
+ * everything. Returns a message to show, or null once the account is gone. */
+export async function deleteMyAccount(reauth: { email: string; password: string } | null): Promise<string | null> {
+  if (reauth) {
+    const { error: reauthError } = await supabase.auth.signInWithPassword(reauth);
+    if (reauthError) return 'Salasana on väärin.';
+  }
   const { error } = await supabase.functions.invoke('delete-account');
   return error ? describeFunctionError(error) : null;
 }
