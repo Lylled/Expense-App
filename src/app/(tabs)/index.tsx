@@ -1,5 +1,5 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -28,10 +28,13 @@ import {
 } from '@/lib/categories';
 import {
   addExpense,
+  EXPENSE_PAGE_SIZE,
+  fetchExpenseById,
+  fetchExpensePage,
   isoDateToFinnish,
+  mergeExpensePage,
   parseFinnishDate,
   todayAsFinnishDate,
-  todayAsIsoDate,
   type ExpenseWithCategory,
 } from '@/lib/expenses';
 import { fetchDisplayNames } from '@/lib/profile';
@@ -61,6 +64,11 @@ export default function ExpensesScreen() {
   const params = useLocalSearchParams<{ editId?: string }>();
 
   const [expenses, setExpenses] = useState<ExpenseWithCategory[]>([]);
+  const [hasMore, setHasMore] = useState(true);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  // How many expenses are on screen, so a refresh after an edit reloads all
+  // of them instead of snapping the list back to its first page.
+  const loadedCountRef = useRef(0);
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
@@ -90,28 +98,51 @@ export default function ExpensesScreen() {
   );
 
   // Arriving from Koosteet's "Suurimmat menot" (a click there opens this
-  // same expense for editing) - waits for `expenses` to actually be loaded,
-  // and the handledEditParam guard means this only fires once per param
-  // value even if the user then cancels out of editing.
+  // same expense for editing). The expense may not be in the loaded pages -
+  // it can be far back, or a future recurring occurrence - so it's fetched
+  // on its own then. handledEditParam makes this fire once per param value,
+  // even if the user then cancels out of editing.
   useEffect(() => {
-    if (!params.editId || params.editId === handledEditParam) return;
-    const target = expenses.find((expense) => expense.id === params.editId);
-    if (target) {
-      startEditingExpense(target);
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setHandledEditParam(params.editId);
+    if (!params.editId || params.editId === handledEditParam || isLoading) return;
+    const editId = params.editId;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setHandledEditParam(editId);
+    const loaded = expenses.find((expense) => expense.id === editId);
+    if (loaded) {
+      startEditingExpense(loaded);
+      return;
     }
-  }, [params.editId, expenses, handledEditParam]);
+    fetchExpenseById(editId).then((target) => {
+      if (target) startEditingExpense(target);
+    });
+  }, [params.editId, expenses, handledEditParam, isLoading]);
 
   async function fetchExpenses() {
-    const { data, error } = await supabase
-      .from('expenses')
-      .select('*, category:categories(name)')
-      .order('expense_date', { ascending: false })
-      .order('created_at', { ascending: false });
+    const count = Math.max(loadedCountRef.current, EXPENSE_PAGE_SIZE);
+    const { data, error } = await fetchExpensePage(0, count);
+    if (error) {
+      setErrorMessage(error);
+      return;
+    }
+    loadedCountRef.current = data.length;
+    setExpenses(data);
+    setHasMore(data.length === count);
+  }
 
-    if (error) setErrorMessage(error.message);
-    else setExpenses(data ?? []);
+  // The next page, when the list is scrolled near its end.
+  async function loadMore() {
+    if (!hasMore || isLoadingMore || isLoading) return;
+    setIsLoadingMore(true);
+    const { data, error } = await fetchExpensePage(expenses.length);
+    setIsLoadingMore(false);
+    if (error) {
+      setErrorMessage(error);
+      return;
+    }
+    const merged = mergeExpensePage(expenses, data, EXPENSE_PAGE_SIZE);
+    loadedCountRef.current = merged.expenses.length;
+    setExpenses(merged.expenses);
+    setHasMore(merged.hasMore);
   }
 
   function fetchCategoriesList() {
@@ -147,16 +178,6 @@ export default function ExpensesScreen() {
     return groupByParent(displayCategories);
   }, [categories, categoryId, session, ownerNames]);
 
-  // Expenses are fetched in full (including recurring occurrences
-  // materialized up to 24 months ahead, so Koosteet can show them once that
-  // future month comes into view) - but the Menot list itself should only
-  // show what's actually happened so far, not clutter up with next year's
-  // rent. `expenses` (unfiltered) stays around for the editId-from-Koosteet
-  // lookup above, which does need to find a future occurrence.
-  const visibleExpenses = useMemo(() => {
-    const today = todayAsIsoDate();
-    return expenses.filter((expense) => expense.expense_date <= today);
-  }, [expenses]);
 
   function resetForm() {
     setAmount('');
@@ -388,10 +409,15 @@ export default function ExpensesScreen() {
           <ActivityIndicator />
         ) : (
           <FlatList
-            data={visibleExpenses}
+            data={expenses}
             keyExtractor={(item) => item.id}
             contentContainerStyle={sharedStyles.listContent}
-            ListHeaderComponent={wide && visibleExpenses.length > 0 ? ExpenseTableHeader : null}
+            onEndReached={loadMore}
+            onEndReachedThreshold={0.5}
+            ListFooterComponent={
+              isLoadingMore ? <ActivityIndicator style={styles.loadingMore} /> : null
+            }
+            ListHeaderComponent={wide && expenses.length > 0 ? ExpenseTableHeader : null}
             ListEmptyComponent={
               <ThemedText type="small" themeColor="textSecondary" style={sharedStyles.centerText}>
                 Ei vielä menoja. Lisää ensimmäinen yllä.
@@ -401,7 +427,7 @@ export default function ExpensesScreen() {
               <ExpenseListItem
                 expense={item}
                 isFirst={index === 0 && !wide}
-                isLast={index === visibleExpenses.length - 1}
+                isLast={index === expenses.length - 1}
                 highlighted={editingId === item.id}
                 actions={
                   <CategoryActionMenu
@@ -517,6 +543,9 @@ export default function ExpensesScreen() {
 }
 
 const styles = StyleSheet.create({
+  loadingMore: {
+    paddingVertical: Spacing.three,
+  },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
