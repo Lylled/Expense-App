@@ -7,7 +7,14 @@ import { ExpenseListItem } from '@/components/expense-list-item';
 import { SelectDropdown } from '@/components/select-dropdown';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing, TextFieldStyle, WebTabBarClearance, inputColors } from '@/constants/theme';
+import {
+  MaxContentWidth,
+  Spacing,
+  TabularNumbers,
+  TextFieldStyle,
+  WebTabBarClearance,
+  inputColors,
+} from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/hooks/use-auth';
 import { budgetPeriodKindFor, fetchBudgets, findBudget, type Budget } from '@/lib/budgets';
@@ -335,7 +342,7 @@ export default function SummaryScreen() {
                 <ThemedText type="small" themeColor="textSecondary">
                   {scopeName}
                 </ThemedText>
-                <ThemedText type="subtitle" style={styles.totalAmount}>
+                <ThemedText type="subtitle" style={[styles.totalAmount, TabularNumbers]}>
                   {formatAmount(total)}
                 </ThemedText>
                 {comparisonPercentage !== null && (
@@ -381,7 +388,7 @@ export default function SummaryScreen() {
                               ]}
                             />
                           </View>
-                          <ThemedText type="small" themeColor="textSecondary">
+                          <ThemedText type="small" themeColor="textSecondary" style={TabularNumbers}>
                             {formatAmount(total)} / {formatAmount(budget.amount)} (
                             {(budgetSpentPercentage ?? 0).toFixed(0)} % käytetty)
                             {budgetElapsedPercentage !== null &&
@@ -423,7 +430,7 @@ export default function SummaryScreen() {
                               </ThemedText>
                             )}
                           </View>
-                          <ThemedText type="small">
+                          <ThemedText type="small" style={TabularNumbers}>
                             {formatAmount(row.amount)} ({row.percentage.toFixed(0)} %)
                           </ThemedText>
                         </View>

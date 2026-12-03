@@ -55,6 +55,17 @@
         {
           "faceIDPermission": "Sovellus käyttää Face ID:tä sovelluksen lukituksen avaamiseen"
         }
+      ],
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/Figtree-Regular.ttf",
+            "./assets/fonts/Figtree-Medium.ttf",
+            "./assets/fonts/Figtree-SemiBold.ttf",
+            "./assets/fonts/Figtree-Bold.ttf"
+          ]
+        }
       ]
     ],
     "experiments": {

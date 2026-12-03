@@ -6,7 +6,7 @@ import { expenseListStyles as styles } from '@/components/expense-list.styles';
 import { PhotoViewerModal } from '@/components/photo-viewer-modal';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Spacing, TabularNumbers } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatAmount, type ExpenseWithCategory } from '@/lib/expenses';
 
@@ -54,7 +54,7 @@ export function ExpenseListItem({ expense, highlighted, actions, addedByName }: 
             </ThemedText>
           )}
         </View>
-        <ThemedText type="smallBold">
+        <ThemedText type="smallBold" style={TabularNumbers}>
           {formatAmount(expense.amount)}
           {Boolean(expense.recurring_expense_id) && ' ↻'}
         </ThemedText>

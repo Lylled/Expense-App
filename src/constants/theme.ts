@@ -7,7 +7,7 @@
 
 import '@/global.css';
 
-import { Platform } from 'react-native';
+import { Platform, type TextStyle } from 'react-native';
 
 export const Colors = {
   light: {
@@ -102,6 +102,20 @@ export const Fonts = Platform.select({
     mono: 'var(--font-mono)',
   },
 });
+
+// Figtree, bundled in assets/fonts and registered with the expo-font config
+// plugin. Each weight is its own family (named after its file), so a style
+// picks a weight by family and never sets fontWeight - on Android a custom
+// family plus fontWeight can silently fall back to the system font.
+export const FontFamily = {
+  regular: 'Figtree-Regular',
+  medium: 'Figtree-Medium',
+  semibold: 'Figtree-SemiBold',
+  bold: 'Figtree-Bold',
+} as const;
+
+// Lines digits up in columns, for amounts in lists, totals and summaries.
+export const TabularNumbers: TextStyle = { fontVariant: ['tabular-nums'] };
 
 export const Spacing = {
   half: 2,

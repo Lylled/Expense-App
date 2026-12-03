@@ -3,7 +3,7 @@ import type { LayoutChangeEvent } from 'react-native';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 
-import { ChartPalette, Spacing } from '@/constants/theme';
+import { ChartPalette, FontFamily, Spacing } from '@/constants/theme';
 import { useThemePreference } from '@/hooks/use-theme-preference';
 import type { ChartSpec } from '@/lib/chat-assistant';
 
@@ -167,7 +167,7 @@ function describeArcPath(cx: number, cy: number, r: number, startAngle: number, 
 
 const styles = StyleSheet.create({
   container: { gap: Spacing.two },
-  title: { fontWeight: '600', fontSize: 15 },
+  title: { fontFamily: FontFamily.semibold, fontSize: 15 },
   pieRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   pieLegend: { flex: 1, gap: Spacing.one },
   pieLegendRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
