@@ -19,22 +19,20 @@ Tracks what's done, what's left, and why things were built the way they were. Se
 
 ## Unfinished / open
 
-- **Code review fixes (2026-12-03) need manual deploy steps**: run `supabase/sql/017_security_hardening.sql` in the SQL editor first, then redeploy all four edge functions (`parse-receipt`, `chat-assistant`, `send-category-invite`, `delete-account`) - `send-category-invite` fails without 017's `last_emailed_at` column and `email_has_account()`. No app rebuild needed beyond a normal JS update.
-- **Open findings from the 2026-12-03 code review**, not fixed yet:
-  - App lock: unlimited PIN attempts (no lockout/backoff), PIN hashed with unsalted SHA-256.
-  - `parse-receipt` has no per-user rate limit (only auth); a signed-in user can still spend Gemini quota in a loop.
-  - `createRecurringExpense` isn't atomic - if the first occurrence's insert fails, the series row stays and keeps generating.
-  - Expired receipt photo cleanup in `settings-receipts.tsx` stops at the first `File.delete()` that throws.
-  - Amounts over 99 999 999,99 € pass client validation and come back as a raw "numeric field overflow" error.
-  - The Supabase session in SecureStore can exceed its recommended 2048-byte value size (esp. with Google sign-in).
-  - Structure: `categories.tsx` is ~1000 lines/23 `useState`s; the owner-name lookup effect is copy-pasted in five screens (a `useOwnerNames` hook); several screens still call `supabase` directly for queries `src/lib` should own; `index.tsx` re-implements `parseAmountInput`; `expo-sqlite`, `expo-glass-effect` and `expo-system-ui` are unused (removing them needs a native rebuild).
-  - `npm audit` still lists 6 advisories in Expo CLI/Metro build tooling, fixable only by downgrading Expo - wait for an upstream release.
+- **Code review fixes (2026-12-03) need manual deploy steps**, in this order:
+  1. Run `supabase/sql/017_security_hardening.sql`, then `supabase/sql/018_receipt_scan_usage.sql` in the SQL editor.
+  2. Redeploy all four edge functions (`parse-receipt`, `chat-assistant`, `send-category-invite`, `delete-account`). `send-category-invite` fails without 017 (`last_emailed_at`, `email_has_account()`), and `parse-receipt` refuses to scan without 018 (`increment_receipt_scan_usage`).
+  3. Rebuild the native app (`npx expo prebuild --clean`, then `npm run android`): `expo-sqlite` was removed. The PIN lockout, salted PIN hash and chunked session storage are native-only and have only been unit-tested - check them on a device (wrong PIN 5 times -> 30 s lockout; an existing PIN still unlocks; staying signed in across an app restart).
+- **Still open after the 2026-12-03 code review**:
+  - `npm audit` lists 6 advisories in Expo CLI/Metro build tooling, fixable only by downgrading Expo - wait for an upstream release.
+  - The app lock's salted SHA-256 is fast to compute, so a PIN hash copied out of the device's keystore could still be brute-forced offline (a PIN has at most a million values); the attempt limit is what protects it in practice. expo-crypto has no slow KDF (PBKDF2/scrypt) to use instead.
+  - Edge function request validation (`validateRequestBody` in `parse-receipt`/`chat-assistant`) has no automated tests: the single-file-per-function convention leaves nothing importable without starting the server.
 
 - **Issue #56** - inviting someone to a shared category by email doesn't create an account for them if they don't already have one; they currently have to register separately first, then the invite resolves.
 - **Issue #48** - final pre-release testing pass hasn't been done.
 - **Issue #44** - no dedicated home/dashboard screen; Menot (the expense list) is the landing tab today.
 - **Menoluotsi rename needs manual steps after merge**: in Supabase Dashboard -> Authentication -> URL Configuration add `menoluotsi://auth-callback` and `menoluotsi:///reset-password` (keep the old `kuittisovellus://` ones until every device runs the new build); redeploy `send-category-invite` and `chat-assistant`; regenerate and rebuild the native app with `npx expo prebuild --clean` then `npm run android` (a plain `npm run android` reuses an existing `android/` folder with the old package, scheme, icon and fonts) and uninstall the old `com.anonymous.kuittisovellus` app from test devices; register `menoluotsi.fi` and check trademarks (PRH, TMview) before release. Category invites emailed before the rename still link to `kuittisovellus://` and won't open the new app.
-- No component/integration tests exist, only unit tests for pure logic in `src/lib/*` and the SQL RLS tests (`npm run test:rls`). Edge function input validation is untested (the functions are single Deno files by convention). UI changes are currently verified manually (Playwright on web, or a real device/emulator for native-only behavior).
+- No component/integration tests exist, only unit tests for pure logic in `src/lib/*` and the SQL RLS tests (`npm run test:rls`). UI changes are currently verified manually (Playwright on web, or a real device/emulator for native-only behavior).
 
 ## Known bugs
 
