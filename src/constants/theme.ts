@@ -1,6 +1,8 @@
 /**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://reactnativeunistyles.vercel.app), etc.
+ * Menoluotsi color tokens ("Pohjoinen rauha": spruce green on a slightly
+ * green-tinted off-white). Every color in the app comes from here - see
+ * no-color-literals.test.ts - and theme.test.ts keeps the important
+ * foreground/background pairs at WCAG AA contrast in both schemes.
  */
 
 import '@/global.css';
@@ -9,21 +11,61 @@ import { Platform } from 'react-native';
 
 export const Colors = {
   light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
-    inputBackground: '#ffffff',
+    text: '#1E2421',
+    background: '#F3F5F2',
+    surface: '#FFFFFF',
+    backgroundElement: '#E3E9E4',
+    backgroundSelected: '#D5DFD8',
+    border: '#E1E6E1',
+    textSecondary: '#5C665F',
+    textTertiary: '#88918B',
+    inputBackground: '#FFFFFF',
+    primary: '#1F4D3F',
+    onPrimary: '#FFFFFF',
+    primarySoft: '#DCE7E0',
+    accent: '#5E8C74',
+    danger: '#A8473B',
+    onDanger: '#FFFFFF',
+    success: '#2F6B4F',
+    successSoft: '#E0EDE5',
+    warning: '#8A6220',
+    warningSoft: '#F3EAD8',
   },
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
-    inputBackground: '#2E3135',
+    text: '#E8ECE9',
+    background: '#0F1311',
+    surface: '#171C19',
+    backgroundElement: '#232A26',
+    backgroundSelected: '#2D3530',
+    border: '#222925',
+    textSecondary: '#97A29B',
+    textTertiary: '#6F7A73',
+    inputBackground: '#232A26',
+    primary: '#86BFA4',
+    onPrimary: '#0F1311',
+    primarySoft: '#1E3128',
+    accent: '#B9D3C4',
+    danger: '#D98074',
+    onDanger: '#0F1311',
+    success: '#8FC9A8',
+    successSoft: '#1B2E24',
+    warning: '#D9B36E',
+    warningSoft: '#2E2617',
   },
+} as const;
+
+// Series colors for the assistant's charts: spruce, sage, amber, slate blue,
+// clay, plum - muted to match the palette, each readable on `surface`.
+export const ChartPalette = {
+  light: ['#1F4D3F', '#5E8C74', '#A8781F', '#4A6A8F', '#A65D45', '#7A5A7E'],
+  dark: ['#86BFA4', '#5FA383', '#D9B36E', '#8FAACB', '#D08A72', '#B394B6'],
+} as const;
+
+// Fixed brand colors that don't follow the color scheme (app icon, splash).
+export const Brand = {
+  spruce: '#1F4D3F',
+  markLight: '#DCE7E0',
+  markSecondary: '#8FB8A2',
 } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
