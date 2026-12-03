@@ -365,7 +365,7 @@ Deno.serve(async (req) => {
       type: z.enum(['bar', 'line', 'pie']),
       title: z.string().max(100),
       labels: z.array(z.string().max(60)).min(1).max(24),
-      values: z.array(z.number()).min(1).max(24),
+      values: z.array(z.number().nonnegative()).min(1).max(24),
     })
     .refine((v) => v.labels.length === v.values.length, {
       message: 'labels ja values on oltava samanpituiset.',

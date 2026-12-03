@@ -17,6 +17,8 @@ export function GoogleSignInButton({ onPress, disabled, isSubmitting }: GoogleSi
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel="Jatka Googlella"
+      accessibilityState={{ disabled: !!disabled, busy: !!isSubmitting }}
       style={[
         styles.button,
         { backgroundColor: theme.backgroundSelected },
