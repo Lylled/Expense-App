@@ -28,6 +28,7 @@ import { usePageColumn } from '@/hooks/use-page-column';
 import { setBudget } from '@/lib/budgets';
 import { categoryDisplayName, fetchCategories, type Category } from '@/lib/categories';
 import {
+  MAX_CHAT_MESSAGE_LENGTH,
   sendChatMessage,
   type ChartSpec,
   type ChatMessage as ApiChatMessage,
@@ -85,6 +86,11 @@ export default function ChatScreen() {
     return categoryDisplayName(category, session.user.id, ownerNames);
   }
 
+  function startNewConversation() {
+    setMessages([WELCOME_MESSAGE]);
+    setErrorMessage('');
+  }
+
   async function handleSend() {
     const text = inputText.trim();
     if (!text || isSending || !session) return;
@@ -103,6 +109,10 @@ export default function ChatScreen() {
     setIsSending(false);
 
     if (error || !data) {
+      // Take the unanswered message back out and return it to the input, so
+      // retrying is one tap rather than retyping it.
+      setMessages(messages);
+      setInputText(text);
       setErrorMessage(error ?? 'Assistenttiin ei saatu yhteyttä.');
       return;
     }
@@ -154,7 +164,18 @@ export default function ChatScreen() {
         <KeyboardAvoidingView
           style={[styles.keyboardAvoiding, pageColumn]}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-          <ThemedText type="title">Assistentti</ThemedText>
+          <View style={styles.titleRow}>
+            <ThemedText type="title">Assistentti</ThemedText>
+            {messages.length > 1 && (
+              <Button
+                label="Uusi keskustelu"
+                variant="secondary"
+                size="compact"
+                onPress={startNewConversation}
+                disabled={isSending}
+              />
+            )}
+          </View>
 
           <ScrollView
             ref={scrollRef}
@@ -215,7 +236,8 @@ export default function ChatScreen() {
               value={inputText}
               onChangeText={setInputText}
               placeholder="Kysy sovelluksen käytöstä tai kuluistasi..."
-              placeholderTextColor={theme.textSecondary}
+              placeholderTextColor={theme.textTertiary}
+              maxLength={MAX_CHAT_MESSAGE_LENGTH}
               multiline
             />
             <Button
@@ -234,6 +256,12 @@ export default function ChatScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.three,
+  },
   safeArea: {
     flex: 1,
     paddingHorizontal: Spacing.four,
