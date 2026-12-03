@@ -4,7 +4,7 @@ import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, TextInput, V
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
-import { CategoryActionMenu } from '@/components/category-action-menu';
+import { RowActionMenu } from '@/components/row-action-menu';
 import { CategorySearchPicker } from '@/components/category-search-picker';
 import { Checkbox } from '@/components/checkbox';
 import { ChipSelect } from '@/components/chip-select';
@@ -18,6 +18,7 @@ import { useOwnerNames } from '@/hooks/use-owner-names';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { useWideLayout } from '@/hooks/use-wide-layout';
+import { showActionSheet } from '@/lib/action-sheet-store';
 import { alert } from '@/lib/alert';
 import {
   decorateWithOwnerNames,
@@ -300,18 +301,17 @@ export default function ExpensesScreen() {
     if (editingRecurringId) {
       const id = editingId;
       const seriesId = editingRecurringId;
-      alert(
-        'Toistuva meno',
-        'Tehdäänkö muutos vain tälle kerralle vai tälle ja kaikille tuleville esiintymille?',
-        [
-          { text: 'Peruuta', style: 'cancel' },
-          { text: 'Vain tälle', onPress: () => applyEditThisOnly(values, id) },
+      showActionSheet({
+        title: 'Toistuva meno',
+        message: 'Tehdäänkö muutos vain tälle kerralle vai tälle ja kaikille tuleville esiintymille?',
+        actions: [
+          { label: 'Vain tälle', onPress: () => applyEditThisOnly(values, id) },
           {
-            text: 'Tälle ja tuleville',
+            label: 'Tälle ja tuleville',
             onPress: () => applyEditThisAndFuture(values, id, seriesId, session.user.id),
           },
-        ]
-      );
+        ],
+      });
       return;
     }
 
@@ -351,20 +351,25 @@ export default function ExpensesScreen() {
   function confirmDeleteExpense(expense: ExpenseWithCategory) {
     if (expense.recurring_expense_id) {
       const seriesId = expense.recurring_expense_id;
-      alert('Poista toistuva meno', 'Mitkä esiintymät poistetaan?', [
-        { text: 'Peruuta', style: 'cancel' },
-        { text: 'Vain tämä', style: 'destructive', onPress: () => deleteJustThisExpense(expense.id) },
-        {
-          text: 'Tämä ja tulevat',
-          style: 'destructive',
-          onPress: () => deleteExpenseFromDate(seriesId, expense.expense_date, expense.id),
-        },
-        {
-          text: 'Kaikki esiintymät',
-          style: 'destructive',
-          onPress: () => deleteExpenseSeries(seriesId, expense.id),
-        },
-      ]);
+      // Four choices: more than Android's native Alert can show (it keeps
+      // only the first three buttons), hence the action sheet.
+      showActionSheet({
+        title: 'Poista toistuva meno',
+        message: 'Mitkä esiintymät poistetaan?',
+        actions: [
+          { label: 'Vain tämä', destructive: true, onPress: () => deleteJustThisExpense(expense.id) },
+          {
+            label: 'Tämä ja tulevat',
+            destructive: true,
+            onPress: () => deleteExpenseFromDate(seriesId, expense.expense_date, expense.id),
+          },
+          {
+            label: 'Kaikki esiintymät',
+            destructive: true,
+            onPress: () => deleteExpenseSeries(seriesId, expense.id),
+          },
+        ],
+      });
       return;
     }
 
@@ -418,7 +423,7 @@ export default function ExpensesScreen() {
                 isLast={index === expenses.length - 1}
                 highlighted={editingId === item.id}
                 actions={
-                  <CategoryActionMenu
+                  <RowActionMenu
                     label={item.category?.name ?? 'Meno'}
                     onEdit={() => startEditingExpense(item)}
                     onDelete={() => confirmDeleteExpense(item)}

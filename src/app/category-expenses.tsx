@@ -17,6 +17,7 @@ import { IconButton } from '@/components/icon-button';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useWideLayout } from '@/hooks/use-wide-layout';
+import { showActionSheet } from '@/lib/action-sheet-store';
 import { alert } from '@/lib/alert';
 import {
   decorateWithOwnerNames,
@@ -139,11 +140,13 @@ export default function CategoryExpensesScreen() {
   }
 
   function openActionsMenu() {
-    alert(categoryName, undefined, [
-      { text: 'Valitse siirrettävät kulut', onPress: () => startSelecting('move') },
-      { text: 'Valitse poistettavat kulut', onPress: () => startSelecting('delete') },
-      { text: 'Peruuta', style: 'cancel' },
-    ]);
+    showActionSheet({
+      title: categoryName ?? 'Luokka',
+      actions: [
+        { label: 'Valitse siirrettävät kulut', onPress: () => startSelecting('move') },
+        { label: 'Valitse poistettavat kulut', onPress: () => startSelecting('delete') },
+      ],
+    });
   }
 
   async function moveSelectedTo(targetCategoryId: string) {

@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/button';
-import { CategoryActionMenu } from '@/components/category-action-menu';
+import { RowActionMenu } from '@/components/row-action-menu';
 import { sheetStyles } from '@/components/categories/sheet.styles';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
@@ -148,7 +148,7 @@ export function CategoryRow({
               accessibilityLabel={`Jaa luokka: ${category.name}`}
             />
           )}
-          <CategoryActionMenu
+          <RowActionMenu
             label={category.name}
             onEdit={onStartEdit}
             onArchive={onArchive}
