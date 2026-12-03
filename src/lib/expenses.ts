@@ -243,21 +243,53 @@ export async function addExpenses(rows: NewExpense[]): Promise<string | null> {
   return error?.message ?? null;
 }
 
+export type ExpenseChange = 'update' | 'move' | 'delete';
+
+const UNCHANGED_NONE: Record<ExpenseChange, string> = {
+  update: 'Menoa ei muutettu - voit muokata vain itse lisäämiäsi menoja.',
+  move: 'Menoja ei siirretty - voit siirtää vain itse lisäämiäsi menoja.',
+  delete: 'Menoja ei poistettu - voit poistaa vain itse lisäämiäsi menoja.',
+};
+
+const UNCHANGED_SOME: Record<ExpenseChange, string> = {
+  update: 'muutettiin - muiden lisäämiä menoja voi muokata vain niiden lisääjä.',
+  move: 'siirrettiin - muiden lisäämiä menoja voi siirtää vain niiden lisääjä.',
+  delete: 'poistettiin - muiden lisäämiä menoja voi poistaa vain niiden lisääjä.',
+};
+
+/** What to tell the user when fewer expenses changed than were asked for.
+ * RLS doesn't raise an error for a row the caller may not touch - in a
+ * shared category, another user's expense - it just leaves it out, so
+ * without this check the screen would report success for a change that
+ * never happened. Null when everything changed. */
+export function describeUnchangedExpenses(change: ExpenseChange, requested: number, changed: number): string | null {
+  if (changed >= requested) return null;
+  if (changed === 0) return UNCHANGED_NONE[change];
+  return `${changed}/${requested} menoa ${UNCHANGED_SOME[change]}`;
+}
+
 export async function updateExpense(id: string, values: ExpenseUpdate): Promise<string | null> {
-  const { error } = await supabase.from('expenses').update(values).eq('id', id);
-  return error?.message ?? null;
+  const { data, error } = await supabase.from('expenses').update(values).eq('id', id).select('id');
+  if (error) return error.message;
+  return describeUnchangedExpenses('update', 1, data.length);
 }
 
 /** Moves expenses to another category (RLS refuses one the caller can't
  * access, migration 017). */
 export async function moveExpenses(ids: string[], categoryId: string): Promise<string | null> {
   if (ids.length === 0) return null;
-  const { error } = await supabase.from('expenses').update({ category_id: categoryId }).in('id', ids);
-  return error?.message ?? null;
+  const { data, error } = await supabase
+    .from('expenses')
+    .update({ category_id: categoryId })
+    .in('id', ids)
+    .select('id');
+  if (error) return error.message;
+  return describeUnchangedExpenses('move', ids.length, data.length);
 }
 
 export async function removeExpenses(ids: string[]): Promise<string | null> {
   if (ids.length === 0) return null;
-  const { error } = await supabase.from('expenses').delete().in('id', ids);
-  return error?.message ?? null;
+  const { data, error } = await supabase.from('expenses').delete().in('id', ids).select('id');
+  if (error) return error.message;
+  return describeUnchangedExpenses('delete', ids.length, data.length);
 }

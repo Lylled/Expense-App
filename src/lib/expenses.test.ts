@@ -1,4 +1,5 @@
 import {
+  describeUnchangedExpenses,
   fetchAllPages,
   EXPENSE_PAGE_SIZE,
   expensePageRange,
@@ -173,5 +174,26 @@ describe('fetchAllPages', () => {
       return call === 1 ? { data: [1, 2], error: null } : { data: null, error: { message: 'timeout' } };
     }, 2);
     expect(result.error).toBe('timeout');
+  });
+});
+
+describe('describeUnchangedExpenses', () => {
+  it('is null when every requested row changed', () => {
+    expect(describeUnchangedExpenses('delete', 3, 3)).toBeNull();
+  });
+
+  it('explains that nothing changed because the rows were someone else\'s', () => {
+    expect(describeUnchangedExpenses('delete', 2, 0)).toBe(
+      'Menoja ei poistettu - voit poistaa vain itse lisäämiäsi menoja.'
+    );
+    expect(describeUnchangedExpenses('update', 1, 0)).toBe(
+      'Menoa ei muutettu - voit muokata vain itse lisäämiäsi menoja.'
+    );
+  });
+
+  it('says how many changed when only some did', () => {
+    expect(describeUnchangedExpenses('move', 5, 3)).toBe(
+      '3/5 menoa siirrettiin - muiden lisäämiä menoja voi siirtää vain niiden lisääjä.'
+    );
   });
 });

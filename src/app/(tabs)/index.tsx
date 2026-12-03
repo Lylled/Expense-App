@@ -14,7 +14,7 @@ import { expenseListStyles as sharedStyles } from '@/components/expense-list.sty
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
-import { useOwnerNames } from '@/hooks/use-owner-names';
+import { useDisplayNames, useOwnerNames } from '@/hooks/use-owner-names';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { useWideLayout } from '@/hooks/use-wide-layout';
@@ -155,6 +155,12 @@ export default function ExpensesScreen() {
   }
 
   const ownerNames = useOwnerNames(categories, session?.user.id);
+  // Who added each expense that isn't the caller's own (in a shared category).
+  const adderIds = useMemo(
+    () => expenses.filter((expense) => expense.user_id !== session?.user.id).map((expense) => expense.user_id),
+    [expenses, session]
+  );
+  const adderNames = useDisplayNames(adderIds);
 
   // Archived categories aren't offered for a new (or edited) expense -
   // except one already assigned to the expense being edited, kept so its
@@ -422,12 +428,21 @@ export default function ExpensesScreen() {
                 isFirst={index === 0 && !wide}
                 isLast={index === expenses.length - 1}
                 highlighted={editingId === item.id}
+                addedByName={
+                  item.user_id === session?.user.id
+                    ? undefined
+                    : adderNames.get(item.user_id) || 'Toinen käyttäjä'
+                }
                 actions={
-                  <RowActionMenu
-                    label={item.category?.name ?? 'Meno'}
-                    onEdit={() => startEditingExpense(item)}
-                    onDelete={() => confirmDeleteExpense(item)}
-                  />
+                  // Someone else's expense in a shared category: RLS lets
+                  // only its adder change it, so there's nothing to offer.
+                  item.user_id === session?.user.id ? (
+                    <RowActionMenu
+                      label={item.category?.name ?? 'Meno'}
+                      onEdit={() => startEditingExpense(item)}
+                      onDelete={() => confirmDeleteExpense(item)}
+                    />
+                  ) : null
                 }
               />
             )}

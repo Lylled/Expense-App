@@ -133,9 +133,9 @@ export default function CategoryExpensesScreen() {
 
   function toggleSelectAll() {
     setSelectedIds((current) =>
-      current.size === visibleExpenses.length
+      current.size === selectableExpenses.length
         ? new Set()
-        : new Set(visibleExpenses.map((expense) => expense.id))
+        : new Set(selectableExpenses.map((expense) => expense.id))
     );
   }
 
@@ -212,6 +212,11 @@ export default function CategoryExpensesScreen() {
     (expense) => adderFilter === 'all' || expense.user_id === adderFilter
   );
 
+  // Only the caller's own expenses can be moved or deleted (RLS) - another
+  // user's in a shared category get no checkbox, and "Valitse kaikki"
+  // leaves them out.
+  const selectableExpenses = visibleExpenses.filter((expense) => expense.user_id === session?.user.id);
+
   const total = visibleExpenses.reduce((sum, expense) => sum + expense.amount, 0);
 
   return (
@@ -246,7 +251,7 @@ export default function CategoryExpensesScreen() {
               </ThemedText>
               <Pressable accessibilityRole="button" onPress={toggleSelectAll}>
                 <ThemedText type="linkPrimary">
-                  {selectedIds.size === visibleExpenses.length ? 'Tyhjennä valinta' : 'Valitse kaikki'}
+                  {selectedIds.size === selectableExpenses.length ? 'Tyhjennä valinta' : 'Valitse kaikki'}
                 </ThemedText>
               </Pressable>
               <Pressable accessibilityRole="button" onPress={cancelSelecting}>
@@ -306,7 +311,8 @@ export default function CategoryExpensesScreen() {
                     : contributorNames.get(item.user_id) || 'Toinen käyttäjä'
                 }
                 actions={
-                  selectionMode && (
+                  selectionMode &&
+                  item.user_id === session?.user.id && (
                     <Checkbox
                       checked={selectedIds.has(item.id)}
                       onToggle={() => toggleSelected(item.id)}
