@@ -20,9 +20,12 @@ Tracks what's done, what's left, and why things were built the way they were. Se
 ## Unfinished / open
 
 - **Code review fixes (2026-12-03) need manual deploy steps**, in this order:
-  1. Run `supabase/sql/017_security_hardening.sql`, then `supabase/sql/018_receipt_scan_usage.sql` in the SQL editor.
+  1. Run `supabase/sql/017_security_hardening.sql`, `018_receipt_scan_usage.sql` and `019_display_name_length.sql` in the SQL editor, in that order.
   2. Redeploy all four edge functions (`parse-receipt`, `chat-assistant`, `send-category-invite`, `delete-account`). `send-category-invite` fails without 017 (`last_emailed_at`, `email_has_account()`), and `parse-receipt` refuses to scan without 018 (`increment_receipt_scan_usage`).
-  3. Rebuild the native app (`npx expo prebuild --clean`, then `npm run android`): `expo-sqlite` was removed. The PIN lockout, salted PIN hash and chunked session storage are native-only and have only been unit-tested - check them on a device (wrong PIN 5 times -> 30 s lockout; an existing PIN still unlocks; staying signed in across an app restart).
+  3. In Supabase Dashboard -> Authentication -> Providers -> Email, raise the minimum password length to 8 to match the app (`MIN_PASSWORD_LENGTH`) - otherwise the API itself still accepts 6.
+  4. Rebuild the native app (`npx expo prebuild --clean`, then `npm run android`): `expo-sqlite` was removed.
+  5. Check on an Android device what the web build can't show: the shared action sheet (a row's "..." menu; deleting a recurring expense offers all three choices); wrong PIN 5 times -> 30 s lockout, an existing PIN still unlocks; staying signed in across an app restart (chunked session storage); signing out removes the app lock; the sign-up form scrolls above the keyboard.
+- **Gemini API tier**: receipt scanning sends the photo and the names/categories of past purchases to Gemini. On Gemini's unpaid tier Google may use submitted content to improve its products; check the project's billing tier, and say so on the Tietoturva page if it's the unpaid one.
 - **Still open after the 2026-12-03 code review**:
   - `npm audit` lists 6 advisories in Expo CLI/Metro build tooling, fixable only by downgrading Expo - wait for an upstream release.
   - The app lock's salted SHA-256 is fast to compute, so a PIN hash copied out of the device's keystore could still be brute-forced offline (a PIN has at most a million values); the attempt limit is what protects it in practice. expo-crypto has no slow KDF (PBKDF2/scrypt) to use instead.
@@ -49,6 +52,9 @@ None currently tracked as open beyond what's listed above. Two real bugs were ca
 - **Edge functions deliberately don't share a common module.** Each one is pasted whole into the Supabase Dashboard; a shared `lib.ts` imported across functions would break that deploy path, so some boilerplate duplication (CORS headers, `jsonResponse`) across `parse-receipt`/`chat-assistant`/`send-category-invite`/`delete-account` is accepted on purpose rather than refactored away.
 
 ## Things not to do
+
+- Don't use `alert()` (React Native's `Alert`) for more than three buttons: on Android it silently keeps only the first three. Use `showActionSheet` (the shared `ActionSheetHost`) for a list of choices, and don't give list rows their own native menu - `RowActionMenu` opens the shared sheet.
+- Don't trust that an update/delete happened because it returned no error: RLS skips rows the caller may not touch without one (another user's expense in a shared category). Select the changed ids and compare, as `updateExpense`/`removeExpenses` do.
 
 - Don't add or change an RLS policy without a check for it in `supabase/tests/rls.test.sql` - including the "other user tries it" case. Policies that only look at `user_id` on UPDATE, or a WITH CHECK that doesn't restrict which columns change, are how migration 017's holes got in.
 - Don't echo an upstream error body (Gemini, Resend, Anthropic, Postgres) from an edge function to the client - log it with `console.error` and return a generic Finnish message.
