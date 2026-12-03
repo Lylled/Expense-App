@@ -85,8 +85,18 @@ export function receiptPhotoExists(uri: string): boolean {
   }
 }
 
-export function deleteReceiptPhoto(uri: string): void {
-  new File(uri).delete();
+/** Deletes one app-stored photo. Returns false instead of throwing when the
+ * file can't be deleted (e.g. a permission or I/O error), so a caller going
+ * through several isn't stopped by the first failure. */
+export function deleteReceiptPhoto(uri: string): boolean {
+  try {
+    const file = new File(uri);
+    if (file.exists) file.delete();
+    return true;
+  } catch (error) {
+    console.warn('deleteReceiptPhoto:', error);
+    return false;
+  }
 }
 
 /** Of the given app-stored photos, the ones past the retention cutoff - a

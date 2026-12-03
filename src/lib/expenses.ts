@@ -79,12 +79,19 @@ export function formatAmount(amount: number): string {
   return `${amount.toFixed(2).replace('.', ',')} €`;
 }
 
-/** Parses a Finnish-style amount ("12,50" or "12.50") into a positive
- * number, or null if it's missing, not a number, or not greater than 0. */
+// The largest amount a numeric(10, 2) column (expenses, budgets,
+// recurring_expenses) can hold - anything bigger comes back from Postgres
+// as a raw "numeric field overflow" error instead of a message to act on.
+export const MAX_AMOUNT = 99_999_999.99;
+
+export const AMOUNT_RANGE_MESSAGE = 'Anna summa väliltä 0,01–99 999 999,99 €.';
+
+/** Parses a Finnish-style amount ("12,50" or "12.50") into a number, or null
+ * if it's missing, not a number, or outside (0, MAX_AMOUNT]. */
 export function parseAmountInput(value: string): number | null {
-  if (!value) return null;
-  const amount = Number(value.replace(',', '.'));
-  return Number.isNaN(amount) || amount <= 0 ? null : amount;
+  if (!value.trim()) return null;
+  const amount = Number(value.trim().replace(',', '.'));
+  return Number.isNaN(amount) || amount <= 0 || amount > MAX_AMOUNT ? null : amount;
 }
 
 // The Menot list loads its expenses a page at a time, newest first, as the
@@ -218,4 +225,12 @@ export function fetchPastExpensesInCategories(
       .order('id', { ascending: false })
       .range(from, to)
   );
+}
+
+/** Unlinks deleted receipt photos from every expense that pointed at them,
+ * so those rows stop offering to show a photo that no longer exists. */
+export async function clearReceiptPhotoLinks(uris: string[]): Promise<string | null> {
+  if (uris.length === 0) return null;
+  const { error } = await supabase.from('expenses').update({ receipt_photo_uri: null }).in('receipt_photo_uri', uris);
+  return error?.message ?? null;
 }

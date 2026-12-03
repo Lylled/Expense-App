@@ -45,6 +45,9 @@ const DAILY_MESSAGE_LIMIT = Number(Deno.env.get('CHAT_DAILY_MESSAGE_LIMIT') ?? '
 // trigger before Claude must answer with plain text - bounds cost per
 // message regardless of what the user asks.
 const MAX_TOOL_ITERATIONS = 8;
+// The largest value the numeric(10, 2) amount columns can hold - a proposal
+// above it could never be saved.
+const MAX_AMOUNT = 99_999_999.99;
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -308,7 +311,7 @@ Deno.serve(async (req) => {
   });
 
   const ProposeAddExpenseInput = z.object({
-    amount: z.number().positive().describe('Summa euroina.'),
+    amount: z.number().positive().max(MAX_AMOUNT).describe('Summa euroina.'),
     categoryId: z.string().uuid().describe('Luokan id (get_categories).'),
     description: z.string().max(200).optional(),
     expenseDate: ISO_DATE.optional().describe('Oletus: tänään.'),
@@ -336,7 +339,7 @@ Deno.serve(async (req) => {
   const ProposeSetBudgetInput = z.object({
     categoryId: z.string().uuid().nullable().describe('Luokan id, tai null koko talouden budjetille.'),
     periodKind: z.enum(['month', 'all_time']).describe('"month" = kuukausibudjetti, "all_time" = koko ajan budjetti.'),
-    amount: z.number().positive().describe('Budjetin summa euroina.'),
+    amount: z.number().positive().max(MAX_AMOUNT).describe('Budjetin summa euroina.'),
   });
   const proposeSetBudget = betaZodTool({
     name: 'propose_set_budget',

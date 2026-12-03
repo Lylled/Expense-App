@@ -38,7 +38,7 @@ import {
   pickableCategories,
   type Category,
 } from '@/lib/categories';
-import { formatAmount, parseAmountInput } from '@/lib/expenses';
+import { AMOUNT_RANGE_MESSAGE, formatAmount, parseAmountInput } from '@/lib/expenses';
 import { fetchDisplayNames } from '@/lib/profile';
 
 const PERIOD_KIND_LABELS: Record<BudgetPeriodKind, string> = {
@@ -182,7 +182,7 @@ export default function BudgetsScreen() {
 
     const amountValue = parseAmountInput(formAmountText);
     if (amountValue === null) {
-      setFormMessage('Anna summa, joka on suurempi kuin 0.');
+      setFormMessage(AMOUNT_RANGE_MESSAGE);
       return;
     }
 

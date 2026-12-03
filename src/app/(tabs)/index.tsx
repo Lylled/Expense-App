@@ -28,11 +28,13 @@ import {
 } from '@/lib/categories';
 import {
   addExpense,
+  AMOUNT_RANGE_MESSAGE,
   EXPENSE_PAGE_SIZE,
   fetchExpenseById,
   fetchExpensePage,
   isoDateToFinnish,
   mergeExpensePage,
+  parseAmountInput,
   parseFinnishDate,
   todayAsFinnishDate,
   type ExpenseWithCategory,
@@ -259,9 +261,9 @@ export default function ExpensesScreen() {
   async function handleSubmit() {
     setErrorMessage('');
 
-    const amountValue = Number(amount.replace(',', '.'));
-    if (!amount || Number.isNaN(amountValue) || amountValue <= 0) {
-      setErrorMessage('Anna summa, joka on suurempi kuin 0.');
+    const amountValue = parseAmountInput(amount);
+    if (amountValue === null) {
+      setErrorMessage(AMOUNT_RANGE_MESSAGE);
       return;
     }
 

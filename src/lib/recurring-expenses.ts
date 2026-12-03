@@ -165,7 +165,14 @@ export async function createRecurringExpense(values: NewRecurringExpense): Promi
     recurring_expense_id: series.id,
   });
 
-  if (expenseError) return expenseError.message;
+  if (expenseError) {
+    // Undo the series rather than leave it behind with no first occurrence:
+    // syncRecurringExpenses would otherwise keep materializing the rest of a
+    // series the user was told failed to save.
+    const { error: rollbackError } = await supabase.from('recurring_expenses').delete().eq('id', series.id);
+    if (rollbackError) console.warn('createRecurringExpense rollback:', rollbackError.message);
+    return expenseError.message;
+  }
 
   // Non-fatal: the action the user asked for (creating the series and its
   // first occurrence) already succeeded above. syncRecurringExpenses runs

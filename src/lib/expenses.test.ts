@@ -78,6 +78,20 @@ describe('parseAmountInput', () => {
     expect(parseAmountInput('')).toBeNull();
   });
 
+  it('accepts the largest amount the database column can hold', () => {
+    expect(parseAmountInput('99999999,99')).toBe(99_999_999.99);
+  });
+
+  it('rejects an amount too large for the database column', () => {
+    expect(parseAmountInput('100000000')).toBeNull();
+    expect(parseAmountInput('Infinity')).toBeNull();
+  });
+
+  it('rejects whitespace only, and trims around a number', () => {
+    expect(parseAmountInput('   ')).toBeNull();
+    expect(parseAmountInput(' 4,50 ')).toBe(4.5);
+  });
+
   it('rejects non-numeric input', () => {
     expect(parseAmountInput('abc')).toBeNull();
   });
