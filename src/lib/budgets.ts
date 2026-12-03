@@ -45,6 +45,31 @@ export async function setBudget(
   return error?.message ?? null;
 }
 
+/** Turns the unique-index violation (one budget per scope and period,
+ * migration 005) into a message to act on. */
+export function describeBudgetError(error: { code?: string; message: string }): string {
+  if (error.code === '23505') return 'Tälle luokalle ja jaksolle on jo budjetti - muokkaa sitä.';
+  return error.message;
+}
+
+/** Changes an existing budget in place - its amount, and also its scope or
+ * period. Unlike setBudget's upsert (keyed on scope+period), this can't
+ * leave the old budget behind as a copy when the scope or period changes. */
+export async function updateBudget(
+  budgetId: string,
+  categoryId: string | null,
+  periodKind: BudgetPeriodKind,
+  amount: number
+): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('budgets')
+    .update({ category_id: categoryId, period_kind: periodKind, amount })
+    .eq('id', budgetId)
+    .select('id');
+  if (error) return describeBudgetError(error);
+  return data.length === 0 ? 'Budjettia ei löytynyt - se on ehkä poistettu.' : null;
+}
+
 export async function removeBudget(
   categoryId: string | null,
   periodKind: BudgetPeriodKind

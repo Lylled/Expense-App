@@ -28,6 +28,7 @@ import {
   fetchBudgets,
   removeBudget,
   setBudget,
+  updateBudget,
   type Budget,
   type BudgetPeriodKind,
 } from '@/lib/budgets';
@@ -178,7 +179,11 @@ export default function BudgetsScreen() {
     if (!session) return;
 
     setIsSaving(true);
-    const error = await setBudget(session.user.id, formCategoryId, formPeriodKind, amountValue);
+    // Editing changes that same budget (even to another scope or period);
+    // only a new one goes through setBudget's upsert.
+    const error = editingId
+      ? await updateBudget(editingId, formCategoryId, formPeriodKind, amountValue)
+      : await setBudget(session.user.id, formCategoryId, formPeriodKind, amountValue);
     setIsSaving(false);
 
     if (error) {
