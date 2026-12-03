@@ -34,8 +34,8 @@ Light / dark. Values come from the approved mockup; the builder may nudge a valu
 | `backgroundSelected` | `#D5DFD8` | `#2D3530` | selected pill/row |
 | `border` (new) | `#E1E6E1` | `#222925` | hairlines, card borders |
 | `text` | `#1E2421` | `#E8ECE9` | primary text |
-| `textSecondary` | `#5C665F` | `#97A29B` | secondary text |
-| `textTertiary` (new) | `#88918B` | `#7E8982` | placeholders, disabled (replaces `#8A8A8E`) |
+| `textSecondary` | `#545E57` | `#97A29B` | secondary text |
+| `textTertiary` (new) | `#7A847D` | `#7E8982` | placeholders, disabled (replaces `#8A8A8E`) |
 | `primary` (new) | `#1F4D3F` | `#86BFA4` | buttons, links, active states, bars |
 | `onPrimary` (new) | `#FFFFFF` | `#0F1311` | text/icons on `primary` |
 | `primarySoft` (new) | `#DCE7E0` | `#1E3128` | tinted fills, active tab indicator |
@@ -87,7 +87,7 @@ Brand constants (not themed): spruce `#1F4D3F` (icon/splash background), mark li
 
 1. Supabase Dashboard → Authentication → URL Configuration: add `menoluotsi://auth-callback` and `menoluotsi:///reset-password` (keep the old ones until every device has the new build, then remove them).
 2. Redeploy `send-category-invite` and `chat-assistant`.
-3. Rebuild the native app (`npm run android`) and uninstall the old `com.anonymous.kuittisovellus` app from test devices.
+3. Regenerate the native project and rebuild (`npx expo prebuild --clean`, then `npm run android` - a plain `npm run android` reuses an existing `android/` folder with the old package and scheme) and uninstall the old `com.anonymous.kuittisovellus` app from test devices.
 4. Register `menoluotsi.fi`, and check trademarks (PRH, TMview) before release.
 
 ## Verification

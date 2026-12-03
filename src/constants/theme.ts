@@ -17,8 +17,8 @@ export const Colors = {
     backgroundElement: '#E3E9E4',
     backgroundSelected: '#D5DFD8',
     border: '#E1E6E1',
-    textSecondary: '#5C665F',
-    textTertiary: '#88918B',
+    textSecondary: '#545E57',
+    textTertiary: '#7A847D',
     inputBackground: '#FFFFFF',
     primary: '#1F4D3F',
     onPrimary: '#FFFFFF',
@@ -145,6 +145,7 @@ export const WebTabBarClearance = Platform.select({ web: 64 }) ?? 0;
 // which follows the color scheme. Spread it and add layout props (e.g.
 // flex) per call site as needed.
 export const TextFieldStyle = {
+  fontFamily: FontFamily.medium,
   borderRadius: Spacing.two,
   paddingHorizontal: Spacing.three,
   paddingVertical: Spacing.two,

@@ -2,7 +2,7 @@
 import fs from 'fs';
 import path from 'path';
 
-import { FontFamily } from './theme';
+import { FontFamily, TextFieldStyle } from './theme';
 
 const ROOT = path.join(__dirname, '..', '..');
 
@@ -25,4 +25,16 @@ it('registers exactly those fonts with the expo-font config plugin', () => {
 it('sets no fontWeight in ThemedText', () => {
   const source = fs.readFileSync(path.join(ROOT, 'src', 'components', 'themed-text.tsx'), 'utf8');
   expect(source).not.toMatch(/fontWeight/);
+});
+
+it('uses Figtree in text inputs', () => {
+  expect(TextFieldStyle.fontFamily).toBe(FontFamily.medium);
+});
+
+it('sets a Figtree family on every chart text', () => {
+  const source = fs.readFileSync(path.join(ROOT, 'src', 'components', 'chat', 'chart-view.tsx'), 'utf8');
+  const svgTexts = source.match(/<SvgText[\s\S]*?>/g) ?? [];
+  expect(svgTexts.length).toBeGreaterThan(0);
+  for (const tag of svgTexts) expect(tag).toMatch(/fontFamily=/);
+  expect(source).toMatch(/pieLegendLabel: \{[^}]*fontFamily/);
 });

@@ -105,6 +105,7 @@ function AxisChart({
           x={point.x}
           y={CHART_HEIGHT - 4}
           fontSize={11}
+          fontFamily={FontFamily.regular}
           fill={secondaryTextColor}
           textAnchor="middle">
           {spec.labels[i].length > 8 ? `${spec.labels[i].slice(0, 7)}…` : spec.labels[i]}
@@ -172,5 +173,5 @@ const styles = StyleSheet.create({
   pieLegend: { flex: 1, gap: Spacing.one },
   pieLegendRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   pieLegendDot: { width: 10, height: 10, borderRadius: 5 },
-  pieLegendLabel: { flexShrink: 1 },
+  pieLegendLabel: { flexShrink: 1, fontFamily: FontFamily.regular },
 });
