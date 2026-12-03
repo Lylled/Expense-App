@@ -27,6 +27,7 @@ import {
   setPin,
   verifyPin,
 } from '@/lib/app-lock';
+import { pinLockoutMessage } from '@/lib/pin-lockout';
 
 type Status = 'loading' | 'off' | 'settingUp' | 'on' | 'authenticating' | 'changingPin';
 type PendingAction = 'toggleBiometrics' | 'changePin' | 'disable';
@@ -112,10 +113,12 @@ export default function SettingsSecurityScreen() {
     if (!pendingAction) return;
     setAuthError('');
     setIsVerifying(true);
-    const correct = await verifyPin(authPin);
+    const result = await verifyPin(authPin);
     setIsVerifying(false);
-    if (!correct) {
-      setAuthError('Väärä PIN-koodi.');
+    if (result.status !== 'correct') {
+      setAuthError(
+        result.lockedUntil ? pinLockoutMessage(result.lockedUntil, Date.now()) : 'Väärä PIN-koodi.'
+      );
       return;
     }
     await runPendingAction(pendingAction);
