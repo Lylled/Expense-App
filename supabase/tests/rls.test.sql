@@ -103,6 +103,14 @@ insert into tests.people (name, id, email) values
 
 insert into auth.users (id, email) select id, email from tests.people;
 
+-- Sign-up metadata is client-controlled: an over-long name is cut to fit
+-- (019) rather than failing the whole sign-up.
+insert into auth.users (id, email, raw_user_meta_data)
+values ('f1000000-0000-0000-0000-000000000001', 'pitka@example.com',
+        jsonb_build_object('display_name', repeat('n', 500)));
+select tests.expect_count('a 500-character sign-up name is stored cut to 60',
+  $$select 1 from profiles where id = 'f1000000-0000-0000-0000-000000000001' and char_length(display_name) = 60$$, 1);
+
 -- Alice's private category, never shared with anyone.
 insert into public.categories (id, user_id, name)
 values ('c0000000-0000-0000-0000-00000000005e', tests.id('alice'), 'SALAINEN');
@@ -143,6 +151,10 @@ select tests.expect_denied('mallory cannot delete alice''s categories',
   $$delete from categories where user_id = tests.id('alice')$$);
 select tests.expect_denied('mallory cannot rename alice''s profile',
   $$update profiles set display_name = 'x' where id = tests.id('alice')$$);
+select tests.expect_denied('mallory cannot save a display name over 60 characters (019)',
+  $$update profiles set display_name = repeat('x', 61) where id = tests.id('mallory')$$);
+select tests.expect_allowed('mallory can save a 60-character display name',
+  $$update profiles set display_name = repeat('x', 60) where id = tests.id('mallory')$$);
 select tests.expect_count('mallory can still read display names (needed for sharing)',
   $$select 1 from profiles where id = tests.id('alice')$$, 1);
 

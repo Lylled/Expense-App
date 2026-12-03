@@ -8,10 +8,25 @@ export async function fetchMyProfile(userId: string): Promise<{ data: Profile | 
   return { data: data ?? null, error: error?.message ?? null };
 }
 
+// Same limit as the profiles_display_name_length check (migration 019).
+export const MAX_DISPLAY_NAME_LENGTH = 60;
+
+/** A display name as it's saved (trimmed), or an error message. */
+export function validateDisplayName(value: string): { name: string } | { error: string } {
+  const name = value.trim();
+  if (!name) return { error: 'Anna nimi.' };
+  if (name.length > MAX_DISPLAY_NAME_LENGTH) {
+    return { error: `Nimi saa olla enintään ${MAX_DISPLAY_NAME_LENGTH} merkkiä.` };
+  }
+  return { name };
+}
+
 export async function updateDisplayName(userId: string, displayName: string): Promise<string | null> {
+  const validated = validateDisplayName(displayName);
+  if ('error' in validated) return validated.error;
   const { error } = await supabase
     .from('profiles')
-    .update({ display_name: displayName })
+    .update({ display_name: validated.name })
     .eq('id', userId);
   return error?.message ?? null;
 }

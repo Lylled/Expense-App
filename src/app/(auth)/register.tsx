@@ -15,6 +15,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { translateAuthError } from '@/lib/auth-errors';
 import { signInWithGoogle } from '@/lib/oauth';
 import { checkNewPassword, MIN_PASSWORD_LENGTH } from '@/lib/password-rules';
+import { MAX_DISPLAY_NAME_LENGTH } from '@/lib/profile';
 
 export default function RegisterScreen() {
   const { signUp } = useAuth();
@@ -97,6 +98,7 @@ export default function RegisterScreen() {
           autoComplete="name"
           value={displayName}
           onChangeText={setDisplayName}
+          maxLength={MAX_DISPLAY_NAME_LENGTH}
           onSubmitEditing={() => canSubmit && handleRegister()}
         />
         <ThemedText type="small" themeColor="textSecondary" style={styles.hintText}>

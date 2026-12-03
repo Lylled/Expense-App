@@ -17,7 +17,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { usePageColumn } from '@/hooks/use-page-column';
 import { alert } from '@/lib/alert';
-import { fetchMyProfile, updateDisplayName } from '@/lib/profile';
+import { fetchMyProfile, MAX_DISPLAY_NAME_LENGTH, updateDisplayName } from '@/lib/profile';
 import { deleteMyAccount } from '@/lib/account';
 import { hasPasswordLogin } from '@/lib/password-rules';
 
@@ -54,7 +54,7 @@ export default function SettingsProfileScreen() {
     setIsSavingName(true);
     setNameMessage('');
 
-    const error = await updateDisplayName(session.user.id, displayName.trim());
+    const error = await updateDisplayName(session.user.id, displayName);
     setIsSavingName(false);
     setNameMessage(error ?? 'Nimi tallennettu.');
   }
@@ -114,6 +114,7 @@ export default function SettingsProfileScreen() {
               placeholderTextColor={theme.textTertiary}
               value={displayName}
               onChangeText={setDisplayName}
+              maxLength={MAX_DISPLAY_NAME_LENGTH}
               onSubmitEditing={handleSaveName}
             />
             {nameMessage !== '' && <ThemedText type="small">{nameMessage}</ThemedText>}
