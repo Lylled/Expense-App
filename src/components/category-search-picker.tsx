@@ -10,7 +10,7 @@ import {
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Icon } from '@/components/icon';
-import { Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
+import { BackdropColor, Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { CategoryWithChildren } from '@/lib/categories';
 
@@ -205,7 +205,7 @@ export function CategorySearchPicker({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+    backgroundColor: BackdropColor,
   },
   sheet: {
     maxHeight: '70%',

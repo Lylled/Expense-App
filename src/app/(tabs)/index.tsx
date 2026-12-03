@@ -13,7 +13,7 @@ import { ExpenseListItem, ExpenseTableHeader } from '@/components/expense-list-i
 import { expenseListStyles as sharedStyles } from '@/components/expense-list.styles';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
+import { BackdropStyle, Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
 import { useDisplayNames, useOwnerNames } from '@/hooks/use-owner-names';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
@@ -567,10 +567,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: Spacing.two,
   },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
-  },
+  backdrop: BackdropStyle,
   formModalWrap: {
     flex: 1,
     alignItems: 'center',

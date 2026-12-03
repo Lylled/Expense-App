@@ -16,16 +16,17 @@ import { ThemedView } from '@/components/themed-view';
 import { IconButton } from '@/components/icon-button';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
+import { useDisplayNames, useOwnerNames } from '@/hooks/use-owner-names';
 import { useWideLayout } from '@/hooks/use-wide-layout';
 import { showActionSheet } from '@/lib/action-sheet-store';
 import { alert } from '@/lib/alert';
 import {
   decorateWithOwnerNames,
   fetchCategories,
-  foreignOwnerIds,
   groupByParent,
   pickableCategories,
   fetchSubcategoryIds,
+  type Category,
 } from '@/lib/categories';
 import {
   fetchPastExpensesInCategories,
@@ -34,7 +35,6 @@ import {
   removeExpenses,
   type ExpenseWithCategory,
 } from '@/lib/expenses';
-import { fetchDisplayNames } from '@/lib/profile';
 
 type SelectionMode = 'move' | 'delete' | null;
 
@@ -58,10 +58,12 @@ export default function CategoryExpensesScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
 
-  const [contributorNames, setContributorNames] = useState<Map<string, string>>(new Map());
   const [adderFilter, setAdderFilter] = useState('all');
 
-  const [moveTargets, setMoveTargets] = useState<ReturnType<typeof groupByParent>>([]);
+  // Every category an expense could be moved to (archived ones excluded -
+  // that would just re-add active spending to something meant to be done
+  // with), named with their owners like everywhere else.
+  const [movableCategories, setMovableCategories] = useState<Category[]>([]);
   const [selectionMode, setSelectionMode] = useState<SelectionMode>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
@@ -91,7 +93,6 @@ export default function CategoryExpensesScreen() {
     }
 
     setExpenses(data);
-    setContributorNames(await fetchDisplayNames(data.map((expense) => expense.user_id)));
     setIsLoading(false);
   }, [categoryId]);
 
@@ -101,16 +102,19 @@ export default function CategoryExpensesScreen() {
   }, [fetchExpenses]);
 
   useEffect(() => {
-    if (!session) return;
-    fetchCategories().then(async ({ data }) => {
-      // An archived category isn't offered as a move target either - that
-      // would just be re-adding active spending to something meant to be
-      // done with.
-      const pickable = pickableCategories(data);
-      const ownerNames = await fetchDisplayNames(foreignOwnerIds(pickable, session.user.id));
-      setMoveTargets(groupByParent(decorateWithOwnerNames(pickable, session.user.id, ownerNames)));
-    });
-  }, [session]);
+    fetchCategories().then(({ data }) => setMovableCategories(pickableCategories(data)));
+  }, []);
+  const ownerNames = useOwnerNames(movableCategories, session?.user.id);
+  const moveTargets = useMemo(
+    () =>
+      groupByParent(
+        session ? decorateWithOwnerNames(movableCategories, session.user.id, ownerNames) : movableCategories
+      ),
+    [movableCategories, session, ownerNames]
+  );
+
+  // Who added each expense - shown on rows and in the adder filter.
+  const contributorNames = useDisplayNames(expenses.map((expense) => expense.user_id));
 
   function startSelecting(mode: SelectionMode) {
     setSelectionMode(mode);

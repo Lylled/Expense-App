@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
@@ -42,7 +42,9 @@ export function ExpenseListItem({
   const theme = useTheme();
   const wide = useWideLayout() && !compact;
   const [viewingUri, setViewingUri] = useState<string | null>(null);
-  const hasPhoto = !!expense.receipt_photo_uri && receiptPhotoExists(expense.receipt_photo_uri);
+  // A file-system check - once per photo, not on every render of every row.
+  const photoUri = expense.receipt_photo_uri;
+  const hasPhoto = useMemo(() => !!photoUri && receiptPhotoExists(photoUri), [photoUri]);
   // Date first: a long description gets truncated, the date never should.
   const details = [expense.expense_date, expense.description].filter(Boolean).join(' · ');
 
@@ -113,7 +115,8 @@ export function ExpenseListItem({
         {actions}
       </View>
 
-      <PhotoViewerModal uri={viewingUri} onClose={() => setViewingUri(null)} />
+      {/* Mounted only while open, not one idle modal per list row. */}
+      {viewingUri !== null && <PhotoViewerModal uri={viewingUri} onClose={() => setViewingUri(null)} />}
     </ThemedView>
   );
 }

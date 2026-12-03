@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 
-import { Spacing } from '@/constants/theme';
+import { BackdropColor, Spacing } from '@/constants/theme';
 
 // The bottom sheets Luokat opens (sharing, archiving): a dimmed backdrop that
 // closes on tap, and a rounded surface sheet under it.
@@ -10,7 +10,7 @@ export const sheetStyles = StyleSheet.create({
   },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+    backgroundColor: BackdropColor,
   },
   sheet: {
     maxHeight: '80%',
