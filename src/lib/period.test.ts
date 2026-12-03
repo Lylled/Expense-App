@@ -3,6 +3,7 @@ import {
   elapsedPercentage,
   formatPeriodLabel,
   getPeriodRange,
+  getComparison,
   getPreviousRange,
   shiftReferenceDate,
 } from '@/lib/period';
@@ -131,5 +132,62 @@ describe('formatPeriodLabel', () => {
   it('formats a cross-year custom range with both years', () => {
     const range = { startIso: '2025-12-20', endIso: '2026-01-05' };
     expect(formatPeriodLabel('custom', range)).toBe('20.12.2025–5.1.2026');
+  });
+});
+
+describe('getComparison', () => {
+  const march = { startIso: '2026-03-01', endIso: '2026-03-31' };
+
+  it('compares a finished month with the whole previous calendar month', () => {
+    expect(getComparison('month', march, '2026-04-10')).toEqual({
+      current: march,
+      previous: { startIso: '2026-02-01', endIso: '2026-02-28' },
+      partial: false,
+    });
+  });
+
+  it('compares a month in progress with the same days of the previous month', () => {
+    const december = { startIso: '2026-12-01', endIso: '2026-12-31' };
+    expect(getComparison('month', december, '2026-12-03')).toEqual({
+      current: { startIso: '2026-12-01', endIso: '2026-12-03' },
+      previous: { startIso: '2026-11-01', endIso: '2026-11-03' },
+      partial: true,
+    });
+  });
+
+  it('stops the previous month at its own end when it is shorter', () => {
+    expect(getComparison('month', march, '2026-03-31')?.previous).toEqual({
+      startIso: '2026-02-01',
+      endIso: '2026-02-28',
+    });
+  });
+
+  it('compares a week with the previous Monday-to-Sunday week', () => {
+    const week = { startIso: '2026-03-02', endIso: '2026-03-08' };
+    expect(getComparison('week', week, '2026-03-20')?.previous).toEqual({
+      startIso: '2026-02-23',
+      endIso: '2026-03-01',
+    });
+  });
+
+  it('compares a year with the previous calendar year, leap day included', () => {
+    const year = { startIso: '2029-01-01', endIso: '2029-12-31' };
+    expect(getComparison('year', year, '2030-01-05')?.previous).toEqual({
+      startIso: '2028-01-01',
+      endIso: '2028-12-31',
+    });
+  });
+
+  it('compares a custom range with the equally long range just before it', () => {
+    const custom = { startIso: '2026-03-05', endIso: '2026-03-14' };
+    expect(getComparison('custom', custom, '2026-12-03')).toEqual({
+      current: custom,
+      previous: { startIso: '2026-02-23', endIso: '2026-03-04' },
+      partial: false,
+    });
+  });
+
+  it('has nothing to compare a future period with', () => {
+    expect(getComparison('month', march, '2026-02-10')).toBeNull();
   });
 });

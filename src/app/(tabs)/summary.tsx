@@ -42,6 +42,7 @@ import {
   formatAmount,
   isoDateToFinnish,
   parseFinnishDate,
+  todayAsIsoDate,
   type ExpenseAmount,
   type ExpenseWithCategory,
 } from '@/lib/expenses';
@@ -51,7 +52,7 @@ import {
   elapsedPercentage,
   formatPeriodLabel,
   getPeriodRange,
-  getPreviousRange,
+  getComparison,
   shiftReferenceDate,
   type DateRange,
   type PeriodKind,
@@ -146,19 +147,24 @@ export default function SummaryScreen() {
     });
   }, []);
 
+  // What "vs. previous period" compares - see getComparison. Null for "Koko
+  // aika" (nothing precedes it) and for a period that hasn't started yet.
+  const comparison = useMemo(
+    () => (range && periodKind !== 'allTime' ? getComparison(periodKind, range, todayAsIsoDate()) : null),
+    [range, periodKind]
+  );
+
   const fetchExpenses = useCallback(() => {
     if (!range) return;
     const requestId = ++latestRequestRef.current;
     setIsLoading(true);
     setErrorMessage('');
 
-    // "All time" has no preceding period to compare against.
-    const isAllTime = periodKind === 'allTime';
     Promise.all([
-      fetchExpensesInRange(isAllTime ? null : range),
-      isAllTime
-        ? Promise.resolve({ data: [] as ExpenseAmount[], error: null })
-        : fetchExpenseAmountsInRange(getPreviousRange(range)),
+      fetchExpensesInRange(periodKind === 'allTime' ? null : range),
+      comparison
+        ? fetchExpenseAmountsInRange(comparison.previous)
+        : Promise.resolve({ data: [] as ExpenseAmount[], error: null }),
     ]).then(([currentResult, previousResult]) => {
       if (requestId !== latestRequestRef.current) return;
 
@@ -170,7 +176,7 @@ export default function SummaryScreen() {
 
       setIsLoading(false);
     });
-  }, [range, periodKind]);
+  }, [range, periodKind, comparison]);
 
   // Runs on focus and again whenever the chosen period changes while
   // focused (useFocusEffect re-runs when its callback changes) - one fetch
@@ -184,7 +190,7 @@ export default function SummaryScreen() {
     }, [fetchCategoriesList, fetchBudgetsList])
   );
 
-  const { total, previousTotal, breakdown, topExpenses, scopedExpenses } = useMemo(() => {
+  const { total, comparableTotal, previousTotal, breakdown, topExpenses, scopedExpenses } = useMemo(() => {
     // Keyed off the raw (undecorated, unfiltered) categories - every one
     // ever fetched, archived or not, is needed here to know which expenses
     // an archived category should still drop even for a period that's
@@ -193,16 +199,32 @@ export default function SummaryScreen() {
     const visibleExpenses = filterArchivedExpenses(expenses, categoriesById);
     const visiblePreviousExpenses = filterArchivedExpenses(previousExpenses, categoriesById);
     const scopedExpenses = expensesInScope(grouped, visibleExpenses, scopeCategoryId);
+    const total = scopedExpenses.reduce((sum, expense) => sum + expense.amount, 0);
+    // Only the days that are compared: while the period is in progress, not
+    // its upcoming recurring expenses (already materialized ahead) either.
+    const comparableTotal = comparison
+      ? scopedExpenses
+          .filter(
+            (expense) =>
+              expense.expense_date >= comparison.current.startIso &&
+              expense.expense_date <= comparison.current.endIso
+          )
+          .reduce((sum, expense) => sum + expense.amount, 0)
+      : total;
     return {
       scopedExpenses,
-      total: scopedExpenses.reduce((sum, expense) => sum + expense.amount, 0),
+      total,
+      comparableTotal,
       previousTotal: totalForScope(grouped, visiblePreviousExpenses, scopeCategoryId),
       breakdown: buildBreakdown(grouped, visibleExpenses, scopeCategoryId),
       topExpenses: [...scopedExpenses].sort((a, b) => b.amount - a.amount).slice(0, 5),
     };
-  }, [grouped, categories, expenses, previousExpenses, scopeCategoryId]);
-  const averagePerDay = range && periodKind !== 'allTime' ? total / countDaysInRange(range) : null;
-  const comparisonPercentage = previousTotal > 0 ? ((total - previousTotal) / previousTotal) * 100 : null;
+  }, [grouped, categories, expenses, previousExpenses, scopeCategoryId, comparison]);
+  // Per day so far, for a period in progress - not spread over days that
+  // haven't happened yet.
+  const averagePerDay = comparison ? comparableTotal / countDaysInRange(comparison.current) : null;
+  const comparisonPercentage =
+    comparison && previousTotal > 0 ? ((comparableTotal - previousTotal) / previousTotal) * 100 : null;
   const scopeName = scopeCategoryId
     ? (displayCategories.find((category) => category.id === scopeCategoryId)?.name ?? 'Luokka poistettu')
     : 'Kaikki';
@@ -349,7 +371,10 @@ export default function SummaryScreen() {
                   {comparisonPercentage !== null && (
                     <ThemedText type="small" themeColor="textSecondary">
                       {comparisonPercentage >= 0 ? '+' : ''}
-                      {comparisonPercentage.toFixed(1)} % edelliseen jaksoon verrattuna
+                      {comparisonPercentage.toFixed(1)} %{' '}
+                      {comparison?.partial
+                        ? 'edellisen jakson vastaavaan ajankohtaan verrattuna'
+                        : 'edelliseen jaksoon verrattuna'}
                     </ThemedText>
                   )}
                   {averagePerDay !== null && total > 0 && (
