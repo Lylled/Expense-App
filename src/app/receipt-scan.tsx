@@ -23,7 +23,7 @@ import { IconButton } from '@/components/icon-button';
 import { MaxContentWidth, Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
 import { useOwnerNames } from '@/hooks/use-owner-names';
 import { useAuth } from '@/hooks/use-auth';
-import { usePersistedChoice } from '@/hooks/use-persisted-choice';
+import { readPersistedChoice } from '@/hooks/use-persisted-choice';
 import { useTheme } from '@/hooks/use-theme';
 import { usePageColumn } from '@/hooks/use-page-column';
 import { useWideLayout } from '@/hooks/use-wide-layout';
@@ -34,8 +34,19 @@ import {
   pickableCategories,
   type Category,
 } from '@/lib/categories';
-import { addExpenses, parseAmountInput, parseFinnishDate, todayAsFinnishDate } from '@/lib/expenses';
-import { RECEIPT_STORAGE_MODES, RECEIPT_STORAGE_STORAGE_KEY, saveReceiptPhoto } from '@/lib/receipt-storage';
+import {
+  addExpenses,
+  formatAmountInput,
+  parseAmountInput,
+  parseFinnishDate,
+  todayAsFinnishDate,
+} from '@/lib/expenses';
+import {
+  deleteReceiptPhoto,
+  RECEIPT_STORAGE_MODES,
+  RECEIPT_STORAGE_STORAGE_KEY,
+  saveReceiptPhoto,
+} from '@/lib/receipt-storage';
 import {
   fetchRecentExpenseHistory,
   pickReceiptImage,
@@ -65,16 +76,10 @@ export default function ReceiptScanScreen() {
   const centerText = wide ? undefined : styles.centerText;
   const { session } = useAuth();
   const theme = useTheme();
-  const [receiptStorageMode] = usePersistedChoice(
-    RECEIPT_STORAGE_STORAGE_KEY,
-    RECEIPT_STORAGE_MODES,
-    'none'
-  );
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
-  const [receiptPhotoUri, setReceiptPhotoUri] = useState<string | null>(null);
   const [storeName, setStoreName] = useState<string | null>(null);
   const [dateText, setDateText] = useState(todayAsFinnishDate());
   const [items, setItems] = useState<ReviewItem[]>([]);
@@ -130,15 +135,6 @@ export default function ReceiptScanScreen() {
     setPhotoUri(picked.image.uri);
     setStatus('recognizing');
 
-    // Kept independent of whether the AI read below succeeds - the user's
-    // storage preference is about keeping a copy of the photo itself. Not
-    // awaited, so it doesn't delay the scan; by the time the user actually
-    // taps "Tallenna menot" (after reviewing the result), this has long
-    // since resolved and receiptPhotoUri is ready to attach to the rows.
-    saveReceiptPhoto(receiptStorageMode, picked.image.uri)
-      .then(setReceiptPhotoUri)
-      .catch(() => {});
-
     const categoryOptions = flattenCategories(grouped);
     const recognized = await recognizeReceipt({
       imageBase64: picked.image.base64,
@@ -162,7 +158,7 @@ export default function ReceiptScanScreen() {
       data.items.map((item, index) => ({
         key: String(index),
         name: item.name,
-        priceText: item.price.toFixed(2).replace('.', ','),
+        priceText: item.price === null ? '' : formatAmountInput(item.price),
         categoryId:
           item.suggestedCategoryId && validCategoryIds.has(item.suggestedCategoryId)
             ? item.suggestedCategoryId
@@ -175,7 +171,6 @@ export default function ReceiptScanScreen() {
 
   function handleReset() {
     setPhotoUri(null);
-    setReceiptPhotoUri(null);
     setStoreName(null);
     setDateText(todayAsFinnishDate());
     setItems([]);
@@ -258,9 +253,18 @@ export default function ReceiptScanScreen() {
       return;
     }
 
-    if (!session) return;
+    if (!session || !photoUri) return;
 
     setStatus('saving');
+
+    // The photo is kept only now that the expenses are actually being saved
+    // - not when it was picked, which left a copy behind for every scan the
+    // user then abandoned. The setting is read from storage here rather than
+    // from a hook's state, which could still hold its default.
+    const storageMode = await readPersistedChoice(RECEIPT_STORAGE_STORAGE_KEY, RECEIPT_STORAGE_MODES, 'none');
+    const receiptPhotoUri =
+      storageMode === 'app' ? await saveReceiptPhoto('app', photoUri).catch(() => null) : null;
+
     const error = await addExpenses(
       items.map((item, index) => ({
         user_id: session.user.id,
@@ -273,11 +277,15 @@ export default function ReceiptScanScreen() {
     );
 
     if (error) {
+      if (receiptPhotoUri) deleteReceiptPhoto(receiptPhotoUri);
       setErrorMessage(error);
       setStatus('reviewing');
       return;
     }
 
+    // The phone's gallery can't be undone from here, so it only gets the
+    // photo once the expenses are safely saved.
+    if (storageMode === 'device') await saveReceiptPhoto('device', photoUri).catch(() => null);
     router.back();
   }
 

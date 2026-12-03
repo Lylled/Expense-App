@@ -84,13 +84,46 @@ export async function pickReceiptImage(source: 'camera' | 'library'): Promise<Pi
   };
 }
 
-export type AiParsedReceiptItem = { name: string; price: number; suggestedCategoryId?: string | null };
+// price is null when the model gave none or an unreadable one - the row is
+// still shown, for the user to fill in, rather than silently dropped.
+export type AiParsedReceiptItem = { name: string; price: number | null; suggestedCategoryId: string | null };
 export type AiParsedReceipt = {
   storeName: string | null;
   date: string | null;
   items: AiParsedReceiptItem[];
   total: number | null;
 };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function optionalString(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+}
+
+function optionalAmount(value: unknown): number | null {
+  const amount = typeof value === 'string' ? Number(value.trim().replace(',', '.')) : value;
+  return typeof amount === 'number' && Number.isFinite(amount) ? amount : null;
+}
+
+/** Checks the shape of parse-receipt's response, which is the model's JSON
+ * passed through as-is: a schema is requested, but nothing guarantees the
+ * model keeps to it. Wrongly typed fields become null (a price as text is
+ * still read); a response without an item list at all is rejected. */
+export function normalizeParsedReceipt(raw: unknown): AiParsedReceipt | null {
+  if (!isRecord(raw) || !Array.isArray(raw.items)) return null;
+  return {
+    storeName: optionalString(raw.storeName),
+    date: optionalString(raw.date),
+    items: raw.items.filter(isRecord).map((item) => ({
+      name: optionalString(item.name) ?? 'Tuote',
+      price: optionalAmount(item.price),
+      suggestedCategoryId: optionalString(item.suggestedCategoryId),
+    })),
+    total: optionalAmount(raw.total),
+  };
+}
 
 export type RecognizeReceiptParams = {
   imageBase64: string;
@@ -104,7 +137,7 @@ export type RecognizeReceiptParams = {
 export async function recognizeReceipt(
   params: RecognizeReceiptParams
 ): Promise<{ status: 'ok'; data: AiParsedReceipt } | { status: 'error'; error: string }> {
-  const { data, error } = await supabase.functions.invoke<AiParsedReceipt>('parse-receipt', {
+  const { data, error } = await supabase.functions.invoke<unknown>('parse-receipt', {
     body: {
       imageBase64: params.imageBase64,
       mimeType: params.mimeType,
@@ -116,5 +149,7 @@ export async function recognizeReceipt(
   if (error || !data) {
     return { status: 'error', error: error ? await describeFunctionError(error) : 'Kuitin lukeminen epäonnistui.' };
   }
-  return { status: 'ok', data };
+  const receipt = normalizeParsedReceipt(data);
+  if (!receipt) return { status: 'error', error: 'Kuitin tietoja ei saatu luettua. Yritä uudelleen.' };
+  return { status: 'ok', data: receipt };
 }

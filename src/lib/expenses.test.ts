@@ -4,6 +4,7 @@ import {
   EXPENSE_PAGE_SIZE,
   expensePageRange,
   formatAmount,
+  formatAmountInput,
   mergeExpensePage,
   isoDateToFinnish,
   parseAmountInput,
@@ -195,5 +196,13 @@ describe('describeUnchangedExpenses', () => {
     expect(describeUnchangedExpenses('move', 5, 3)).toBe(
       '3/5 menoa siirrettiin - muiden lisäämiä menoja voi siirtää vain niiden lisääjä.'
     );
+  });
+});
+
+describe('formatAmountInput', () => {
+  it('writes an amount the way it is typed, which parseAmountInput reads back', () => {
+    expect(formatAmountInput(12.5)).toBe('12,50');
+    expect(formatAmountInput(1234.5)).toBe('1234,50');
+    expect(parseAmountInput(formatAmountInput(1234.5))).toBe(1234.5);
   });
 });

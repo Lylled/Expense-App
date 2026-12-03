@@ -33,6 +33,7 @@ import {
   EXPENSE_PAGE_SIZE,
   fetchExpenseById,
   fetchExpensePage,
+  formatAmountInput,
   isoDateToFinnish,
   mergeExpensePage,
   parseAmountInput,
@@ -207,7 +208,7 @@ export default function ExpensesScreen() {
   function startEditingExpense(expense: ExpenseWithCategory) {
     setEditingId(expense.id);
     setEditingRecurringId(expense.recurring_expense_id);
-    setAmount(String(expense.amount));
+    setAmount(formatAmountInput(expense.amount));
     setDescription(expense.description ?? '');
     setDateText(isoDateToFinnish(expense.expense_date));
     setCategoryId(expense.category_id);

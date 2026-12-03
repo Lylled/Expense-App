@@ -80,6 +80,12 @@ export function formatAmount(amount: number): string {
   return `${amount.toFixed(2).replace('.', ',')} €`;
 }
 
+/** An amount as it's typed into a field: "12,50" - two decimals, a decimal
+ * comma, no currency or thousands separator (parseAmountInput's input). */
+export function formatAmountInput(amount: number): string {
+  return amount.toFixed(2).replace('.', ',');
+}
+
 // The largest amount a numeric(10, 2) column (expenses, budgets,
 // recurring_expenses) can hold - anything bigger comes back from Postgres
 // as a raw "numeric field overflow" error instead of a message to act on.

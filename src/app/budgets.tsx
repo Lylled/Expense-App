@@ -39,7 +39,7 @@ import {
   pickableCategories,
   type Category,
 } from '@/lib/categories';
-import { AMOUNT_RANGE_MESSAGE, formatAmount, parseAmountInput } from '@/lib/expenses';
+import { AMOUNT_RANGE_MESSAGE, formatAmount, formatAmountInput, parseAmountInput } from '@/lib/expenses';
 
 const PERIOD_KIND_LABELS: Record<BudgetPeriodKind, string> = {
   month: 'Kuukausittain',
@@ -139,7 +139,7 @@ export default function BudgetsScreen() {
     setEditingId(budget.id);
     setFormCategoryId(budget.category_id);
     setFormPeriodKind(budget.period_kind);
-    setFormAmountText(String(budget.amount));
+    setFormAmountText(formatAmountInput(budget.amount));
     setFormMessage('');
   }
 
