@@ -41,7 +41,7 @@ it('lists the five sections in navigation order', () => {
     'Menot',
     'Luokat',
     'Koosteet',
-    'Avustaja',
+    'Assistentti',
     'Asetukset',
   ]);
 });

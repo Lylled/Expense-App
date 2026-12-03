@@ -102,7 +102,7 @@ export default function ChatScreen() {
     setIsSending(false);
 
     if (error || !data) {
-      setErrorMessage(error ?? 'Avustajaan ei saatu yhteyttä.');
+      setErrorMessage(error ?? 'Assistenttiin ei saatu yhteyttä.');
       return;
     }
     setMessages((current) => [
@@ -153,7 +153,7 @@ export default function ChatScreen() {
         <KeyboardAvoidingView
           style={[styles.keyboardAvoiding, pageColumn]}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-          <ThemedText type="title">Avustaja</ThemedText>
+          <ThemedText type="title">Assistentti</ThemedText>
 
           <ScrollView
             ref={scrollRef}

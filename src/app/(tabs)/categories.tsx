@@ -22,6 +22,7 @@ import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
 import {
   BottomTabInset,
+  PageGutter,
   PageMaxWidth,
   Spacing,
   TextFieldStyle,
@@ -510,26 +511,6 @@ export default function CategoriesScreen() {
     refreshShareModal();
   }
 
-  function confirmSendInvite() {
-    if (!shareCategory) return;
-    const childNames = groupedAll.find((c) => c.id === shareCategory.id)?.children ?? [];
-    if (childNames.length === 0) {
-      sendInvite();
-      return;
-    }
-
-    alert(
-      'Tämä jakaa myös alaluokat',
-      `Luokan "${shareCategory.name}" jakaminen jakaa myös sen alaluokat: ${childNames
-        .map((child) => child.name)
-        .join(', ')}. Jatketaanko?`,
-      [
-        { text: 'Peruuta', style: 'cancel' },
-        { text: 'Jatka', onPress: sendInvite },
-      ]
-    );
-  }
-
   function confirmRevokeInvite(inviteId: string, email: string) {
     alert('Poista kutsu', `Poistetaanko kutsu osoitteelle ${email}?`, [
       { text: 'Peruuta', style: 'cancel' },
@@ -706,8 +687,10 @@ export default function CategoriesScreen() {
                     ) : (
                       <Pressable
                         accessibilityRole="button"
-                        onPress={() => setSubcategoryParentId(item.id)}>
-                        <ThemedText type="linkPrimary">+ Lisää alaluokka</ThemedText>
+                        onPress={() => setSubcategoryParentId(item.id)}
+                        style={styles.addSubcategory}>
+                        <Icon name="add" size={18} color="primary" />
+                        <ThemedText type="linkPrimary">Lisää alaluokka</ThemedText>
                       </Pressable>
                     ))}
                 </ThemedView>
@@ -822,9 +805,9 @@ export default function CategoriesScreen() {
                 keyboardType="email-address"
                 value={shareEmail}
                 onChangeText={setShareEmail}
-                onSubmitEditing={confirmSendInvite}
+                onSubmitEditing={sendInvite}
               />
-              <Button label="Kutsu" size="compact" onPress={confirmSendInvite} />
+              <Button label="Kutsu" size="compact" onPress={sendInvite} />
             </View>
 
             {shareMessage !== '' && <ThemedText type="small">{shareMessage}</ThemedText>}
@@ -906,7 +889,6 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
     gap: Spacing.three,
   },
@@ -915,8 +897,9 @@ const styles = StyleSheet.create({
   header: {
     gap: Spacing.three,
     alignSelf: 'center',
-    maxWidth: PageMaxWidth,
+    maxWidth: PageMaxWidth + 2 * PageGutter,
     width: '100%',
+    paddingHorizontal: PageGutter,
   },
   centerText: {
     textAlign: 'center',
@@ -936,8 +919,9 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     paddingBottom: BottomTabInset + Spacing.three,
     alignSelf: 'center',
-    maxWidth: PageMaxWidth,
+    maxWidth: PageMaxWidth + 2 * PageGutter,
     width: '100%',
+    paddingHorizontal: PageGutter,
   },
   gridRow: {
     gap: Spacing.three,
@@ -946,10 +930,12 @@ const styles = StyleSheet.create({
   gridCell: {
     flex: 1,
   },
+  // Rows are already 44pt tall (their "..." buttons' touch target), so the
+  // card adds no gap of its own between them.
   categoryCard: {
     borderRadius: Spacing.three,
-    padding: Spacing.three,
-    gap: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
   },
   categoryRow: {
     flexDirection: 'row',
@@ -961,6 +947,12 @@ const styles = StyleSheet.create({
   },
   categoryRowName: {
     flex: 1,
+  },
+  addSubcategory: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    minHeight: 44,
   },
   nameRow: {
     flexDirection: 'row',

@@ -1,6 +1,6 @@
 // Supabase Edge Function: chat-assistant
 //
-// Backs the "Avustaja" tab (issue #37): a chat interface where the user can
+// Backs the "Assistentti" tab (issue #37): a chat interface where the user can
 // ask how to use the app, or ask about their own spending/budgets. Calls
 // Claude (Anthropic API) with a small set of tools so it can look up real
 // data instead of guessing, and - for anything that would change the

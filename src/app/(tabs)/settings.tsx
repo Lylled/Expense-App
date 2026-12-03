@@ -6,7 +6,7 @@ import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Icon } from '@/components/icon';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, PageGutter, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { usePageColumn } from '@/hooks/use-page-column';
 
@@ -32,7 +32,7 @@ const SETTINGS_LINKS: { pathname: SettingsPathname; label: string }[] = [
 ];
 
 export default function SettingsScreen() {
-  const pageColumn = usePageColumn();
+  const pageColumn = usePageColumn({ includesGutter: true });
   const { session, signOut } = useAuth();
 
   return (
@@ -85,18 +85,20 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
   },
   // Full width (not centered) so the ScrollView measures its web scrollbar
   // against the real viewport edge; alignSelf/maxWidth below centers its
   // contents within that full-width scroll area instead.
+  // The side padding lives inside the scroll area, so on the web its
+  // scrollbar sits at the window edge rather than a gutter's width inside it.
   scroll: {
     gap: Spacing.three,
     paddingBottom: Spacing.six,
     alignSelf: 'center',
-    maxWidth: MaxContentWidth,
+    maxWidth: MaxContentWidth + 2 * PageGutter,
     width: '100%',
+    paddingHorizontal: PageGutter,
   },
   section: {
     borderRadius: Spacing.three,

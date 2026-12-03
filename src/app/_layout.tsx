@@ -1,7 +1,7 @@
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import type { PropsWithChildren } from 'react';
+import { useEffect, type PropsWithChildren } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { AlertHost } from '@/components/alert-host';
@@ -85,6 +85,12 @@ const navigationThemes = {
 
 function NavigationTheme({ children }: PropsWithChildren) {
   const { colorScheme } = useThemePreference();
+
+  // Tell the browser which scheme the page is in, so the scrollbars and
+  // other native form controls are drawn dark in the dark theme.
+  useEffect(() => {
+    if (Platform.OS === 'web') document.documentElement.style.colorScheme = colorScheme;
+  }, [colorScheme]);
   return <ThemeProvider value={navigationThemes[colorScheme]}>{children}</ThemeProvider>;
 }
 

@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 
-import { BottomTabInset, PageMaxWidth, Spacing } from '@/constants/theme';
+import { BottomTabInset, PageGutter, PageMaxWidth, Spacing } from '@/constants/theme';
 
 // Shared between the Menot tab and the category-expenses screen.
 export const expenseListStyles = StyleSheet.create({
@@ -9,7 +9,6 @@ export const expenseListStyles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
     gap: Spacing.three,
   },
@@ -21,8 +20,9 @@ export const expenseListStyles = StyleSheet.create({
   header: {
     gap: Spacing.three,
     alignSelf: 'center',
-    maxWidth: PageMaxWidth,
+    maxWidth: PageMaxWidth + 2 * PageGutter,
     width: '100%',
+    paddingHorizontal: PageGutter,
   },
   centerText: {
     textAlign: 'center',
@@ -30,7 +30,8 @@ export const expenseListStyles = StyleSheet.create({
   listContent: {
     paddingBottom: BottomTabInset + Spacing.three,
     alignSelf: 'center',
-    maxWidth: PageMaxWidth,
+    maxWidth: PageMaxWidth + 2 * PageGutter,
     width: '100%',
+    paddingHorizontal: PageGutter,
   },
 });

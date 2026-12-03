@@ -10,7 +10,7 @@ export const SITE_SECTIONS: readonly (SiteLink & { key: SiteSectionKey })[] = [
   { key: 'index', label: 'Menot', href: '/' },
   { key: 'categories', label: 'Luokat', href: '/categories' },
   { key: 'summary', label: 'Koosteet', href: '/summary' },
-  { key: 'chat', label: 'Avustaja', href: '/chat' },
+  { key: 'chat', label: 'Assistentti', href: '/chat' },
   { key: 'settings', label: 'Asetukset', href: '/settings' },
 ];
 

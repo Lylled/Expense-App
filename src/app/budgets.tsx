@@ -11,7 +11,13 @@ import { PageBack } from '@/components/page-back';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { IconButton } from '@/components/icon-button';
-import { MaxContentWidth, Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
+import {
+  MaxContentWidth,
+  PageGutter,
+  Spacing,
+  TextFieldStyle,
+  inputColors,
+} from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { usePageColumn } from '@/hooks/use-page-column';
@@ -46,7 +52,7 @@ const PERIOD_KIND_LABELS: Record<BudgetPeriodKind, string> = {
 const HOUSEHOLD_SENTINEL = '__household__';
 
 export default function BudgetsScreen() {
-  const pageColumn = usePageColumn();
+  const pageColumn = usePageColumn({ includesGutter: true });
   const theme = useTheme();
   const { session } = useAuth();
   const params = useLocalSearchParams<{ categoryId?: string; periodKind?: string }>();
@@ -322,18 +328,20 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
   },
   // Full width (not centered) so the ScrollView measures its web scrollbar
   // against the real viewport edge; alignSelf/maxWidth below centers its
   // contents within that full-width scroll area instead.
+  // The side padding lives inside the scroll area, so on the web its
+  // scrollbar sits at the window edge rather than a gutter's width inside it.
   scroll: {
     gap: Spacing.three,
     paddingBottom: Spacing.six,
     alignSelf: 'center',
-    maxWidth: MaxContentWidth,
+    maxWidth: MaxContentWidth + 2 * PageGutter,
     width: '100%',
+    paddingHorizontal: PageGutter,
   },
   centerText: {
     textAlign: 'center',

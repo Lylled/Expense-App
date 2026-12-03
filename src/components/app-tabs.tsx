@@ -29,7 +29,7 @@ export default function AppTabs() {
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="chat">
-        <NativeTabs.Trigger.Label>Avustaja</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Assistentti</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="bubble.left" md="chat_bubble" />
       </NativeTabs.Trigger>
 
