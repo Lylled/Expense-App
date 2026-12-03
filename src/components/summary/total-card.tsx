@@ -4,6 +4,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing, TabularNumbers } from '@/constants/theme';
 import { formatAmount } from '@/lib/expenses';
+import { formatPercent } from '@/lib/number-format';
 
 type TotalCardProps = {
   scopeName: string;
@@ -43,8 +44,7 @@ export function TotalCard({
       )}
       {comparisonPercentage !== null && (
         <ThemedText type="small" themeColor="textSecondary">
-          {comparisonPercentage >= 0 ? '+' : ''}
-          {comparisonPercentage.toFixed(1)} %{' '}
+          {formatPercent(comparisonPercentage, 1, { signed: true })}{' '}
           {comparisonIsPartial ? 'edellisen jakson vastaavaan ajankohtaan verrattuna' : 'edelliseen jaksoon verrattuna'}
         </ThemedText>
       )}

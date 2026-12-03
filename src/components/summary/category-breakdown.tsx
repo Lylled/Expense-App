@@ -6,6 +6,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing, TabularNumbers } from '@/constants/theme';
 import { formatAmount } from '@/lib/expenses';
+import { formatPercent } from '@/lib/number-format';
 import type { BreakdownRow } from '@/lib/summary';
 
 type CategoryBreakdownProps = {
@@ -34,7 +35,7 @@ export function CategoryBreakdown({ rows, scopeCategoryId, onDrillInto }: Catego
                 {canDrill && <Icon name="chevronRight" color="textSecondary" />}
               </View>
               <ThemedText type="small" style={TabularNumbers}>
-                {formatAmount(row.amount)} ({row.percentage.toFixed(0)} %)
+                {formatAmount(row.amount)} ({formatPercent(row.percentage)})
               </ThemedText>
             </View>
             <ProgressBar percentage={row.percentage} />

@@ -1,4 +1,5 @@
 import type { Database } from '@/lib/database.types';
+import { formatNumber, NO_BREAK_SPACE } from '@/lib/number-format';
 import type { DateRange } from '@/lib/period';
 import { supabase } from '@/lib/supabase';
 
@@ -76,8 +77,10 @@ export function isoDateToFinnish(isoDate: string): string {
   return `${day}.${month}.${year}`;
 }
 
+/** An amount for display: "25 307,19 €" - space-grouped thousands, a
+ * decimal comma (number-format.ts). */
 export function formatAmount(amount: number): string {
-  return `${amount.toFixed(2).replace('.', ',')} €`;
+  return `${formatNumber(amount, 2)}${NO_BREAK_SPACE}€`;
 }
 
 /** An amount as it's typed into a field: "12,50" - two decimals, a decimal
@@ -91,7 +94,7 @@ export function formatAmountInput(amount: number): string {
 // as a raw "numeric field overflow" error instead of a message to act on.
 export const MAX_AMOUNT = 99_999_999.99;
 
-export const AMOUNT_RANGE_MESSAGE = 'Anna summa väliltä 0,01–99 999 999,99 €.';
+export const AMOUNT_RANGE_MESSAGE = `Anna summa väliltä 0,01–${formatAmount(MAX_AMOUNT)}.`;
 
 /** Parses a Finnish-style amount ("12,50" or "12.50") into a number, or null
  * if it's missing, not a number, or outside (0, MAX_AMOUNT]. */

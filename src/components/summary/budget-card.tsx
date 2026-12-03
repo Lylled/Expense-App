@@ -7,6 +7,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing, TabularNumbers } from '@/constants/theme';
 import { budgetProgressTone, type Budget, type BudgetProgressTone } from '@/lib/budgets';
 import { formatAmount } from '@/lib/expenses';
+import { formatPercent } from '@/lib/number-format';
 
 const TONE_COLOR: Record<BudgetProgressTone, 'primary' | 'warning' | 'danger'> = {
   normal: 'primary',
@@ -42,8 +43,8 @@ export function BudgetCard({ scopeName, budget, spent, elapsedPercentage, onPres
             <>
               <ProgressBar percentage={spentPercentage} color={TONE_COLOR[budgetProgressTone(spentPercentage)]} />
               <ThemedText type="small" themeColor="textSecondary" style={TabularNumbers}>
-                {formatAmount(spent)} / {formatAmount(budget.amount)} ({spentPercentage.toFixed(0)} % käytetty)
-                {elapsedPercentage !== null && ` - kuukaudesta kulunut ${elapsedPercentage.toFixed(0)} %`}
+                {formatAmount(spent)} / {formatAmount(budget.amount)} ({formatPercent(spentPercentage)} käytetty)
+                {elapsedPercentage !== null && ` - kuukaudesta kulunut ${formatPercent(elapsedPercentage)}`}
               </ThemedText>
             </>
           ) : (

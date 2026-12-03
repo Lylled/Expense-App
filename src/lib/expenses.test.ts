@@ -54,16 +54,24 @@ describe('isoDateToFinnish', () => {
 });
 
 describe('formatAmount', () => {
+  // A no-break space: Finnish groups thousands with a space, and neither it
+  // nor the one before the euro sign may break a figure across lines.
+  const NBSP = '\u00a0';
+
   it('formats with a comma decimal and euro sign', () => {
-    expect(formatAmount(12.5)).toBe('12,50 €');
+    expect(formatAmount(12.5)).toBe(`12,50${NBSP}€`);
+  });
+
+  it('groups thousands with a space', () => {
+    expect(formatAmount(25307.19)).toBe(`25${NBSP}307,19${NBSP}€`);
   });
 
   it('rounds to two decimals', () => {
-    expect(formatAmount(12.345)).toBe('12,35 €');
+    expect(formatAmount(12.345)).toBe(`12,35${NBSP}€`);
   });
 
   it('formats zero', () => {
-    expect(formatAmount(0)).toBe('0,00 €');
+    expect(formatAmount(0)).toBe(`0,00${NBSP}€`);
   });
 });
 

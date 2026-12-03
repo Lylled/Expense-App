@@ -10,7 +10,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing, TabularNumbers } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useWideLayout } from '@/hooks/use-wide-layout';
-import { formatAmount, type ExpenseWithCategory } from '@/lib/expenses';
+import { formatAmount, isoDateToFinnish, type ExpenseWithCategory } from '@/lib/expenses';
 import { receiptPhotoExists } from '@/lib/receipt-storage';
 
 export type ExpenseListItemProps = {
@@ -46,7 +46,8 @@ export function ExpenseListItem({
   const photoUri = expense.receipt_photo_uri;
   const hasPhoto = useMemo(() => !!photoUri && receiptPhotoExists(photoUri), [photoUri]);
   // Date first: a long description gets truncated, the date never should.
-  const details = [expense.expense_date, expense.description].filter(Boolean).join(' · ');
+  const date = isoDateToFinnish(expense.expense_date);
+  const details = [date, expense.description].filter(Boolean).join(' · ');
 
   return (
     <ThemedView
@@ -65,7 +66,7 @@ export function ExpenseListItem({
             type="small"
             themeColor="textSecondary"
             style={[styles.dateColumn, TabularNumbers]}>
-            {expense.expense_date}
+            {date}
           </ThemedText>
           <ThemedText type="smallBold" numberOfLines={1} style={styles.categoryColumn}>
             {expense.category?.name ?? '(luokka poistettu)'}
