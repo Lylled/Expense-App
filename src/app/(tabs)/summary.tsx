@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -17,6 +17,7 @@ import {
   TextFieldStyle,
   inputColors,
 } from '@/constants/theme';
+import { useOwnerNames } from '@/hooks/use-owner-names';
 import { useTheme } from '@/hooks/use-theme';
 import { useWideLayout } from '@/hooks/use-wide-layout';
 import { useAuth } from '@/hooks/use-auth';
@@ -31,7 +32,6 @@ import {
 import {
   decorateWithOwnerNames,
   fetchCategories,
-  foreignOwnerIds,
   groupByParent,
   type Category,
 } from '@/lib/categories';
@@ -56,7 +56,6 @@ import {
   type DateRange,
   type PeriodKind,
 } from '@/lib/period';
-import { fetchDisplayNames } from '@/lib/profile';
 import {
   buildBreakdown,
   expensesInScope,
@@ -89,7 +88,6 @@ export default function SummaryScreen() {
   const { session } = useAuth();
 
   const [categories, setCategories] = useState<Category[]>([]);
-  const [ownerNames, setOwnerNames] = useState<Map<string, string>>(new Map());
   const [periodKind, setPeriodKind] = useState<PeriodKind>('month');
   const [referenceDate, setReferenceDate] = useState(() => new Date());
   const [customStartText, setCustomStartText] = useState('');
@@ -105,16 +103,7 @@ export default function SummaryScreen() {
   const [isExporting, setIsExporting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  useEffect(() => {
-    if (!session) return;
-    const ownerIds = foreignOwnerIds(categories, session.user.id);
-    if (ownerIds.length === 0) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setOwnerNames(new Map());
-      return;
-    }
-    fetchDisplayNames(ownerIds).then(setOwnerNames);
-  }, [categories, session]);
+  const ownerNames = useOwnerNames(categories, session?.user.id);
 
   // Decorated with each category's owner, so a category shared with the
   // caller that happens to share a name with one of the caller's own is

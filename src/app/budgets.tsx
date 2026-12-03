@@ -18,6 +18,7 @@ import {
   TextFieldStyle,
   inputColors,
 } from '@/constants/theme';
+import { useOwnerNames } from '@/hooks/use-owner-names';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { usePageColumn } from '@/hooks/use-page-column';
@@ -33,13 +34,11 @@ import {
 import {
   decorateWithOwnerNames,
   fetchCategories,
-  foreignOwnerIds,
   groupByParent,
   pickableCategories,
   type Category,
 } from '@/lib/categories';
 import { AMOUNT_RANGE_MESSAGE, formatAmount, parseAmountInput } from '@/lib/expenses';
-import { fetchDisplayNames } from '@/lib/profile';
 
 const PERIOD_KIND_LABELS: Record<BudgetPeriodKind, string> = {
   month: 'Kuukausittain',
@@ -58,7 +57,6 @@ export default function BudgetsScreen() {
   const params = useLocalSearchParams<{ categoryId?: string; periodKind?: string }>();
 
   const [categories, setCategories] = useState<Category[]>([]);
-  const [ownerNames, setOwnerNames] = useState<Map<string, string>>(new Map());
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [hasLoadedBudgets, setHasLoadedBudgets] = useState(false);
   const [hasOpenedFromParams, setHasOpenedFromParams] = useState(false);
@@ -71,16 +69,7 @@ export default function BudgetsScreen() {
   const [isSaving, setIsSaving] = useState(false);
   const [formMessage, setFormMessage] = useState('');
 
-  useEffect(() => {
-    if (!session) return;
-    const ownerIds = foreignOwnerIds(categories, session.user.id);
-    if (ownerIds.length === 0) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setOwnerNames(new Map());
-      return;
-    }
-    fetchDisplayNames(ownerIds).then(setOwnerNames);
-  }, [categories, session]);
+  const ownerNames = useOwnerNames(categories, session?.user.id);
 
   // Decorated with each category's owner, so a category shared with the
   // caller that happens to share a name with one of the caller's own is

@@ -14,6 +14,7 @@ import { expenseListStyles as sharedStyles } from '@/components/expense-list.sty
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
+import { useOwnerNames } from '@/hooks/use-owner-names';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { useWideLayout } from '@/hooks/use-wide-layout';
@@ -21,7 +22,6 @@ import { alert } from '@/lib/alert';
 import {
   decorateWithOwnerNames,
   fetchCategories,
-  foreignOwnerIds,
   groupByParent,
   pickableCategories,
   type Category,
@@ -39,7 +39,6 @@ import {
   todayAsFinnishDate,
   type ExpenseWithCategory,
 } from '@/lib/expenses';
-import { fetchDisplayNames } from '@/lib/profile';
 import {
   RECURRING_FREQUENCIES,
   RECURRING_FREQUENCY_LABELS,
@@ -87,7 +86,6 @@ export default function ExpensesScreen() {
   const [editingRecurringId, setEditingRecurringId] = useState<string | null>(null);
   const [isRecurring, setIsRecurring] = useState(false);
   const [frequency, setFrequency] = useState<RecurringFrequency>('monthly');
-  const [ownerNames, setOwnerNames] = useState<Map<string, string>>(new Map());
 
   useFocusEffect(
     useCallback(() => {
@@ -154,16 +152,7 @@ export default function ExpensesScreen() {
     });
   }
 
-  useEffect(() => {
-    if (!session) return;
-    const ownerIds = foreignOwnerIds(categories, session.user.id);
-    if (ownerIds.length === 0) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setOwnerNames(new Map());
-      return;
-    }
-    fetchDisplayNames(ownerIds).then(setOwnerNames);
-  }, [categories, session]);
+  const ownerNames = useOwnerNames(categories, session?.user.id);
 
   // Archived categories aren't offered for a new (or edited) expense -
   // except one already assigned to the expense being edited, kept so its

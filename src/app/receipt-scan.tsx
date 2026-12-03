@@ -21,6 +21,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { IconButton } from '@/components/icon-button';
 import { MaxContentWidth, Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
+import { useOwnerNames } from '@/hooks/use-owner-names';
 import { useAuth } from '@/hooks/use-auth';
 import { usePersistedChoice } from '@/hooks/use-persisted-choice';
 import { useTheme } from '@/hooks/use-theme';
@@ -29,13 +30,11 @@ import { useWideLayout } from '@/hooks/use-wide-layout';
 import {
   decorateWithOwnerNames,
   fetchCategories,
-  foreignOwnerIds,
   groupByParent,
   pickableCategories,
   type Category,
 } from '@/lib/categories';
 import { parseAmountInput, parseFinnishDate, todayAsFinnishDate } from '@/lib/expenses';
-import { fetchDisplayNames } from '@/lib/profile';
 import { RECEIPT_STORAGE_MODES, RECEIPT_STORAGE_STORAGE_KEY, saveReceiptPhoto } from '@/lib/receipt-storage';
 import {
   fetchRecentExpenseHistory,
@@ -74,7 +73,6 @@ export default function ReceiptScanScreen() {
   );
 
   const [categories, setCategories] = useState<Category[]>([]);
-  const [ownerNames, setOwnerNames] = useState<Map<string, string>>(new Map());
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [receiptPhotoUri, setReceiptPhotoUri] = useState<string | null>(null);
@@ -100,16 +98,7 @@ export default function ReceiptScanScreen() {
     );
   }, []);
 
-  useEffect(() => {
-    if (!session) return;
-    const ownerIds = foreignOwnerIds(categories, session.user.id);
-    if (ownerIds.length === 0) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setOwnerNames(new Map());
-      return;
-    }
-    fetchDisplayNames(ownerIds).then(setOwnerNames);
-  }, [categories, session]);
+  const ownerNames = useOwnerNames(categories, session?.user.id);
 
   // Archived categories are offered neither to the AI (categoryOptions
   // below) nor to the human picker - excluded once here, upstream of both.

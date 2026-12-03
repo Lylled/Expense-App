@@ -28,6 +28,7 @@ import {
   TextFieldStyle,
   inputColors,
 } from '@/constants/theme';
+import { useOwnerNames } from '@/hooks/use-owner-names';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { useWideLayout } from '@/hooks/use-wide-layout';
@@ -46,7 +47,6 @@ import {
   archiveCategory,
   decorateWithOwnerNames,
   describeCategoryError,
-  foreignOwnerIds,
   groupByParent,
   isCategoryArchived,
   unarchiveCategory,
@@ -244,7 +244,6 @@ export default function CategoriesScreen() {
   // as one the caller already had themselves (e.g. each has their own
   // "Koti"), with nothing to tell the two apart in this list or in any
   // category picker elsewhere in the app.
-  const [ownerNames, setOwnerNames] = useState<Map<string, string>>(new Map());
 
   const [shareCategory, setShareCategory] = useState<Category | null>(null);
   const [shareInvites, setShareInvites] = useState<CategoryInvite[]>([]);
@@ -257,16 +256,7 @@ export default function CategoriesScreen() {
   const [archiveMessage, setArchiveMessage] = useState('');
   const [showArchived, setShowArchived] = useState(false);
 
-  useEffect(() => {
-    if (!session) return;
-    const ownerIds = foreignOwnerIds(categories, session.user.id);
-    if (ownerIds.length === 0) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setOwnerNames(new Map());
-      return;
-    }
-    fetchDisplayNames(ownerIds).then(setOwnerNames);
-  }, [categories, session]);
+  const ownerNames = useOwnerNames(categories, session?.user.id);
 
   // The full pääluokka/alaluokka tree, reused for the main list, the
   // "sharing this also shares its subcategories" warning, and the
