@@ -45,10 +45,10 @@ function pendingActionPrompt(action: PendingAction, biometricsEnabled: boolean):
   return 'Vahvista lukituksen poisto';
 }
 
-// PIN/biometrinen lukitus on natiivi-ominaisuus (expo-local-authentication/
-// expo-secure-store eivät toimi webissä) - tämä näyttö on silti webissäkin
-// reitin takana, koska sillä on myös salasanan vaihto, joten koko
-// lukitusosuus piilotetaan täällä sen sijaan että koko näyttö piilotettaisiin.
+// The PIN/biometric lock is native-only (expo-local-authentication and
+// expo-secure-store don't work on web). The screen is still reachable on the
+// web because it also holds the password change, so only the lock part is
+// hidden there rather than the whole screen.
 const IS_WEB = Platform.OS === 'web';
 
 export default function SettingsSecurityScreen() {
@@ -96,16 +96,21 @@ export default function SettingsSecurityScreen() {
   }
 
   async function runPendingAction(action: PendingAction) {
-    if (action === 'toggleBiometrics') {
-      const next = !biometricsEnabled;
-      await setBiometricsEnabled(next);
-      setBiometricsEnabledState(next);
-      setStatus('on');
-    } else if (action === 'changePin') {
-      setStatus('changingPin');
-    } else {
-      await disableAppLock();
-      setStatus('off');
+    try {
+      if (action === 'toggleBiometrics') {
+        const next = !biometricsEnabled;
+        await setBiometricsEnabled(next);
+        setBiometricsEnabledState(next);
+        setStatus('on');
+      } else if (action === 'changePin') {
+        setStatus('changingPin');
+      } else {
+        await disableAppLock();
+        setStatus('off');
+      }
+    } catch (error) {
+      console.warn('runPendingAction:', error);
+      setAuthError('Muutoksen tallennus epäonnistui. Yritä uudelleen.');
     }
   }
 

@@ -22,10 +22,9 @@ const SETTINGS_LINKS: { pathname: SettingsPathname; label: string }[] = [
   { pathname: '/settings-profile', label: 'Profiili' },
   { pathname: '/settings-theme', label: 'Teema' },
   { pathname: '/settings-receipts', label: 'Kuittikuvat' },
-  // PIN/biometrinen lukitus on natiivi-ominaisuus (expo-local-authentication/
-  // expo-secure-store eivät toimi webissä), mutta tämä näyttö pitää myös
-  // salasanan vaihdon, joten linkki näkyy kaikilla alustoilla -
-  // settings-security.tsx piilottaa itse lukitusosuuden webissä.
+  // The lock itself is native-only, but this screen also holds the password
+  // change, so the link shows on every platform - settings-security.tsx
+  // hides the lock part on web itself.
   { pathname: '/settings-security', label: 'Lukitus' },
   { pathname: '/feedback', label: 'Anna palautetta' },
   { pathname: '/settings-about', label: 'Tietoja' },

@@ -1,4 +1,4 @@
-import { FREE_PIN_ATTEMPTS, pinLockoutMessage, pinLockoutMs } from '@/lib/pin-lockout';
+import { describeWeakPin, FREE_PIN_ATTEMPTS, pinLockoutMessage, pinLockoutMs } from '@/lib/pin-lockout';
 
 describe('pinLockoutMs', () => {
   it('allows the first few wrong PINs without waiting', () => {
@@ -45,5 +45,18 @@ describe('pinLockoutMessage', () => {
     expect(pinLockoutMessage(now + 5 * 60_000, now)).toBe(
       'Liian monta väärää yritystä. Yritä uudelleen 5 minuutin kuluttua.'
     );
+  });
+});
+
+describe('describeWeakPin', () => {
+  it.each(['0000', '1111', '999999', '1234', '123456', '4321', '987654', '0123'])(
+    'rejects an easily guessed PIN: %s',
+    (pin) => {
+      expect(describeWeakPin(pin)).toBe('PIN-koodi on liian helppo arvata - vältä toistuvia ja peräkkäisiä numeroita.');
+    }
+  );
+
+  it.each(['2580', '1357', '804291', '1123'])('accepts %s', (pin) => {
+    expect(describeWeakPin(pin)).toBeNull();
   });
 });

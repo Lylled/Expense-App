@@ -28,3 +28,13 @@ export function pinLockoutMessage(lockedUntil: number, now: number): string {
       : `${Math.ceil(remainingMs / 60_000)} minuutin`;
   return `Liian monta väärää yritystä. Yritä uudelleen ${wait} kuluttua.`;
 }
+
+/** Rejects the PINs tried first: one digit repeated (0000) or a straight
+ * run up or down (1234, 9876). Null if the PIN is acceptable. */
+export function describeWeakPin(pin: string): string | null {
+  const digits = pin.split('').map(Number);
+  const steps = digits.slice(1).map((digit, i) => digit - digits[i]);
+  const isRepeated = steps.every((step) => step === 0);
+  const isRun = steps.every((step) => step === 1) || steps.every((step) => step === -1);
+  return isRepeated || isRun ? 'PIN-koodi on liian helppo arvata - vältä toistuvia ja peräkkäisiä numeroita.' : null;
+}
