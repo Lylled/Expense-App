@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput } from 'react-native';
+import { TextInput } from 'react-native';
 
+import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
+import { TextFieldStyle, inputColors } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { checkPasswordBreached } from '@/lib/password-breach';
@@ -99,21 +100,14 @@ export function ChangePasswordForm() {
         onSubmitEditing={() => !isChangingPassword && handleChangePassword()}
       />
       {message !== '' && <ThemedText type="small">{message}</ThemedText>}
-      <Pressable
-        style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
+      <Button
+        label="Vaihda salasana"
+        variant="secondary"
+        size="compact"
         onPress={handleChangePassword}
-        disabled={isChangingPassword}>
-        <ThemedText type="smallBold">{isChangingPassword ? 'Vaihdetaan…' : 'Vaihda salasana'}</ThemedText>
-      </Pressable>
+        loading={isChangingPassword}
+      />
     </>
   );
 }
 
-const styles = StyleSheet.create({
-  button: {
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
-    alignItems: 'center',
-  },
-});

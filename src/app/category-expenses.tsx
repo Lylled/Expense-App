@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/button';
 import { Checkbox } from '@/components/checkbox';
 import { ChipSelect } from '@/components/chip-select';
 import { findSelectedName } from '@/components/category-dropdown.shared';
@@ -11,6 +12,7 @@ import { ExpenseListItem } from '@/components/expense-list-item';
 import { expenseListStyles as sharedStyles } from '@/components/expense-list.styles';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { IconButton } from '@/components/icon-button';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { alert } from '@/lib/alert';
@@ -24,7 +26,6 @@ import {
 import { formatAmount, todayAsIsoDate, type ExpenseWithCategory } from '@/lib/expenses';
 import { fetchDisplayNames } from '@/lib/profile';
 import { supabase } from '@/lib/supabase';
-import { useTheme } from '@/hooks/use-theme';
 
 type SelectionMode = 'move' | 'delete' | null;
 
@@ -32,8 +33,11 @@ function pluralizeKulua(count: number): string {
   return count === 1 ? 'valittu kulu' : 'valittua kulua';
 }
 
+function selectionLabel(expense: ExpenseWithCategory): string {
+  return `Valitse meno: ${formatAmount(expense.amount)}, ${expense.expense_date}`;
+}
+
 export default function CategoryExpensesScreen() {
-  const theme = useTheme();
   const { categoryId, categoryName } = useLocalSearchParams<{
     categoryId: string;
     categoryName: string;
@@ -216,18 +220,20 @@ export default function CategoryExpensesScreen() {
       <SafeAreaView style={sharedStyles.safeArea}>
         <View style={sharedStyles.header}>
           <View style={styles.topRow}>
-            <Pressable onPress={() => router.back()} hitSlop={Spacing.two}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.back()}
+              hitSlop={Spacing.two}>
               <ThemedText type="link">Sulje</ThemedText>
             </Pressable>
-            <Pressable
+            <IconButton
+              icon="more"
               onPress={openActionsMenu}
-              hitSlop={Spacing.two}
-              accessibilityLabel={`Toiminnot: ${categoryName}`}>
-              <ThemedText type="smallBold">⋯</ThemedText>
-            </Pressable>
+              accessibilityLabel={`Toiminnot: ${categoryName}`}
+            />
           </View>
 
-          <ThemedText type="title" style={sharedStyles.title}>
+          <ThemedText type="title">
             {categoryName}
           </ThemedText>
 
@@ -246,12 +252,12 @@ export default function CategoryExpensesScreen() {
               <ThemedText type="small" themeColor="textSecondary">
                 {selectedIds.size} valittu
               </ThemedText>
-              <Pressable onPress={toggleSelectAll}>
+              <Pressable accessibilityRole="button" onPress={toggleSelectAll}>
                 <ThemedText type="linkPrimary">
                   {selectedIds.size === visibleExpenses.length ? 'Tyhjennä valinta' : 'Valitse kaikki'}
                 </ThemedText>
               </Pressable>
-              <Pressable onPress={cancelSelecting}>
+              <Pressable accessibilityRole="button" onPress={cancelSelecting}>
                 <ThemedText type="small">Peruuta</ThemedText>
               </Pressable>
             </View>
@@ -267,13 +273,13 @@ export default function CategoryExpensesScreen() {
           )}
 
           {selectionMode === 'delete' && selectedIds.size > 0 && (
-            <Pressable onPress={confirmDeleteSelected}>
-              <View style={[styles.actionButton, { backgroundColor: theme.danger }]}>
-                <ThemedText type="smallBold" themeColor="onDanger">
-                  Poista valitut ({selectedIds.size})
-                </ThemedText>
-              </View>
-            </Pressable>
+            <Button
+              label={`Poista valitut (${selectedIds.size})`}
+              variant="danger"
+              size="compact"
+              style={styles.centered}
+              onPress={confirmDeleteSelected}
+            />
           )}
 
           {errorMessage !== '' && (
@@ -295,9 +301,11 @@ export default function CategoryExpensesScreen() {
                 Ei menoja tässä luokassa.
               </ThemedText>
             }
-            renderItem={({ item }) => (
+            renderItem={({ item, index }) => (
               <ExpenseListItem
                 expense={item}
+                isFirst={index === 0}
+                isLast={index === visibleExpenses.length - 1}
                 highlighted={selectionMode !== null && selectedIds.has(item.id)}
                 addedByName={
                   item.user_id === session?.user.id
@@ -309,6 +317,7 @@ export default function CategoryExpensesScreen() {
                     <Checkbox
                       checked={selectedIds.has(item.id)}
                       onToggle={() => toggleSelected(item.id)}
+                      accessibilityLabel={selectionLabel(item)}
                     />
                   )
                 }
@@ -322,6 +331,9 @@ export default function CategoryExpensesScreen() {
 }
 
 const styles = StyleSheet.create({
+  centered: {
+    alignSelf: 'center',
+  },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -332,11 +344,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.three,
-  },
-  actionButton: {
-    alignSelf: 'center',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.two,
   },
 });

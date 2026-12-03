@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { PillButtonDisabledStyle, PillButtonStyle, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { Icon } from '@/components/icon';
+import { Spacing } from '@/constants/theme';
 
 type ActionConfirmCardProps = {
   description: string;
@@ -20,7 +21,6 @@ type CardState = 'pending' | 'confirming' | 'done' | 'dismissed';
  * already uses (see chat.tsx). This is the actual security control, not
  * just UX: the AI's tools never touch the database themselves. */
 export function ActionConfirmCard({ description, onConfirm }: ActionConfirmCardProps) {
-  const theme = useTheme();
   const [state, setState] = useState<CardState>('pending');
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -38,7 +38,10 @@ export function ActionConfirmCard({ description, onConfirm }: ActionConfirmCardP
   if (state === 'done') {
     return (
       <ThemedView type="surface" style={styles.card}>
-        <ThemedText type="small">✓ Vahvistettu ja tallennettu.</ThemedText>
+        <View style={styles.doneRow}>
+          <Icon name="checkCircle" size={18} color="success" />
+          <ThemedText type="small">Vahvistettu ja tallennettu.</ThemedText>
+        </View>
       </ThemedView>
     );
   }
@@ -57,33 +60,21 @@ export function ActionConfirmCard({ description, onConfirm }: ActionConfirmCardP
       <ThemedText type="small">{description}</ThemedText>
       {!!errorMessage && <ThemedText type="small">{errorMessage}</ThemedText>}
       <View style={styles.buttonRow}>
-        <Pressable
-          style={[
-            styles.button,
-            { backgroundColor: theme.primary },
-            state === 'confirming' && styles.buttonDisabled,
-          ]}
+        <Button
+          label="Vahvista"
+          size="compact"
+          style={styles.button}
+          onPress={handleConfirm}
+          loading={state === 'confirming'}
+        />
+        <Button
+          label="Hylkää"
+          variant="secondary"
+          size="compact"
+          style={styles.button}
+          onPress={() => setState('dismissed')}
           disabled={state === 'confirming'}
-          onPress={handleConfirm}>
-          {state === 'confirming' ? (
-            <ActivityIndicator color={theme.onPrimary} />
-          ) : (
-            <ThemedText type="smallBold" themeColor="onPrimary">
-              Vahvista
-            </ThemedText>
-          )}
-        </Pressable>
-        <Pressable
-          style={[
-            styles.button,
-            styles.cancelButton,
-            { borderColor: theme.textTertiary },
-            state === 'confirming' && styles.buttonDisabled,
-          ]}
-          disabled={state === 'confirming'}
-          onPress={() => setState('dismissed')}>
-          <ThemedText type="smallBold">Hylkää</ThemedText>
-        </Pressable>
+        />
       </View>
     </ThemedView>
   );
@@ -95,18 +86,16 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     gap: Spacing.two,
   },
+  doneRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
   buttonRow: {
     flexDirection: 'row',
     gap: Spacing.two,
   },
   button: {
-    ...PillButtonStyle,
     flex: 1,
-    paddingVertical: Spacing.two,
-  },
-  buttonDisabled: PillButtonDisabledStyle,
-  cancelButton: {
-    backgroundColor: 'transparent',
-    borderWidth: 1,
   },
 });

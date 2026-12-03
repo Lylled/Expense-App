@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Icon } from '@/components/icon';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 
 const GITHUB_URL = 'https://github.com/Lylled/Expense-App';
@@ -16,13 +17,15 @@ export default function SettingsAboutScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ScrollView contentContainerStyle={styles.scroll}>
-          <Pressable onPress={() => router.back()} style={styles.closeButton} hitSlop={Spacing.two}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.back()}
+            style={styles.closeButton}
+            hitSlop={Spacing.two}>
             <ThemedText type="link">Sulje</ThemedText>
           </Pressable>
 
-          <ThemedText type="title" style={styles.title}>
-            Tietoja
-          </ThemedText>
+          <ThemedText type="title">Tietoja</ThemedText>
 
           <ThemedView type="surface" style={styles.section}>
             <ThemedText type="smallBold">Menoluotsi</ThemedText>
@@ -36,19 +39,19 @@ export default function SettingsAboutScreen() {
             <ThemedText type="small" themeColor="textSecondary">
               Sovelluksen lähdekoodi on julkisesti nähtävillä GitHubissa, lisenssitietoineen.
             </ThemedText>
-            <Pressable onPress={() => Linking.openURL(GITHUB_URL)}>
+            <Pressable accessibilityRole="button" onPress={() => Linking.openURL(GITHUB_URL)}>
               <ThemedText type="linkPrimary">{GITHUB_URL}</ThemedText>
             </Pressable>
           </ThemedView>
 
           <Pressable
+
+            accessibilityRole="button"
             onPress={() => router.push('/settings-security-info')}
             style={({ pressed }) => [styles.linkRowWrapper, pressed && styles.linkRowWrapperPressed]}>
             <ThemedView type="surface" style={styles.linkRow}>
               <ThemedText type="small">Tietoturva</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                ›
-              </ThemedText>
+              <Icon name="chevronRight" color="textSecondary" />
             </ThemedView>
           </Pressable>
         </ScrollView>
@@ -78,9 +81,6 @@ const styles = StyleSheet.create({
   },
   closeButton: {
     alignSelf: 'flex-start',
-  },
-  title: {
-    textAlign: 'center',
   },
   section: {
     borderRadius: Spacing.three,

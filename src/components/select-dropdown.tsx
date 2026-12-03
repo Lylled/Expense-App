@@ -2,6 +2,7 @@ import { Pressable } from 'react-native';
 
 import { categoryDropdownStyles as styles } from '@/components/category-dropdown.styles';
 import { ThemedText } from '@/components/themed-text';
+import { Icon } from '@/components/icon';
 import { useTheme } from '@/hooks/use-theme';
 import { alert } from '@/lib/alert';
 
@@ -28,15 +29,13 @@ export function SelectDropdown({ options, selectedValue, onSelect }: SelectDropd
   }
 
   return (
-    <Pressable onPress={openMenu}
+    <Pressable accessibilityRole="button" onPress={openMenu}
       style={[
         styles.trigger,
         { backgroundColor: theme.inputBackground, borderColor: theme.border },
       ]}>
       <ThemedText type="small">{label}</ThemedText>
-      <ThemedText type="small" themeColor="textTertiary">
-        ⌄
-      </ThemedText>
+      <Icon name="chevronDown" color="textTertiary" />
     </Pressable>
   );
 }

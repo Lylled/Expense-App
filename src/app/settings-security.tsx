@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/button';
 import { ChangePasswordForm } from '@/components/change-password-form';
 import { PinSetupForm } from '@/components/pin-setup-form';
 import { ThemedText } from '@/components/themed-text';
@@ -127,13 +128,15 @@ export default function SettingsSecurityScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ScrollView contentContainerStyle={styles.scroll}>
-          <Pressable onPress={() => router.back()} style={styles.closeButton} hitSlop={Spacing.two}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.back()}
+            style={styles.closeButton}
+            hitSlop={Spacing.two}>
             <ThemedText type="link">Sulje</ThemedText>
           </Pressable>
 
-          <ThemedText type="title" style={styles.title}>
-            Lukitus
-          </ThemedText>
+          <ThemedText type="title">Lukitus</ThemedText>
 
           {!IS_WEB && status === 'loading' && <ActivityIndicator />}
 
@@ -143,11 +146,12 @@ export default function SettingsSecurityScreen() {
                 Vaadi PIN-koodi (ja biometrinen tunnistautuminen jos laitteessasi on sellainen
                 käytössä) sovelluksen avaamiseen.
               </ThemedText>
-              <Pressable
-                style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
-                onPress={() => setStatus('settingUp')}>
-                <ThemedText type="smallBold">Ota lukitus käyttöön</ThemedText>
-              </Pressable>
+              <Button
+                label="Ota lukitus käyttöön"
+                variant="secondary"
+                size="compact"
+                onPress={() => setStatus('settingUp')}
+              />
             </ThemedView>
           )}
 
@@ -165,28 +169,31 @@ export default function SettingsSecurityScreen() {
               </ThemedText>
 
               {hasBiometrics && (
-                <Pressable
-                  style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
-                  onPress={() => requestAuthFor('toggleBiometrics')}>
-                  <ThemedText type="smallBold">
-                    Biometrinen tunnistautuminen: {biometricsEnabled ? 'Käytössä' : 'Ei käytössä'}
-                  </ThemedText>
-                </Pressable>
+                <Button
+                  label={
+                    biometricsEnabled
+                      ? 'Biometrinen tunnistautuminen: Käytössä'
+                      : 'Biometrinen tunnistautuminen: Ei käytössä'
+                  }
+                  variant="secondary"
+                  size="compact"
+                  onPress={() => requestAuthFor('toggleBiometrics')}
+                />
               )}
 
-              <Pressable
-                style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
-                onPress={() => requestAuthFor('changePin')}>
-                <ThemedText type="smallBold">Vaihda PIN-koodi</ThemedText>
-              </Pressable>
+              <Button
+                label="Vaihda PIN-koodi"
+                variant="secondary"
+                size="compact"
+                onPress={() => requestAuthFor('changePin')}
+              />
 
-              <Pressable
-                style={[styles.button, { backgroundColor: theme.danger }]}
-                onPress={() => requestAuthFor('disable')}>
-                <ThemedText type="smallBold" themeColor="onDanger">
-                  Poista lukitus käytöstä
-                </ThemedText>
-              </Pressable>
+              <Button
+                label="Poista lukitus käytöstä"
+                variant="danger"
+                size="compact"
+                onPress={() => requestAuthFor('disable')}
+              />
             </ThemedView>
           )}
 
@@ -196,11 +203,12 @@ export default function SettingsSecurityScreen() {
                 {pendingActionPrompt(pendingAction, biometricsEnabled)}
               </ThemedText>
               {hasBiometrics && biometricsEnabled && (
-                <Pressable
-                  style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
-                  onPress={handleAuthWithBiometrics}>
-                  <ThemedText type="smallBold">Vahvista biometrisellä tunnistautumisella</ThemedText>
-                </Pressable>
+                <Button
+                  label="Vahvista biometrisellä tunnistautumisella"
+                  variant="secondary"
+                  size="compact"
+                  onPress={handleAuthWithBiometrics}
+                />
               )}
               <TextInput
                 style={[TextFieldStyle, inputColors(theme)]}
@@ -215,22 +223,16 @@ export default function SettingsSecurityScreen() {
               />
               {authError !== '' && <ThemedText type="small">{authError}</ThemedText>}
               <View style={styles.formActions}>
-                <Pressable
-                  style={[
-                    styles.button,
-                    pendingAction === 'disable'
-                      ? { backgroundColor: theme.danger }
-                      : { backgroundColor: theme.backgroundSelected },
-                  ]}
+                <Button
+                  label="Vahvista"
+                  variant={pendingAction === 'disable' ? 'danger' : 'primary'}
+                  size="compact"
                   onPress={handleAuthWithPin}
-                  disabled={isVerifying || !authPin}>
-                  <ThemedText
-                    type="smallBold"
-                    themeColor={pendingAction === 'disable' ? 'onDanger' : 'text'}>
-                    {isVerifying ? 'Tarkistetaan…' : 'Vahvista'}
-                  </ThemedText>
-                </Pressable>
+                  disabled={!authPin}
+                  loading={isVerifying}
+                />
                 <Pressable
+                  accessibilityRole="button"
                   onPress={() => {
                     setStatus('on');
                     setPendingAction(null);
@@ -282,19 +284,10 @@ const styles = StyleSheet.create({
   closeButton: {
     alignSelf: 'flex-start',
   },
-  title: {
-    textAlign: 'center',
-  },
   section: {
     borderRadius: Spacing.three,
     padding: Spacing.three,
     gap: Spacing.two,
-  },
-  button: {
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
-    alignItems: 'center',
   },
   formActions: {
     flexDirection: 'row',

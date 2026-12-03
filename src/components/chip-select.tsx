@@ -20,12 +20,14 @@ export function ChipSelect<T extends string>({ options, selectedValue, onSelect 
   const theme = useTheme();
 
   return (
-    <View style={styles.row}>
+    <View style={styles.row} accessibilityRole="radiogroup">
       {options.map((option) => {
         const selected = option.value === selectedValue;
         return (
           <Pressable
             key={option.value}
+            accessibilityRole="radio"
+            accessibilityState={{ selected }}
             onPress={() => onSelect(option.value)}
             style={[
               styles.chip,

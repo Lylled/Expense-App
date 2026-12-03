@@ -12,11 +12,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/button';
 import { findSelectedName, flattenCategories } from '@/components/category-dropdown.shared';
 import { CategorySearchPicker } from '@/components/category-search-picker';
 import { Checkbox } from '@/components/checkbox';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { IconButton } from '@/components/icon-button';
 import { MaxContentWidth, Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { usePersistedChoice } from '@/hooks/use-persisted-choice';
@@ -284,7 +286,11 @@ export default function ReceiptScanScreen() {
   }
 
   const closeButton = (
-    <Pressable onPress={() => router.back()} style={styles.closeButton} hitSlop={Spacing.two}>
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => router.back()}
+      style={styles.closeButton}
+      hitSlop={Spacing.two}>
       <ThemedText type="link">Sulje</ThemedText>
     </Pressable>
   );
@@ -308,6 +314,7 @@ export default function ReceiptScanScreen() {
             <View style={styles.pickButtonsRow}>
               {Platform.OS !== 'web' && (
                 <Pressable
+                  accessibilityRole="button"
                   style={[styles.button, { backgroundColor: theme.backgroundElement }]}
                   onPress={() => handlePickImage('camera')}
                   disabled={status === 'scanning'}>
@@ -315,6 +322,7 @@ export default function ReceiptScanScreen() {
                 </Pressable>
               )}
               <Pressable
+                accessibilityRole="button"
                 style={[styles.button, { backgroundColor: theme.backgroundElement }]}
                 onPress={() => handlePickImage('library')}
                 disabled={status === 'scanning'}>
@@ -367,8 +375,16 @@ export default function ReceiptScanScreen() {
                   </ThemedText>
                 ) : (
                   <>
-                    <Pressable onPress={toggleAllChecked} style={styles.selectAllRow}>
-                      <Checkbox checked={allChecked} onToggle={toggleAllChecked} />
+                    <Pressable
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: allChecked }}
+                      onPress={toggleAllChecked}
+                      style={styles.selectAllRow}>
+                      <Checkbox
+                        checked={allChecked}
+                        onToggle={toggleAllChecked}
+                        accessibilityLabel="Valitse kaikki"
+                      />
                       <ThemedText type="small">Valitse kaikki</ThemedText>
                     </Pressable>
 
@@ -390,6 +406,7 @@ export default function ReceiptScanScreen() {
                             <Checkbox
                               checked={item.checked}
                               onToggle={() => toggleItemChecked(item.key)}
+                              accessibilityLabel={`Valitse rivi: ${item.name}`}
                             />
 
                             {isEditing ? (
@@ -418,27 +435,23 @@ export default function ReceiptScanScreen() {
                               </>
                             )}
 
-                            <Pressable
+                            <IconButton
+                              icon={isEditing ? 'check' : 'edit'}
                               onPress={() => toggleEditing(item.key)}
-                              hitSlop={Spacing.two}
-                              accessibilityLabel={isEditing ? 'Vahvista muokkaus' : `Muokkaa riviä: ${item.name}`}>
-                              <ThemedText type="small" themeColor="textSecondary">
-                                {isEditing ? '✓' : '✎'}
-                              </ThemedText>
-                            </Pressable>
+                              accessibilityLabel={
+                                isEditing ? 'Vahvista muokkaus' : `Muokkaa riviä: ${item.name}`
+                              }
+                            />
                           </View>
                           <View style={styles.itemFooterRow}>
                             <ThemedText type="small" themeColor="textSecondary">
                               Luokka: {categoryName}
                             </ThemedText>
-                            <Pressable
+                            <IconButton
+                              icon="delete"
                               onPress={() => removeItem(item.key)}
-                              hitSlop={Spacing.two}
-                              accessibilityLabel={`Poista rivi: ${item.name}`}>
-                              <ThemedText type="small" themeColor="textSecondary">
-                                ✕ Poista
-                              </ThemedText>
-                            </Pressable>
+                              accessibilityLabel={`Poista rivi: ${item.name}`}
+                            />
                           </View>
                         </ThemedView>
                       );
@@ -452,16 +465,16 @@ export default function ReceiptScanScreen() {
                   </ThemedText>
                 )}
 
-                <Pressable
-                  style={[styles.button, styles.saveButton, { backgroundColor: theme.primary }]}
+                <Button
+                  label="Tallenna menot"
+                  style={styles.flexButton}
                   onPress={handleSave}
-                  disabled={status === 'saving'}>
-                  <ThemedText type="smallBold" themeColor="onPrimary">
-                    {status === 'saving' ? 'Tallennetaan…' : 'Tallenna menot'}
-                  </ThemedText>
-                </Pressable>
+                  loading={status === 'saving'}
+                />
 
                 <Pressable
+
+                  accessibilityRole="button"
                   style={[styles.button, { backgroundColor: theme.backgroundElement }]}
                   onPress={handleReset}>
                   <ThemedText type="smallBold">Valitse toinen kuva</ThemedText>
@@ -476,6 +489,9 @@ export default function ReceiptScanScreen() {
 }
 
 const styles = StyleSheet.create({
+  flexButton: {
+    flex: 1,
+  },
   container: {
     flex: 1,
   },
@@ -505,10 +521,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.two,
     borderRadius: Spacing.five,
-  },
-  saveButton: {
-
-    alignItems: 'center',
   },
   resultScroll: {
     gap: Spacing.three,

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
@@ -77,13 +78,15 @@ export default function SettingsProfileScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ScrollView contentContainerStyle={styles.scroll}>
-          <Pressable onPress={() => router.back()} style={styles.closeButton} hitSlop={Spacing.two}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.back()}
+            style={styles.closeButton}
+            hitSlop={Spacing.two}>
             <ThemedText type="link">Sulje</ThemedText>
           </Pressable>
 
-          <ThemedText type="title" style={styles.title}>
-            Profiili
-          </ThemedText>
+          <ThemedText type="title">Profiili</ThemedText>
 
           <ThemedView type="surface" style={styles.section}>
             <ThemedText type="smallBold">Nimi</ThemedText>
@@ -99,14 +102,12 @@ export default function SettingsProfileScreen() {
               onSubmitEditing={handleSaveName}
             />
             {nameMessage !== '' && <ThemedText type="small">{nameMessage}</ThemedText>}
-            <Pressable
-              style={[styles.button, { backgroundColor: theme.primary }]}
+            <Button
+              label="Tallenna"
+              size="compact"
               onPress={handleSaveName}
-              disabled={isSavingName}>
-              <ThemedText type="smallBold" themeColor="onPrimary">
-                {isSavingName ? 'Tallennetaan…' : 'Tallenna'}
-              </ThemedText>
-            </Pressable>
+              loading={isSavingName}
+            />
           </ThemedView>
 
           <ThemedView type="surface" style={styles.section}>
@@ -115,14 +116,13 @@ export default function SettingsProfileScreen() {
               Poistaa tilisi ja kaikki menosi ja kategoriasi pysyvästi.
             </ThemedText>
             {deleteMessage !== '' && <ThemedText type="small">{deleteMessage}</ThemedText>}
-            <Pressable
-              style={[styles.button, { backgroundColor: theme.danger }]}
+            <Button
+              label="Poista profiili"
+              variant="danger"
+              size="compact"
               onPress={confirmDeleteAccount}
-              disabled={isDeleting}>
-              <ThemedText type="smallBold" themeColor="onDanger">
-                {isDeleting ? 'Poistetaan…' : 'Poista profiili'}
-              </ThemedText>
-            </Pressable>
+              loading={isDeleting}
+            />
           </ThemedView>
         </ScrollView>
       </SafeAreaView>
@@ -152,18 +152,9 @@ const styles = StyleSheet.create({
   closeButton: {
     alignSelf: 'flex-start',
   },
-  title: {
-    textAlign: 'center',
-  },
   section: {
     borderRadius: Spacing.three,
     padding: Spacing.three,
     gap: Spacing.two,
-  },
-  button: {
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
-    alignItems: 'center',
   },
 });

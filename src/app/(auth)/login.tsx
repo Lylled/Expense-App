@@ -2,7 +2,7 @@ import { Link } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
-import { AuthButton } from '@/components/auth/auth-button';
+import { Button } from '@/components/button';
 import { AuthDivider } from '@/components/auth/auth-divider';
 import { AuthForm } from '@/components/auth/auth-form';
 import { AuthPasswordField } from '@/components/auth/auth-password-field';
@@ -86,11 +86,11 @@ export default function LoginScreen() {
         </ThemedText>
       )}
 
-      <AuthButton
+      <Button
         label="Kirjaudu"
         onPress={handleLogin}
         disabled={!canSubmit}
-        isSubmitting={isSubmitting}
+        loading={isSubmitting}
       />
 
       <AuthDivider />
@@ -102,13 +102,13 @@ export default function LoginScreen() {
       />
 
       <Link href="/(auth)/forgot-password" asChild>
-        <Pressable>
+        <Pressable accessibilityRole="button">
           <ThemedText type="linkPrimary">Unohditko salasanan?</ThemedText>
         </Pressable>
       </Link>
 
       <Link href="/(auth)/register" asChild>
-        <Pressable>
+        <Pressable accessibilityRole="button">
           <ThemedText type="linkPrimary">Ei vielä tiliä? Rekisteröidy</ThemedText>
         </Pressable>
       </Link>

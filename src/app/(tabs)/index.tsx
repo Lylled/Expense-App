@@ -363,19 +363,22 @@ export default function ExpensesScreen() {
       <SafeAreaView style={sharedStyles.safeArea}>
         <View style={sharedStyles.header}>
           <View style={styles.titleRow}>
-            <ThemedText type="title" style={sharedStyles.title}>
-              Menot
-            </ThemedText>
+            <ThemedText type="title">Menot</ThemedText>
 
             <View style={styles.titleButtons}>
-              <Pressable onPress={openAddForm} style={({ pressed }) => pressed && styles.pressed}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={openAddForm}
+                style={({ pressed }) => pressed && styles.pressed}>
                 <ThemedView type="backgroundElement" style={styles.scanButton}>
                   <ThemedText type="link">Lisää meno</ThemedText>
                 </ThemedView>
               </Pressable>
 
               <Link href="/receipt-scan" asChild>
-                <Pressable style={({ pressed }) => pressed && styles.pressed}>
+                <Pressable
+                  accessibilityRole="button"
+                  style={({ pressed }) => pressed && styles.pressed}>
                   <ThemedView type="backgroundElement" style={styles.scanButton}>
                     <ThemedText type="link">Kuvaa kuitti</ThemedText>
                   </ThemedView>
@@ -397,9 +400,11 @@ export default function ExpensesScreen() {
                 Ei vielä menoja. Lisää ensimmäinen yllä.
               </ThemedText>
             }
-            renderItem={({ item }) => (
+            renderItem={({ item, index }) => (
               <ExpenseListItem
                 expense={item}
+                isFirst={index === 0}
+                isLast={index === visibleExpenses.length - 1}
                 highlighted={editingId === item.id}
                 actions={
                   <CategoryActionMenu
@@ -415,7 +420,11 @@ export default function ExpensesScreen() {
       </SafeAreaView>
 
       <Modal visible={isFormOpen} transparent animationType="slide" onRequestClose={closeForm}>
-        <Pressable style={styles.backdrop} onPress={closeForm} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Sulje"
+          style={styles.backdrop}
+          onPress={closeForm}/>
         <View style={styles.formModalWrap}>
           <ThemedView type="surface" style={styles.form}>
             <ThemedText type="smallBold" style={sharedStyles.centerText}>
@@ -440,7 +449,7 @@ export default function ExpensesScreen() {
               onSubmitEditing={handleSubmit}
             />
 
-            <Pressable onPress={() => setIsDatePickerOpen(true)}>
+            <Pressable accessibilityRole="button" onPress={() => setIsDatePickerOpen(true)}>
               <View style={[TextFieldStyle, inputColors(theme), styles.dateField]}>
                 <ThemedText>{dateText}</ThemedText>
               </View>
@@ -455,9 +464,15 @@ export default function ExpensesScreen() {
             {!editingId && (
               <>
                 <Pressable
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: isRecurring }}
                   onPress={() => setIsRecurring((current) => !current)}
                   style={styles.recurringRow}>
-                  <Checkbox checked={isRecurring} onToggle={() => setIsRecurring((current) => !current)} />
+                  <Checkbox
+                    checked={isRecurring}
+                    onToggle={() => setIsRecurring((current) => !current)}
+                    accessibilityLabel="Toistuva meno"
+                  />
                   <ThemedText type="small">Toistuva meno</ThemedText>
                 </Pressable>
 
@@ -481,12 +496,15 @@ export default function ExpensesScreen() {
             )}
 
             <View style={styles.formActions}>
-              <Pressable onPress={handleSubmit} style={({ pressed }) => pressed && styles.pressed}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={handleSubmit}
+                style={({ pressed }) => pressed && styles.pressed}>
                 <ThemedView type="backgroundSelected" style={styles.scanButton}>
                   <ThemedText type="link">{editingId ? 'Tallenna muutokset' : 'Lisää meno'}</ThemedText>
                 </ThemedView>
               </Pressable>
-              <Pressable onPress={closeForm}>
+              <Pressable accessibilityRole="button" onPress={closeForm}>
                 <ThemedText type="small">Peruuta</ThemedText>
               </Pressable>
             </View>

@@ -12,6 +12,7 @@ export function AuthPasswordField(props: Omit<TextInputProps, 'secureTextEntry'>
     <View style={styles.container}>
       <AuthTextField {...props} secureTextEntry={!isVisible} style={styles.input} />
       <Pressable
+        accessibilityRole="button"
         onPress={() => setIsVisible((value) => !value)}
         style={styles.toggle}
         hitSlop={Spacing.two}>

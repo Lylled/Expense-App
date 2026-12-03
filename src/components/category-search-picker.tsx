@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, TextInput } from 'react-native';
+import { FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { categoryDropdownStyles as triggerStyles } from '@/components/category-dropdown.styles';
 import {
@@ -9,6 +9,7 @@ import {
 } from '@/components/category-dropdown.shared';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Icon } from '@/components/icon';
 import { Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { CategoryWithChildren } from '@/lib/categories';
@@ -138,19 +139,22 @@ export function CategorySearchPicker({
   return (
     <>
       <Pressable
+        accessibilityRole="button"
         onPress={() => setIsOpen(true)}
         style={[
           triggerStyles.trigger,
           { backgroundColor: theme.inputBackground, borderColor: theme.border },
         ]}>
         <ThemedText type="small">{label}</ThemedText>
-        <ThemedText type="small" themeColor="textTertiary">
-          ⌄
-        </ThemedText>
+        <Icon name="chevronDown" color="textTertiary" />
       </Pressable>
 
       <Modal visible={isOpen} animationType="slide" transparent onRequestClose={handleClose}>
-        <Pressable style={styles.backdrop} onPress={handleClose} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Sulje"
+          style={styles.backdrop}
+          onPress={handleClose}/>
         <ThemedView type="surface" style={styles.sheet}>
           <ThemedText type="smallBold">Valitse luokka</ThemedText>
           <TextInput
@@ -172,20 +176,24 @@ export function CategorySearchPicker({
             }
             renderItem={({ item: row }) => (
               <Pressable
+                accessibilityRole="button"
                 onPress={() => handleRowPress(row)}
                 style={[styles.optionRow, { borderBottomColor: theme.border }]}>
-                <ThemedText type="small">
-                  {row.kind === 'back' ? '← Takaisin' : row.label}
-                </ThemedText>
+                {row.kind === 'back' ? (
+                  <View style={styles.backRow}>
+                    <Icon name="arrowBack" size={18} />
+                    <ThemedText type="small">Takaisin</ThemedText>
+                  </View>
+                ) : (
+                  <ThemedText type="small">{row.label}</ThemedText>
+                )}
                 {row.kind === 'parent' && row.hasChildren && (
-                  <ThemedText type="small" themeColor="textSecondary">
-                    ›
-                  </ThemedText>
+                  <Icon name="chevronRight" size={18} color="textSecondary" />
                 )}
               </Pressable>
             )}
           />
-          <Pressable onPress={handleClose} style={styles.closeButton}>
+          <Pressable accessibilityRole="button" onPress={handleClose} style={styles.closeButton}>
             <ThemedText type="smallBold">Sulje</ThemedText>
           </Pressable>
         </ThemedView>
@@ -208,6 +216,11 @@ const styles = StyleSheet.create({
   },
   list: {
     flexGrow: 0,
+  },
+  backRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
   },
   optionRow: {
     flexDirection: 'row',

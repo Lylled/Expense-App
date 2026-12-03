@@ -8,6 +8,7 @@ import { ChipSelect } from '@/components/chip-select';
 import { PhotoViewerModal } from '@/components/photo-viewer-modal';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Icon } from '@/components/icon';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { usePersistedChoice } from '@/hooks/use-persisted-choice';
 import { alert } from '@/lib/alert';
@@ -88,13 +89,15 @@ export default function SettingsReceiptsScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <Pressable onPress={() => router.back()} style={styles.closeButton} hitSlop={Spacing.two}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.back()}
+          style={styles.closeButton}
+          hitSlop={Spacing.two}>
           <ThemedText type="link">Sulje</ThemedText>
         </Pressable>
 
-        <ThemedText type="title" style={styles.title}>
-          Kuittikuvat
-        </ThemedText>
+        <ThemedText type="title">Kuittikuvat</ThemedText>
 
         <ThemedView type="surface" style={styles.section}>
           <ThemedText type="small" themeColor="textSecondary">
@@ -139,16 +142,16 @@ export default function SettingsReceiptsScreen() {
             <View style={styles.photoGrid}>
               {photos.map((photo) => (
                 <View key={photo.uri} style={styles.photoTile}>
-                  <Pressable onPress={() => setViewingUri(photo.uri)}>
+                  <Pressable accessibilityRole="button" onPress={() => setViewingUri(photo.uri)}>
                     <Image source={{ uri: photo.uri }} style={styles.photoThumbnail} contentFit="cover" />
                   </Pressable>
                   <Pressable
                     onPress={() => confirmDeletePhoto(photo.uri)}
                     style={[styles.photoDeleteButton, { backgroundColor: theme.danger }]}
-                    hitSlop={Spacing.two}>
-                    <ThemedText type="small" themeColor="onDanger">
-                      ✕
-                    </ThemedText>
+                    hitSlop={Spacing.three}
+                    accessibilityRole="button"
+                    accessibilityLabel="Poista kuitin kuva">
+                    <Icon name="close" size={16} color="onDanger" />
                   </Pressable>
                 </View>
               ))}
@@ -177,9 +180,6 @@ const styles = StyleSheet.create({
   },
   closeButton: {
     alignSelf: 'flex-start',
-  },
-  title: {
-    textAlign: 'center',
   },
   disclaimer: {
     textAlign: 'center',

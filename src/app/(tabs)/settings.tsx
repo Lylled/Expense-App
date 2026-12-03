@@ -2,11 +2,12 @@ import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Icon } from '@/components/icon';
 import { MaxContentWidth, Spacing, WebTabBarClearance } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
-import { useTheme } from '@/hooks/use-theme';
 
 type SettingsPathname =
   | '/settings-profile'
@@ -30,7 +31,6 @@ const SETTINGS_LINKS: { pathname: SettingsPathname; label: string }[] = [
 ];
 
 export default function SettingsScreen() {
-  const theme = useTheme();
   const { session, signOut } = useAuth();
 
   return (
@@ -48,16 +48,18 @@ export default function SettingsScreen() {
                 {session.user.email}
               </ThemedText>
             )}
-            <Pressable
-              style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
-              onPress={() => signOut()}>
-              <ThemedText type="smallBold">Kirjaudu ulos</ThemedText>
-            </Pressable>
+            <Button
+              label="Kirjaudu ulos"
+              variant="secondary"
+              size="compact"
+              onPress={() => signOut()}
+            />
           </ThemedView>
 
           <View style={styles.linkList}>
             {SETTINGS_LINKS.map((link) => (
               <Pressable
+                accessibilityRole="button"
                 key={link.pathname}
                 onPress={() => router.push(link.pathname)}
                 style={({ pressed }) => [
@@ -66,9 +68,7 @@ export default function SettingsScreen() {
                 ]}>
                 <ThemedView type="surface" style={styles.linkRow}>
                   <ThemedText type="small">{link.label}</ThemedText>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    ›
-                  </ThemedText>
+                  <Icon name="chevronRight" color="textSecondary" />
                 </ThemedView>
               </Pressable>
             ))}
@@ -99,19 +99,12 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   title: {
-    textAlign: 'center',
     marginTop: WebTabBarClearance,
   },
   section: {
     borderRadius: Spacing.three,
     padding: Spacing.three,
     gap: Spacing.two,
-  },
-  button: {
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
-    alignItems: 'center',
   },
   linkList: {
     gap: Spacing.two,

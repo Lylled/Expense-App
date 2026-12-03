@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -11,14 +10,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/button';
 import { ActionConfirmCard } from '@/components/chat/action-confirm-card';
 import { ChartView } from '@/components/chat/chart-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import {
   MaxContentWidth,
-  PillButtonDisabledStyle,
-  PillButtonStyle,
   Spacing,
   TextFieldStyle,
   WebTabBarClearance,
@@ -220,18 +218,13 @@ export default function ChatScreen() {
               placeholderTextColor={theme.textSecondary}
               multiline
             />
-            <Pressable
-              style={[
-                styles.sendButton,
-                { backgroundColor: theme.primary },
-                (!inputText.trim() || isSending) && styles.sendButtonDisabled,
-              ]}
-              disabled={!inputText.trim() || isSending}
-              onPress={handleSend}>
-              <ThemedText type="smallBold" themeColor="onPrimary">
-                Lähetä
-              </ThemedText>
-            </Pressable>
+            <Button
+              label="Lähetä"
+              size="compact"
+              onPress={handleSend}
+              disabled={!inputText.trim() && !isSending}
+              loading={isSending}
+            />
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -253,7 +246,6 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   title: {
-    textAlign: 'center',
     marginTop: WebTabBarClearance,
   },
   messageList: { flex: 1 },
@@ -289,10 +281,4 @@ const styles = StyleSheet.create({
     flex: 1,
     maxHeight: 120,
   },
-  sendButton: {
-    ...PillButtonStyle,
-    paddingHorizontal: Spacing.four,
-    justifyContent: 'center',
-  },
-  sendButtonDisabled: PillButtonDisabledStyle,
 });

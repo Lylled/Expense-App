@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
@@ -58,11 +59,11 @@ export function AppLockScreen({
 
         {showBiometricsOption && (
           <>
-            <Pressable
-              style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
-              onPress={onRetryBiometrics}>
-              <ThemedText type="smallBold">Avaa biometrisellä tunnistautumisella</ThemedText>
-            </Pressable>
+            <Button
+              label="Avaa biometrisellä tunnistautumisella"
+              variant="secondary"
+              onPress={onRetryBiometrics}
+            />
 
             <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>
               tai PIN-koodilla
@@ -88,14 +89,17 @@ export function AppLockScreen({
           </ThemedText>
         )}
 
-        <Pressable onPress={handleSubmitPin} disabled={isChecking || !pin}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={handleSubmitPin}
+          disabled={isChecking || !pin}>
           <ThemedView type="backgroundElement" style={styles.unlockButton}>
             <ThemedText type="link">{isChecking ? 'Tarkistetaan…' : 'Avaa'}</ThemedText>
           </ThemedView>
         </Pressable>
 
         {displayName && (
-          <Pressable onPress={onSwitchAccount}>
+          <Pressable accessibilityRole="button" onPress={onSwitchAccount}>
             <ThemedText type="small" style={styles.centerText}>
               Etkö ole {displayName}?{' '}
               <ThemedText type="linkPrimary">Kirjaudu toisella tunnuksella tästä</ThemedText>
@@ -119,12 +123,6 @@ const styles = StyleSheet.create({
   },
   centerText: {
     textAlign: 'center',
-  },
-  button: {
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.three,
-    borderRadius: Spacing.five,
-    alignItems: 'center',
   },
   pinInput: {
     textAlign: 'center',

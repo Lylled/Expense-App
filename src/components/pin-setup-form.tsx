@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -59,14 +60,9 @@ export function PinSetupForm({ onSave, onCancel, saveLabel = 'Tallenna' }: PinSe
       />
       {error !== '' && <ThemedText type="small">{error}</ThemedText>}
       <View style={styles.formActions}>
-        <Pressable
-          style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
-          onPress={handleSave}
-          disabled={isSaving}>
-          <ThemedText type="smallBold">{isSaving ? 'Tallennetaan…' : saveLabel}</ThemedText>
-        </Pressable>
+        <Button label={saveLabel} onPress={handleSave} loading={isSaving} />
         {onCancel && (
-          <Pressable onPress={onCancel} disabled={isSaving}>
+          <Pressable accessibilityRole="button" onPress={onCancel} disabled={isSaving}>
             <ThemedText type="small">Peruuta</ThemedText>
           </Pressable>
         )}
@@ -80,11 +76,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
-  },
-  button: {
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
-    alignItems: 'center',
   },
 });

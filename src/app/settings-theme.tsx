@@ -20,13 +20,15 @@ export default function SettingsThemeScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <Pressable onPress={() => router.back()} style={styles.closeButton} hitSlop={Spacing.two}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.back()}
+          style={styles.closeButton}
+          hitSlop={Spacing.two}>
           <ThemedText type="link">Sulje</ThemedText>
         </Pressable>
 
-        <ThemedText type="title" style={styles.title}>
-          Teema
-        </ThemedText>
+        <ThemedText type="title">Teema</ThemedText>
 
         <ThemedView type="surface" style={styles.section}>
           <ChipSelect
@@ -58,9 +60,6 @@ const styles = StyleSheet.create({
   },
   closeButton: {
     alignSelf: 'flex-start',
-  },
-  title: {
-    textAlign: 'center',
   },
   section: {
     borderRadius: Spacing.three,

@@ -2,7 +2,7 @@ import { Link, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
-import { AuthButton } from '@/components/auth/auth-button';
+import { Button } from '@/components/button';
 import { AuthDivider } from '@/components/auth/auth-divider';
 import { AuthForm } from '@/components/auth/auth-form';
 import { AuthPasswordField } from '@/components/auth/auth-password-field';
@@ -87,7 +87,7 @@ export default function RegisterScreen() {
           kirjautumista.
         </ThemedText>
         <Link href="/(auth)/login" asChild>
-          <Pressable>
+          <Pressable accessibilityRole="button">
             <ThemedText type="linkPrimary">Takaisin kirjautumiseen</ThemedText>
           </Pressable>
         </Link>
@@ -145,11 +145,11 @@ export default function RegisterScreen() {
         </ThemedText>
       )}
 
-      <AuthButton
+      <Button
         label="Rekisteröidy"
         onPress={handleRegister}
         disabled={!canSubmit}
-        isSubmitting={isSubmitting}
+        loading={isSubmitting}
       />
 
       <AuthDivider />
@@ -161,7 +161,7 @@ export default function RegisterScreen() {
       />
 
       <Link href="/(auth)/login" asChild>
-        <Pressable>
+        <Pressable accessibilityRole="button">
           <ThemedText type="linkPrimary">Onko sinulla jo tili? Kirjaudu</ThemedText>
         </Pressable>
       </Link>

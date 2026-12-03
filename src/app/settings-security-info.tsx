@@ -63,13 +63,15 @@ export default function SettingsSecurityInfoScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ScrollView contentContainerStyle={styles.scroll}>
-          <Pressable onPress={() => router.back()} style={styles.closeButton} hitSlop={Spacing.two}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.back()}
+            style={styles.closeButton}
+            hitSlop={Spacing.two}>
             <ThemedText type="link">Sulje</ThemedText>
           </Pressable>
 
-          <ThemedText type="title" style={styles.title}>
-            Tietoturva
-          </ThemedText>
+          <ThemedText type="title">Tietoturva</ThemedText>
 
           {SECTIONS.map((section) => {
             // Lukitus-osio koskee vain natiivia (expo-local-authentication/
@@ -112,9 +114,6 @@ const styles = StyleSheet.create({
   },
   closeButton: {
     alignSelf: 'flex-start',
-  },
-  title: {
-    textAlign: 'center',
   },
   section: {
     borderRadius: Spacing.three,

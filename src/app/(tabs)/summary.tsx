@@ -7,6 +7,8 @@ import { ExpenseListItem } from '@/components/expense-list-item';
 import { SelectDropdown } from '@/components/select-dropdown';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Icon } from '@/components/icon';
+import { IconButton } from '@/components/icon-button';
 import {
   MaxContentWidth,
   Spacing,
@@ -225,8 +227,8 @@ export default function SummaryScreen() {
     : 'Kaikki';
   const backScopeId = parentScopeId(categories, scopeCategoryId);
   const backLabel = backScopeId
-    ? `← Takaisin: ${displayCategories.find((category) => category.id === backScopeId)?.name ?? ''}`
-    : '← Takaisin: Kaikki';
+    ? `Takaisin: ${displayCategories.find((category) => category.id === backScopeId)?.name ?? ''}`
+    : 'Takaisin: Kaikki';
 
   // Budgets are either a flat monthly amount or a single all-time lump sum
   // (e.g. for a project like a renovation whose spend is lumpy by design) -
@@ -258,28 +260,17 @@ export default function SummaryScreen() {
       <SafeAreaView style={styles.safeArea}>
         <ScrollView contentContainerStyle={styles.scroll}>
           <View style={styles.headerRow}>
-            <View style={styles.headerSpacer} />
             <ThemedText type="title" style={styles.title}>
               Koosteet
             </ThemedText>
-            {range && !isLoading && scopedExpenses.length > 0 ? (
-              <Pressable
-                onPress={handleExportCsv}
-                disabled={isExporting}
-                hitSlop={Spacing.two}
-                accessibilityLabel="Vie CSV"
-                style={({ pressed }) => [styles.exportIconButton, pressed && styles.pressed]}>
-                {isExporting ? (
-                  <ActivityIndicator size="small" />
-                ) : (
-                  <ThemedText type="title" style={styles.exportIcon}>
-                    ↓
-                  </ThemedText>
-                )}
-              </Pressable>
-            ) : (
-              <View style={styles.headerSpacer} />
-            )}
+            {range &&
+              !isLoading &&
+              scopedExpenses.length > 0 &&
+              (isExporting ? (
+                <ActivityIndicator style={styles.exportSpinner} />
+              ) : (
+                <IconButton icon="download" onPress={handleExportCsv} accessibilityLabel="Vie CSV" />
+              ))}
           </View>
 
           <SelectDropdown
@@ -297,21 +288,19 @@ export default function SummaryScreen() {
             </View>
           ) : periodKind !== 'custom' ? (
             <View style={styles.periodNavRow}>
-              <Pressable
+              <IconButton
+                icon="chevronLeft"
                 onPress={() => setReferenceDate((current) => shiftReferenceDate(periodKind, current, -1))}
-                hitSlop={Spacing.two}
-                accessibilityLabel="Edellinen ajanjakso">
-                <ThemedText type="smallBold">‹</ThemedText>
-              </Pressable>
+                accessibilityLabel="Edellinen ajanjakso"
+              />
               <ThemedText type="smallBold">
                 {range ? formatPeriodLabel(periodKind, range) : ''}
               </ThemedText>
-              <Pressable
+              <IconButton
+                icon="chevronRight"
                 onPress={() => setReferenceDate((current) => shiftReferenceDate(periodKind, current, 1))}
-                hitSlop={Spacing.two}
-                accessibilityLabel="Seuraava ajanjakso">
-                <ThemedText type="smallBold">›</ThemedText>
-              </Pressable>
+                accessibilityLabel="Seuraava ajanjakso"
+              />
             </View>
           ) : (
             <View style={styles.customRangeRow}>
@@ -347,7 +336,11 @@ export default function SummaryScreen() {
           {range && !isLoading && (
             <>
               {scopeCategoryId && (
-                <Pressable onPress={() => setScopeCategoryId(backScopeId)}>
+                <Pressable
+                  onPress={() => setScopeCategoryId(backScopeId)}
+                  accessibilityRole="link"
+                  style={styles.backLink}>
+                  <Icon name="arrowBack" size={18} color="primary" />
                   <ThemedText type="linkPrimary">{backLabel}</ThemedText>
                 </Pressable>
               )}
@@ -374,6 +367,7 @@ export default function SummaryScreen() {
 
               {budgetPeriodKind && (
                 <Pressable
+                  accessibilityRole="button"
                   onPress={() =>
                     router.push({
                       pathname: '/budgets',
@@ -386,9 +380,7 @@ export default function SummaryScreen() {
                       style={[styles.budgetCard, pressed && styles.breakdownCardPressed]}>
                       <View style={styles.breakdownHeaderRow}>
                         <ThemedText type="smallBold">Budjetti - {scopeName}</ThemedText>
-                        <ThemedText type="small" themeColor="textSecondary">
-                          ›
-                        </ThemedText>
+                        <Icon name="chevronRight" color="textSecondary" />
                       </View>
 
                       {budget ? (
@@ -445,9 +437,7 @@ export default function SummaryScreen() {
                           <View style={styles.breakdownNameRow}>
                             <ThemedText type="small">{row.name}</ThemedText>
                             {rowCanDrill && (
-                              <ThemedText type="small" themeColor="textSecondary">
-                                ›
-                              </ThemedText>
+                              <Icon name="chevronRight" color="textSecondary" />
                             )}
                           </View>
                           <ThemedText type="small" style={TabularNumbers}>
@@ -470,7 +460,10 @@ export default function SummaryScreen() {
                       </>
                     );
                     return rowCanDrill ? (
-                      <Pressable key={row.id} onPress={() => setScopeCategoryId(row.id)}>
+                      <Pressable
+                        accessibilityRole="button"
+                        key={row.id}
+                        onPress={() => setScopeCategoryId(row.id)}>
                         {({ pressed }) => (
                           <ThemedView
                             type="surface"
@@ -491,13 +484,22 @@ export default function SummaryScreen() {
               {topExpenses.length > 0 && (
                 <View style={styles.section}>
                   <ThemedText type="smallBold">Suurimmat menot</ThemedText>
-                  {topExpenses.map((expense) => (
-                    <Pressable
-                      key={expense.id}
-                      onPress={() => router.push({ pathname: '/', params: { editId: expense.id } })}>
-                      <ExpenseListItem expense={expense} />
-                    </Pressable>
-                  ))}
+                  <View>
+                    {topExpenses.map((expense, index) => (
+                      <Pressable
+                        key={expense.id}
+                        accessibilityRole="button"
+                        onPress={() =>
+                          router.push({ pathname: '/', params: { editId: expense.id } })
+                        }>
+                        <ExpenseListItem
+                          expense={expense}
+                          isFirst={index === 0}
+                          isLast={index === topExpenses.length - 1}
+                        />
+                      </Pressable>
+                    ))}
+                  </View>
                 </View>
               )}
             </>
@@ -534,27 +536,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: WebTabBarClearance,
   },
-  headerSpacer: {
-    width: 32,
-  },
   title: {
     flex: 1,
-    textAlign: 'center',
   },
-  exportIconButton: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  exportIcon: {
-    fontSize: 20,
+  exportSpinner: {
+    width: 44,
+    height: 44,
   },
   centerText: {
     textAlign: 'center',
   },
-  pressed: {
-    opacity: 0.7,
+  backLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    alignSelf: 'flex-start',
   },
   periodNavRow: {
     flexDirection: 'row',
@@ -577,6 +573,8 @@ const styles = StyleSheet.create({
   },
   totalAmount: {
     textAlign: 'center',
+    fontSize: 36,
+    lineHeight: 42,
   },
   section: {
     gap: Spacing.two,

@@ -2,7 +2,7 @@ import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
-import { AuthButton } from '@/components/auth/auth-button';
+import { Button } from '@/components/button';
 import { AuthForm } from '@/components/auth/auth-form';
 import { AuthScreen } from '@/components/auth/auth-screen';
 import { AuthTextField } from '@/components/auth/auth-text-field';
@@ -39,7 +39,7 @@ export default function ForgotPasswordScreen() {
           Jos osoitteella {email.trim()} on tili, lähetimme sinulle linkin salasanan
           vaihtamiseksi.
         </ThemedText>
-        <Pressable onPress={() => router.replace('/(auth)/login')}>
+        <Pressable accessibilityRole="button" onPress={() => router.replace('/(auth)/login')}>
           <ThemedText type="linkPrimary">Takaisin kirjautumiseen</ThemedText>
         </Pressable>
       </AuthScreen>
@@ -70,15 +70,15 @@ export default function ForgotPasswordScreen() {
         </ThemedText>
       )}
 
-      <AuthButton
+      <Button
         label="Lähetä palautuslinkki"
         onPress={handleSend}
         disabled={!canSubmit}
-        isSubmitting={isSubmitting}
+        loading={isSubmitting}
       />
 
       <Link href="/(auth)/login" asChild>
-        <Pressable>
+        <Pressable accessibilityRole="button">
           <ThemedText type="linkPrimary">Takaisin kirjautumiseen</ThemedText>
         </Pressable>
       </Link>

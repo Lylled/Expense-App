@@ -19,7 +19,11 @@ export function AlertHost() {
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={dismissAlert}>
-      <Pressable style={styles.backdrop} onPress={dismissAlert} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Sulje"
+        style={styles.backdrop}
+        onPress={dismissAlert}/>
       <View style={styles.centerWrapWithEvents}>
         <ThemedView type="surface" style={styles.sheet}>
           <ThemedText type="smallBold" style={styles.centerText}>
@@ -33,6 +37,7 @@ export function AlertHost() {
           <View style={styles.buttonList}>
             {state.buttons.map((button: AlertButton, index: number) => (
               <Pressable
+                accessibilityRole="button"
                 key={index}
                 onPress={() => handlePress(button.onPress)}
                 style={styles.buttonRow}>

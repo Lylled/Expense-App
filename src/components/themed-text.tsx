@@ -13,6 +13,9 @@ export function ThemedText({ style, type = 'default', themeColor, ...rest }: The
 
   return (
     <Text
+      // Screen readers can jump between headings; the large text styles are
+      // screen and section titles.
+      accessibilityRole={type === 'title' || type === 'subtitle' ? 'header' : undefined}
       style={[
         { color: theme[themeColor ?? 'text'] },
         type === 'default' && styles.default,
@@ -48,15 +51,15 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: FontFamily.semibold,
-    fontSize: 48,
-    lineHeight: 52,
-    letterSpacing: -0.5,
+    fontSize: 30,
+    lineHeight: 36,
+    letterSpacing: -0.3,
   },
   subtitle: {
     fontFamily: FontFamily.semibold,
-    fontSize: 32,
-    lineHeight: 44,
-    letterSpacing: -0.3,
+    fontSize: 24,
+    lineHeight: 30,
+    letterSpacing: -0.2,
   },
   link: {
     fontFamily: FontFamily.medium,

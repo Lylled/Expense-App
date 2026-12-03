@@ -24,34 +24,13 @@ export const expenseListStyles = StyleSheet.create({
     maxWidth: MaxContentWidth,
     width: '100%',
   },
-  title: {
-    textAlign: 'center',
-  },
   centerText: {
     textAlign: 'center',
   },
   listContent: {
-    gap: Spacing.two,
     paddingBottom: BottomTabInset + Spacing.three,
     alignSelf: 'center',
     maxWidth: MaxContentWidth,
     width: '100%',
-  },
-  expenseCard: {
-    borderRadius: Spacing.three,
-    padding: Spacing.three,
-    gap: Spacing.one,
-  },
-  expenseRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  expenseHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  expenseHeaderName: {
-    flexShrink: 1,
   },
 });
