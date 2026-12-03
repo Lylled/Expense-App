@@ -231,7 +231,7 @@ export default function ExpensesScreen() {
     seriesId: string,
     userId: string
   ) {
-    const { newSeriesId, error } = await splitRecurringSeries(seriesId, userId, values.expense_date, {
+    const { newSeriesId, error } = await splitRecurringSeries(seriesId, userId, id, values.expense_date, {
       categoryId: values.category_id,
       amount: values.amount,
       description: values.description,
