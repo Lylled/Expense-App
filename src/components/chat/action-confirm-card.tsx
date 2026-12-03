@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { PillButtonDisabledStyle, PillButtonStyle, Spacing } from '@/constants/theme';
+import { Icon } from '@/components/icon';
+import { Spacing } from '@/constants/theme';
 
 type ActionConfirmCardProps = {
   description: string;
@@ -35,14 +37,17 @@ export function ActionConfirmCard({ description, onConfirm }: ActionConfirmCardP
 
   if (state === 'done') {
     return (
-      <ThemedView type="backgroundElement" style={styles.card}>
-        <ThemedText type="small">✓ Vahvistettu ja tallennettu.</ThemedText>
+      <ThemedView type="surface" style={styles.card}>
+        <View style={styles.doneRow}>
+          <Icon name="checkCircle" size={18} color="success" />
+          <ThemedText type="small">Vahvistettu ja tallennettu.</ThemedText>
+        </View>
       </ThemedView>
     );
   }
   if (state === 'dismissed') {
     return (
-      <ThemedView type="backgroundElement" style={styles.card}>
+      <ThemedView type="surface" style={styles.card}>
         <ThemedText type="small" themeColor="textSecondary">
           Ehdotus hylätty.
         </ThemedText>
@@ -51,28 +56,25 @@ export function ActionConfirmCard({ description, onConfirm }: ActionConfirmCardP
   }
 
   return (
-    <ThemedView type="backgroundElement" style={styles.card}>
+    <ThemedView type="surface" style={styles.card}>
       <ThemedText type="small">{description}</ThemedText>
       {!!errorMessage && <ThemedText type="small">{errorMessage}</ThemedText>}
       <View style={styles.buttonRow}>
-        <Pressable
-          style={[styles.button, styles.confirmButton, state === 'confirming' && styles.buttonDisabled]}
+        <Button
+          label="Vahvista"
+          size="compact"
+          style={styles.button}
+          onPress={handleConfirm}
+          loading={state === 'confirming'}
+        />
+        <Button
+          label="Hylkää"
+          variant="secondary"
+          size="compact"
+          style={styles.button}
+          onPress={() => setState('dismissed')}
           disabled={state === 'confirming'}
-          onPress={handleConfirm}>
-          {state === 'confirming' ? (
-            <ActivityIndicator color="#ffffff" />
-          ) : (
-            <ThemedText type="smallBold" style={styles.confirmButtonText}>
-              Vahvista
-            </ThemedText>
-          )}
-        </Pressable>
-        <Pressable
-          style={[styles.button, styles.cancelButton, state === 'confirming' && styles.buttonDisabled]}
-          disabled={state === 'confirming'}
-          onPress={() => setState('dismissed')}>
-          <ThemedText type="smallBold">Hylkää</ThemedText>
-        </Pressable>
+        />
       </View>
     </ThemedView>
   );
@@ -84,25 +86,16 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     gap: Spacing.two,
   },
+  doneRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
   buttonRow: {
     flexDirection: 'row',
     gap: Spacing.two,
   },
   button: {
-    ...PillButtonStyle,
     flex: 1,
-    paddingVertical: Spacing.two,
-  },
-  buttonDisabled: PillButtonDisabledStyle,
-  confirmButton: {
-    backgroundColor: '#208AEF',
-  },
-  confirmButtonText: {
-    color: '#ffffff',
-  },
-  cancelButton: {
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: '#8A8A8E',
   },
 });

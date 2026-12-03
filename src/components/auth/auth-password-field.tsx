@@ -12,10 +12,11 @@ export function AuthPasswordField(props: Omit<TextInputProps, 'secureTextEntry'>
     <View style={styles.container}>
       <AuthTextField {...props} secureTextEntry={!isVisible} style={styles.input} />
       <Pressable
+        accessibilityRole="button"
         onPress={() => setIsVisible((value) => !value)}
         style={styles.toggle}
         hitSlop={Spacing.two}>
-        <ThemedText type="small" style={styles.toggleText}>
+        <ThemedText type="small" themeColor="primary">
           {isVisible ? 'Piilota' : 'Näytä'}
         </ThemedText>
       </Pressable>
@@ -36,8 +37,5 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     justifyContent: 'center',
-  },
-  toggleText: {
-    color: '#208AEF',
   },
 });

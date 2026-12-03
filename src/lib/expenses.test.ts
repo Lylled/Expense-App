@@ -1,5 +1,8 @@
 import {
+  EXPENSE_PAGE_SIZE,
+  expensePageRange,
   formatAmount,
+  mergeExpensePage,
   isoDateToFinnish,
   parseAmountInput,
   parseFinnishDate,
@@ -82,4 +85,34 @@ describe('parseAmountInput', () => {
     expect(parseAmountInput('0')).toBeNull();
     expect(parseAmountInput('-5')).toBeNull();
   });
+});
+
+describe('expensePageRange', () => {
+  it('covers one page starting at the offset, inclusive', () => {
+    expect(expensePageRange(0, 50)).toEqual([0, 49]);
+    expect(expensePageRange(50, 50)).toEqual([50, 99]);
+  });
+});
+
+describe('mergeExpensePage', () => {
+  const row = (id: string) => ({ id }) as never;
+
+  it('appends a page and keeps going while pages come back full', () => {
+    const result = mergeExpensePage([row('a')], [row('b'), row('c')], 2);
+    expect(result.expenses.map((e: { id: string }) => e.id)).toEqual(['a', 'b', 'c']);
+    expect(result.hasMore).toBe(true);
+  });
+
+  it('stops when a page comes back short', () => {
+    expect(mergeExpensePage([], [row('a')], 2).hasMore).toBe(false);
+  });
+
+  it('skips rows already loaded (a new expense shifts the next page by one)', () => {
+    const result = mergeExpensePage([row('a'), row('b')], [row('b'), row('c')], 2);
+    expect(result.expenses.map((e: { id: string }) => e.id)).toEqual(['a', 'b', 'c']);
+  });
+});
+
+it('loads expenses in pages of 50', () => {
+  expect(EXPENSE_PAGE_SIZE).toBe(50);
 });

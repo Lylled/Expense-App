@@ -4,8 +4,10 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { dismissAlert, useAlertState, type AlertButton } from '@/lib/alert-store';
+import { useTheme } from '@/hooks/use-theme';
 
 export function AlertHost() {
+  const theme = useTheme();
   const state = useAlertState();
 
   if (!state) return null;
@@ -17,9 +19,13 @@ export function AlertHost() {
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={dismissAlert}>
-      <Pressable style={styles.backdrop} onPress={dismissAlert} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Sulje"
+        style={styles.backdrop}
+        onPress={dismissAlert}/>
       <View style={styles.centerWrapWithEvents}>
-        <ThemedView type="backgroundElement" style={styles.sheet}>
+        <ThemedView type="surface" style={styles.sheet}>
           <ThemedText type="smallBold" style={styles.centerText}>
             {state.title}
           </ThemedText>
@@ -31,13 +37,14 @@ export function AlertHost() {
           <View style={styles.buttonList}>
             {state.buttons.map((button: AlertButton, index: number) => (
               <Pressable
+                accessibilityRole="button"
                 key={index}
                 onPress={() => handlePress(button.onPress)}
                 style={styles.buttonRow}>
                 <ThemedText
                   type="smallBold"
                   themeColor={button.style === 'cancel' ? 'textSecondary' : 'text'}
-                  style={button.style === 'destructive' && styles.destructiveText}>
+                  style={button.style === 'destructive' && { color: theme.danger }}>
                   {button.text}
                 </ThemedText>
               </Pressable>
@@ -77,8 +84,5 @@ const styles = StyleSheet.create({
   buttonRow: {
     paddingVertical: Spacing.two,
     alignItems: 'center',
-  },
-  destructiveText: {
-    color: '#D64545',
   },
 });

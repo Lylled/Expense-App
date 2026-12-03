@@ -1,19 +1,28 @@
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput } from 'react-native';
+import { ScrollView, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/button';
+import { PageBack } from '@/components/page-back';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
+import {
+  MaxContentWidth,
+  PageGutter,
+  Spacing,
+  TextFieldStyle,
+  inputColors,
+} from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
+import { usePageColumn } from '@/hooks/use-page-column';
 import { alert } from '@/lib/alert';
 import { describeFunctionError } from '@/lib/edge-functions';
 import { fetchMyProfile, updateDisplayName } from '@/lib/profile';
 import { supabase } from '@/lib/supabase';
 
 export default function SettingsProfileScreen() {
+  const pageColumn = usePageColumn({ includesGutter: true });
   const { session, signOut } = useAuth();
   const theme = useTheme();
 
@@ -76,16 +85,12 @@ export default function SettingsProfileScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.scroll}>
-          <Pressable onPress={() => router.back()} style={styles.closeButton} hitSlop={Spacing.two}>
-            <ThemedText type="link">Sulje</ThemedText>
-          </Pressable>
+        <ScrollView contentContainerStyle={[styles.scroll, pageColumn]}>
+          <PageBack title="Profiili" />
 
-          <ThemedText type="title" style={styles.title}>
-            Profiili
-          </ThemedText>
+          <ThemedText type="title">Profiili</ThemedText>
 
-          <ThemedView type="backgroundElement" style={styles.section}>
+          <ThemedView type="surface" style={styles.section}>
             <ThemedText type="smallBold">Nimi</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               Näkyy muille, jos jaat luokkia jonkun kanssa.
@@ -93,36 +98,33 @@ export default function SettingsProfileScreen() {
             <TextInput
               style={[TextFieldStyle, inputColors(theme)]}
               placeholder="Nimi"
-              placeholderTextColor="#8A8A8E"
+              placeholderTextColor={theme.textTertiary}
               value={displayName}
               onChangeText={setDisplayName}
               onSubmitEditing={handleSaveName}
             />
             {nameMessage !== '' && <ThemedText type="small">{nameMessage}</ThemedText>}
-            <Pressable
-              style={[styles.button, styles.saveButton]}
+            <Button
+              label="Tallenna"
+              size="compact"
               onPress={handleSaveName}
-              disabled={isSavingName}>
-              <ThemedText type="smallBold" style={styles.saveButtonText}>
-                {isSavingName ? 'Tallennetaan…' : 'Tallenna'}
-              </ThemedText>
-            </Pressable>
+              loading={isSavingName}
+            />
           </ThemedView>
 
-          <ThemedView type="backgroundElement" style={styles.section}>
+          <ThemedView type="surface" style={styles.section}>
             <ThemedText type="smallBold">Poista profiili</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               Poistaa tilisi ja kaikki menosi ja kategoriasi pysyvästi.
             </ThemedText>
             {deleteMessage !== '' && <ThemedText type="small">{deleteMessage}</ThemedText>}
-            <Pressable
-              style={[styles.button, styles.destructiveButton]}
+            <Button
+              label="Poista profiili"
+              variant="danger"
+              size="compact"
               onPress={confirmDeleteAccount}
-              disabled={isDeleting}>
-              <ThemedText type="smallBold" style={styles.destructiveButtonText}>
-                {isDeleting ? 'Poistetaan…' : 'Poista profiili'}
-              </ThemedText>
-            </Pressable>
+              loading={isDeleting}
+            />
           </ThemedView>
         </ScrollView>
       </SafeAreaView>
@@ -136,46 +138,24 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
   },
   // Full width (not centered) so the ScrollView measures its web scrollbar
   // against the real viewport edge; alignSelf/maxWidth below centers its
   // contents within that full-width scroll area instead.
+  // The side padding lives inside the scroll area, so on the web its
+  // scrollbar sits at the window edge rather than a gutter's width inside it.
   scroll: {
     gap: Spacing.three,
     paddingBottom: Spacing.six,
     alignSelf: 'center',
-    maxWidth: MaxContentWidth,
+    maxWidth: MaxContentWidth + 2 * PageGutter,
     width: '100%',
-  },
-  closeButton: {
-    alignSelf: 'flex-start',
-  },
-  title: {
-    textAlign: 'center',
+    paddingHorizontal: PageGutter,
   },
   section: {
     borderRadius: Spacing.three,
     padding: Spacing.three,
     gap: Spacing.two,
-  },
-  button: {
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
-    alignItems: 'center',
-  },
-  destructiveButton: {
-    backgroundColor: '#D64545',
-  },
-  destructiveButtonText: {
-    color: '#ffffff',
-  },
-  saveButton: {
-    backgroundColor: '#208AEF',
-  },
-  saveButtonText: {
-    color: '#ffffff',
   },
 });

@@ -1,20 +1,22 @@
-import { Link, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/button';
 import { CategoryActionMenu } from '@/components/category-action-menu';
 import { CategorySearchPicker } from '@/components/category-search-picker';
 import { Checkbox } from '@/components/checkbox';
 import { ChipSelect } from '@/components/chip-select';
 import { DatePickerModal } from '@/components/date-picker-modal';
-import { ExpenseListItem } from '@/components/expense-list-item';
+import { ExpenseListItem, ExpenseTableHeader } from '@/components/expense-list-item';
 import { expenseListStyles as sharedStyles } from '@/components/expense-list.styles';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing, TextFieldStyle, WebTabBarClearance, inputColors } from '@/constants/theme';
+import { Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
+import { useWideLayout } from '@/hooks/use-wide-layout';
 import { alert } from '@/lib/alert';
 import {
   decorateWithOwnerNames,
@@ -26,10 +28,13 @@ import {
 } from '@/lib/categories';
 import {
   addExpense,
+  EXPENSE_PAGE_SIZE,
+  fetchExpenseById,
+  fetchExpensePage,
   isoDateToFinnish,
+  mergeExpensePage,
   parseFinnishDate,
   todayAsFinnishDate,
-  todayAsIsoDate,
   type ExpenseWithCategory,
 } from '@/lib/expenses';
 import { fetchDisplayNames } from '@/lib/profile';
@@ -55,9 +60,15 @@ type EditableValues = {
 export default function ExpensesScreen() {
   const { session } = useAuth();
   const theme = useTheme();
+  const wide = useWideLayout();
   const params = useLocalSearchParams<{ editId?: string }>();
 
   const [expenses, setExpenses] = useState<ExpenseWithCategory[]>([]);
+  const [hasMore, setHasMore] = useState(true);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  // How many expenses are on screen, so a refresh after an edit reloads all
+  // of them instead of snapping the list back to its first page.
+  const loadedCountRef = useRef(0);
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
@@ -87,28 +98,51 @@ export default function ExpensesScreen() {
   );
 
   // Arriving from Koosteet's "Suurimmat menot" (a click there opens this
-  // same expense for editing) - waits for `expenses` to actually be loaded,
-  // and the handledEditParam guard means this only fires once per param
-  // value even if the user then cancels out of editing.
+  // same expense for editing). The expense may not be in the loaded pages -
+  // it can be far back, or a future recurring occurrence - so it's fetched
+  // on its own then. handledEditParam makes this fire once per param value,
+  // even if the user then cancels out of editing.
   useEffect(() => {
-    if (!params.editId || params.editId === handledEditParam) return;
-    const target = expenses.find((expense) => expense.id === params.editId);
-    if (target) {
-      startEditingExpense(target);
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setHandledEditParam(params.editId);
+    if (!params.editId || params.editId === handledEditParam || isLoading) return;
+    const editId = params.editId;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setHandledEditParam(editId);
+    const loaded = expenses.find((expense) => expense.id === editId);
+    if (loaded) {
+      startEditingExpense(loaded);
+      return;
     }
-  }, [params.editId, expenses, handledEditParam]);
+    fetchExpenseById(editId).then((target) => {
+      if (target) startEditingExpense(target);
+    });
+  }, [params.editId, expenses, handledEditParam, isLoading]);
 
   async function fetchExpenses() {
-    const { data, error } = await supabase
-      .from('expenses')
-      .select('*, category:categories(name)')
-      .order('expense_date', { ascending: false })
-      .order('created_at', { ascending: false });
+    const count = Math.max(loadedCountRef.current, EXPENSE_PAGE_SIZE);
+    const { data, error } = await fetchExpensePage(0, count);
+    if (error) {
+      setErrorMessage(error);
+      return;
+    }
+    loadedCountRef.current = data.length;
+    setExpenses(data);
+    setHasMore(data.length === count);
+  }
 
-    if (error) setErrorMessage(error.message);
-    else setExpenses(data ?? []);
+  // The next page, when the list is scrolled near its end.
+  async function loadMore() {
+    if (!hasMore || isLoadingMore || isLoading) return;
+    setIsLoadingMore(true);
+    const { data, error } = await fetchExpensePage(expenses.length);
+    setIsLoadingMore(false);
+    if (error) {
+      setErrorMessage(error);
+      return;
+    }
+    const merged = mergeExpensePage(expenses, data, EXPENSE_PAGE_SIZE);
+    loadedCountRef.current = merged.expenses.length;
+    setExpenses(merged.expenses);
+    setHasMore(merged.hasMore);
   }
 
   function fetchCategoriesList() {
@@ -144,16 +178,6 @@ export default function ExpensesScreen() {
     return groupByParent(displayCategories);
   }, [categories, categoryId, session, ownerNames]);
 
-  // Expenses are fetched in full (including recurring occurrences
-  // materialized up to 24 months ahead, so Koosteet can show them once that
-  // future month comes into view) - but the Menot list itself should only
-  // show what's actually happened so far, not clutter up with next year's
-  // rent. `expenses` (unfiltered) stays around for the editId-from-Koosteet
-  // lookup above, which does need to find a future occurrence.
-  const visibleExpenses = useMemo(() => {
-    const today = todayAsIsoDate();
-    return expenses.filter((expense) => expense.expense_date <= today);
-  }, [expenses]);
 
   function resetForm() {
     setAmount('');
@@ -165,6 +189,10 @@ export default function ExpensesScreen() {
     setIsRecurring(false);
     setFrequency('monthly');
     setErrorMessage('');
+  }
+
+  function openReceiptScan() {
+    router.push('/receipt-scan');
   }
 
   function openAddForm() {
@@ -363,24 +391,16 @@ export default function ExpensesScreen() {
       <SafeAreaView style={sharedStyles.safeArea}>
         <View style={sharedStyles.header}>
           <View style={styles.titleRow}>
-            <ThemedText type="title" style={sharedStyles.title}>
-              Menot
-            </ThemedText>
+            <ThemedText type="title">Menot</ThemedText>
 
             <View style={styles.titleButtons}>
-              <Pressable onPress={openAddForm} style={({ pressed }) => pressed && styles.pressed}>
-                <ThemedView type="backgroundElement" style={styles.scanButton}>
-                  <ThemedText type="link">Lisää meno</ThemedText>
-                </ThemedView>
-              </Pressable>
-
-              <Link href="/receipt-scan" asChild>
-                <Pressable style={({ pressed }) => pressed && styles.pressed}>
-                  <ThemedView type="backgroundElement" style={styles.scanButton}>
-                    <ThemedText type="link">Kuvaa kuitti</ThemedText>
-                  </ThemedView>
-                </Pressable>
-              </Link>
+              <Button
+                label="Kuvaa kuitti"
+                variant="secondary"
+                size="compact"
+                onPress={openReceiptScan}
+              />
+              <Button label="Lisää meno" size="compact" onPress={openAddForm} />
             </View>
           </View>
         </View>
@@ -389,17 +409,25 @@ export default function ExpensesScreen() {
           <ActivityIndicator />
         ) : (
           <FlatList
-            data={visibleExpenses}
+            data={expenses}
             keyExtractor={(item) => item.id}
             contentContainerStyle={sharedStyles.listContent}
+            onEndReached={loadMore}
+            onEndReachedThreshold={0.5}
+            ListFooterComponent={
+              isLoadingMore ? <ActivityIndicator style={styles.loadingMore} /> : null
+            }
+            ListHeaderComponent={wide && expenses.length > 0 ? ExpenseTableHeader : null}
             ListEmptyComponent={
               <ThemedText type="small" themeColor="textSecondary" style={sharedStyles.centerText}>
                 Ei vielä menoja. Lisää ensimmäinen yllä.
               </ThemedText>
             }
-            renderItem={({ item }) => (
+            renderItem={({ item, index }) => (
               <ExpenseListItem
                 expense={item}
+                isFirst={index === 0 && !wide}
+                isLast={index === expenses.length - 1}
                 highlighted={editingId === item.id}
                 actions={
                   <CategoryActionMenu
@@ -415,9 +443,13 @@ export default function ExpensesScreen() {
       </SafeAreaView>
 
       <Modal visible={isFormOpen} transparent animationType="slide" onRequestClose={closeForm}>
-        <Pressable style={styles.backdrop} onPress={closeForm} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Sulje"
+          style={styles.backdrop}
+          onPress={closeForm}/>
         <View style={styles.formModalWrap}>
-          <ThemedView type="backgroundElement" style={styles.form}>
+          <ThemedView type="surface" style={styles.form}>
             <ThemedText type="smallBold" style={sharedStyles.centerText}>
               {editingId ? 'Muokkaa menoa' : 'Uusi meno'}
             </ThemedText>
@@ -425,7 +457,7 @@ export default function ExpensesScreen() {
             <TextInput
               style={[TextFieldStyle, inputColors(theme)]}
               placeholder="Summa (€)"
-              placeholderTextColor="#8A8A8E"
+              placeholderTextColor={theme.textTertiary}
               keyboardType="decimal-pad"
               value={amount}
               onChangeText={setAmount}
@@ -434,13 +466,13 @@ export default function ExpensesScreen() {
             <TextInput
               style={[TextFieldStyle, inputColors(theme)]}
               placeholder="Kuvaus (valinnainen)"
-              placeholderTextColor="#8A8A8E"
+              placeholderTextColor={theme.textTertiary}
               value={description}
               onChangeText={setDescription}
               onSubmitEditing={handleSubmit}
             />
 
-            <Pressable onPress={() => setIsDatePickerOpen(true)}>
+            <Pressable accessibilityRole="button" onPress={() => setIsDatePickerOpen(true)}>
               <View style={[TextFieldStyle, inputColors(theme), styles.dateField]}>
                 <ThemedText>{dateText}</ThemedText>
               </View>
@@ -455,9 +487,15 @@ export default function ExpensesScreen() {
             {!editingId && (
               <>
                 <Pressable
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: isRecurring }}
                   onPress={() => setIsRecurring((current) => !current)}
                   style={styles.recurringRow}>
-                  <Checkbox checked={isRecurring} onToggle={() => setIsRecurring((current) => !current)} />
+                  <Checkbox
+                    checked={isRecurring}
+                    onToggle={() => setIsRecurring((current) => !current)}
+                    accessibilityLabel="Toistuva meno"
+                  />
                   <ThemedText type="small">Toistuva meno</ThemedText>
                 </Pressable>
 
@@ -481,12 +519,12 @@ export default function ExpensesScreen() {
             )}
 
             <View style={styles.formActions}>
-              <Pressable onPress={handleSubmit} style={({ pressed }) => pressed && styles.pressed}>
-                <ThemedView type="backgroundSelected" style={styles.scanButton}>
-                  <ThemedText type="link">{editingId ? 'Tallenna muutokset' : 'Lisää meno'}</ThemedText>
-                </ThemedView>
-              </Pressable>
-              <Pressable onPress={closeForm}>
+              <Button
+                label={editingId ? 'Tallenna muutokset' : 'Lisää meno'}
+                size="compact"
+                onPress={handleSubmit}
+              />
+              <Pressable accessibilityRole="button" onPress={closeForm}>
                 <ThemedText type="small">Peruuta</ThemedText>
               </Pressable>
             </View>
@@ -505,21 +543,20 @@ export default function ExpensesScreen() {
 }
 
 const styles = StyleSheet.create({
+  loadingMore: {
+    paddingVertical: Spacing.three,
+  },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     flexWrap: 'wrap',
     gap: Spacing.two,
-    marginTop: WebTabBarClearance,
   },
   titleButtons: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.two,
-  },
-  pressed: {
-    opacity: 0.7,
   },
   backdrop: {
     ...StyleSheet.absoluteFill,
@@ -534,11 +571,6 @@ const styles = StyleSheet.create({
   },
   dateField: {
     alignSelf: 'stretch',
-  },
-  scanButton: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
   },
   form: {
     borderRadius: Spacing.three,

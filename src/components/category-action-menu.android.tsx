@@ -1,10 +1,7 @@
 import { DropdownMenu, DropdownMenuItem, Host, Text as ComposeText } from '@expo/ui/jetpack-compose';
 import { useState } from 'react';
-import { Pressable } from 'react-native';
 
-import { categoryActionMenuStyles as styles } from '@/components/category-action-menu.styles';
-import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { IconButton } from '@/components/icon-button';
 
 export type CategoryActionMenuProps = {
   label: string;
@@ -24,15 +21,11 @@ export function CategoryActionMenu({ label, onEdit, onArchive, onDelete }: Categ
     <Host matchContents>
       <DropdownMenu expanded={isOpen} onDismissRequest={() => setIsOpen(false)}>
         <DropdownMenu.Trigger>
-          <Pressable
+          <IconButton
+            icon="more"
             onPress={() => setIsOpen(true)}
-            hitSlop={Spacing.two}
-            style={styles.menuButton}
-            accessibilityLabel={`Toiminnot: ${label}`}>
-            <ThemedText type="smallBold" style={styles.menuDots}>
-              ⋯
-            </ThemedText>
-          </Pressable>
+            accessibilityLabel={`Toiminnot: ${label}`}
+          />
         </DropdownMenu.Trigger>
         <DropdownMenu.Items>
           <DropdownMenuItem

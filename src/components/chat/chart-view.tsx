@@ -3,13 +3,11 @@ import type { LayoutChangeEvent } from 'react-native';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 
-import { Spacing } from '@/constants/theme';
+import { ChartPalette, FontFamily, Spacing } from '@/constants/theme';
+import { useThemePreference } from '@/hooks/use-theme-preference';
 import type { ChartSpec } from '@/lib/chat-assistant';
 
 const CHART_HEIGHT = 180;
-// Same blue as the Koosteet budget bars for the primary series; the rest
-// only matter for a pie chart's multiple slices.
-const CHART_PALETTE = ['#208AEF', '#D64545', '#2FAE60', '#E0A52E', '#8E5AC8', '#2E9BA6'];
 
 type ChartViewProps = {
   spec: ChartSpec;
@@ -51,6 +49,8 @@ function AxisChart({
   width: number;
   secondaryTextColor: string;
 }) {
+  // The first series color is the theme's primary, same as Koosteet's bars.
+  const palette = ChartPalette[useThemePreference().colorScheme];
   const labelAreaHeight = 20;
   const plotHeight = CHART_HEIGHT - labelAreaHeight;
   const maxValue = Math.max(...spec.values.map((v) => Math.abs(v)), 1);
@@ -79,7 +79,7 @@ function AxisChart({
               width={barWidth}
               height={Math.max(plotHeight - point.y, 1)}
               rx={4}
-              fill={CHART_PALETTE[0]}
+              fill={palette[0]}
             />
           );
         })}
@@ -92,12 +92,12 @@ function AxisChart({
             y1={points[i].y}
             x2={point.x}
             y2={point.y}
-            stroke={CHART_PALETTE[0]}
+            stroke={palette[0]}
             strokeWidth={2}
           />
         ))}
       {spec.type === 'line' &&
-        points.map((point, i) => <Circle key={i} cx={point.x} cy={point.y} r={3} fill={CHART_PALETTE[0]} />)}
+        points.map((point, i) => <Circle key={i} cx={point.x} cy={point.y} r={3} fill={palette[0]} />)}
 
       {points.map((point, i) => (
         <SvgText
@@ -105,6 +105,7 @@ function AxisChart({
           x={point.x}
           y={CHART_HEIGHT - 4}
           fontSize={11}
+          fontFamily={FontFamily.regular}
           fill={secondaryTextColor}
           textAnchor="middle">
           {spec.labels[i].length > 8 ? `${spec.labels[i].slice(0, 7)}…` : spec.labels[i]}
@@ -115,6 +116,7 @@ function AxisChart({
 }
 
 function PieChart({ spec, width, textColor }: { spec: ChartSpec; width: number; textColor: string }) {
+  const palette = ChartPalette[useThemePreference().colorScheme];
   const size = Math.min(width, CHART_HEIGHT);
   const radius = size / 2 - 4;
   const cx = size / 2;
@@ -128,7 +130,7 @@ function PieChart({ spec, width, textColor }: { spec: ChartSpec; width: number; 
     const start = acc.length ? acc[acc.length - 1].end : -Math.PI / 2;
     const end = start + (Math.abs(value) / total) * Math.PI * 2;
     const path = describeArcPath(cx, cy, radius, start, end);
-    return [...acc, { path, color: CHART_PALETTE[i % CHART_PALETTE.length], end }];
+    return [...acc, { path, color: palette[i % palette.length], end }];
   }, []);
 
   return (
@@ -146,7 +148,7 @@ function PieChart({ spec, width, textColor }: { spec: ChartSpec; width: number; 
       <View style={styles.pieLegend}>
         {spec.labels.map((label, i) => (
           <View key={label + i} style={styles.pieLegendRow}>
-            <View style={[styles.pieLegendDot, { backgroundColor: CHART_PALETTE[i % CHART_PALETTE.length] }]} />
+            <View style={[styles.pieLegendDot, { backgroundColor: palette[i % palette.length] }]} />
             <Text style={[styles.pieLegendLabel, { color: textColor }]} numberOfLines={1}>
               {label}
             </Text>
@@ -166,10 +168,10 @@ function describeArcPath(cx: number, cy: number, r: number, startAngle: number, 
 
 const styles = StyleSheet.create({
   container: { gap: Spacing.two },
-  title: { fontWeight: '600', fontSize: 15 },
+  title: { fontFamily: FontFamily.semibold, fontSize: 15 },
   pieRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   pieLegend: { flex: 1, gap: Spacing.one },
   pieLegendRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   pieLegendDot: { width: 10, height: 10, borderRadius: 5 },
-  pieLegendLabel: { flexShrink: 1 },
+  pieLegendLabel: { flexShrink: 1, fontFamily: FontFamily.regular },
 });

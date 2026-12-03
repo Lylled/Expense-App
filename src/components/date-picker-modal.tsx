@@ -3,6 +3,7 @@ import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { IconButton } from '@/components/icon-button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -76,19 +77,27 @@ export function DatePickerModal({ visible, value, onSelect, onClose }: DatePicke
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Sulje"
+        style={styles.backdrop}
+        onPress={onClose}/>
       <View style={styles.centerWrap}>
-        <ThemedView type="backgroundElement" style={styles.sheet}>
+        <ThemedView type="surface" style={styles.sheet}>
           <View style={styles.headerRow}>
-            <Pressable onPress={() => shiftMonth(-1)} hitSlop={Spacing.two}>
-              <ThemedText type="smallBold">‹</ThemedText>
-            </Pressable>
+            <IconButton
+              icon="chevronLeft"
+              onPress={() => shiftMonth(-1)}
+              accessibilityLabel="Edellinen kuukausi"
+            />
             <ThemedText type="smallBold">
               {MONTH_LABELS[viewMonth]} {viewYear}
             </ThemedText>
-            <Pressable onPress={() => shiftMonth(1)} hitSlop={Spacing.two}>
-              <ThemedText type="smallBold">›</ThemedText>
-            </Pressable>
+            <IconButton
+              icon="chevronRight"
+              onPress={() => shiftMonth(1)}
+              accessibilityLabel="Seuraava kuukausi"
+            />
           </View>
 
           <View style={styles.weekRow}>
@@ -111,6 +120,7 @@ export function DatePickerModal({ visible, value, onSelect, onClose }: DatePicke
                 const isSelected = iso === value;
                 return (
                   <Pressable
+                    accessibilityRole="button"
                     key={dayIndex}
                     onPress={() => {
                       onSelect(iso);
@@ -124,7 +134,7 @@ export function DatePickerModal({ visible, value, onSelect, onClose }: DatePicke
             </View>
           ))}
 
-          <Pressable onPress={onClose} style={styles.closeButton}>
+          <Pressable accessibilityRole="button" onPress={onClose} style={styles.closeButton}>
             <ThemedText type="smallBold">Sulje</ThemedText>
           </Pressable>
         </ThemedView>

@@ -1,18 +1,22 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/button';
 import { Checkbox } from '@/components/checkbox';
 import { ChipSelect } from '@/components/chip-select';
 import { findSelectedName } from '@/components/category-dropdown.shared';
 import { CategorySearchPicker } from '@/components/category-search-picker';
-import { ExpenseListItem } from '@/components/expense-list-item';
+import { ExpenseListItem, ExpenseTableHeader } from '@/components/expense-list-item';
 import { expenseListStyles as sharedStyles } from '@/components/expense-list.styles';
+import { PageBack } from '@/components/page-back';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { IconButton } from '@/components/icon-button';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
+import { useWideLayout } from '@/hooks/use-wide-layout';
 import { alert } from '@/lib/alert';
 import {
   decorateWithOwnerNames,
@@ -31,7 +35,12 @@ function pluralizeKulua(count: number): string {
   return count === 1 ? 'valittu kulu' : 'valittua kulua';
 }
 
+function selectionLabel(expense: ExpenseWithCategory): string {
+  return `Valitse meno: ${formatAmount(expense.amount)}, ${expense.expense_date}`;
+}
+
 export default function CategoryExpensesScreen() {
+  const wide = useWideLayout();
   const { categoryId, categoryName } = useLocalSearchParams<{
     categoryId: string;
     categoryName: string;
@@ -214,20 +223,15 @@ export default function CategoryExpensesScreen() {
       <SafeAreaView style={sharedStyles.safeArea}>
         <View style={sharedStyles.header}>
           <View style={styles.topRow}>
-            <Pressable onPress={() => router.back()} hitSlop={Spacing.two}>
-              <ThemedText type="link">Sulje</ThemedText>
-            </Pressable>
-            <Pressable
+            <PageBack title={categoryName ?? 'Luokka'} />
+            <IconButton
+              icon="more"
               onPress={openActionsMenu}
-              hitSlop={Spacing.two}
-              accessibilityLabel={`Toiminnot: ${categoryName}`}>
-              <ThemedText type="smallBold">⋯</ThemedText>
-            </Pressable>
+              accessibilityLabel={`Toiminnot: ${categoryName}`}
+            />
           </View>
 
-          <ThemedText type="title" style={sharedStyles.title}>
-            {categoryName}
-          </ThemedText>
+          <ThemedText type="title">{categoryName}</ThemedText>
 
           {expenses.length > 0 && !selectionMode && (
             <ThemedText type="small" themeColor="textSecondary" style={sharedStyles.centerText}>
@@ -244,12 +248,12 @@ export default function CategoryExpensesScreen() {
               <ThemedText type="small" themeColor="textSecondary">
                 {selectedIds.size} valittu
               </ThemedText>
-              <Pressable onPress={toggleSelectAll}>
+              <Pressable accessibilityRole="button" onPress={toggleSelectAll}>
                 <ThemedText type="linkPrimary">
                   {selectedIds.size === visibleExpenses.length ? 'Tyhjennä valinta' : 'Valitse kaikki'}
                 </ThemedText>
               </Pressable>
-              <Pressable onPress={cancelSelecting}>
+              <Pressable accessibilityRole="button" onPress={cancelSelecting}>
                 <ThemedText type="small">Peruuta</ThemedText>
               </Pressable>
             </View>
@@ -265,13 +269,13 @@ export default function CategoryExpensesScreen() {
           )}
 
           {selectionMode === 'delete' && selectedIds.size > 0 && (
-            <Pressable onPress={confirmDeleteSelected}>
-              <View style={[styles.actionButton, styles.deleteButton]}>
-                <ThemedText type="smallBold" style={styles.actionButtonText}>
-                  Poista valitut ({selectedIds.size})
-                </ThemedText>
-              </View>
-            </Pressable>
+            <Button
+              label={`Poista valitut (${selectedIds.size})`}
+              variant="danger"
+              size="compact"
+              style={styles.centered}
+              onPress={confirmDeleteSelected}
+            />
           )}
 
           {errorMessage !== '' && (
@@ -288,14 +292,17 @@ export default function CategoryExpensesScreen() {
             data={visibleExpenses}
             keyExtractor={(item) => item.id}
             contentContainerStyle={sharedStyles.listContent}
+            ListHeaderComponent={wide && visibleExpenses.length > 0 ? ExpenseTableHeader : null}
             ListEmptyComponent={
               <ThemedText type="small" themeColor="textSecondary" style={sharedStyles.centerText}>
                 Ei menoja tässä luokassa.
               </ThemedText>
             }
-            renderItem={({ item }) => (
+            renderItem={({ item, index }) => (
               <ExpenseListItem
                 expense={item}
+                isFirst={index === 0 && !wide}
+                isLast={index === visibleExpenses.length - 1}
                 highlighted={selectionMode !== null && selectedIds.has(item.id)}
                 addedByName={
                   item.user_id === session?.user.id
@@ -307,6 +314,7 @@ export default function CategoryExpensesScreen() {
                     <Checkbox
                       checked={selectedIds.has(item.id)}
                       onToggle={() => toggleSelected(item.id)}
+                      accessibilityLabel={selectionLabel(item)}
                     />
                   )
                 }
@@ -320,6 +328,9 @@ export default function CategoryExpensesScreen() {
 }
 
 const styles = StyleSheet.create({
+  centered: {
+    alignSelf: 'center',
+  },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -330,18 +341,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.three,
-  },
-  actionButton: {
-    alignSelf: 'center',
-    backgroundColor: '#208AEF',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.two,
-  },
-  deleteButton: {
-    backgroundColor: '#D7342E',
-  },
-  actionButtonText: {
-    color: '#ffffff',
   },
 });

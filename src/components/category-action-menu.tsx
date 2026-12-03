@@ -1,9 +1,5 @@
-import { Pressable } from 'react-native';
-
-import { categoryActionMenuStyles as styles } from '@/components/category-action-menu.styles';
-import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
 import { alert } from '@/lib/alert';
+import { IconButton } from '@/components/icon-button';
 
 export type CategoryActionMenuProps = {
   label: string;
@@ -28,14 +24,6 @@ export function CategoryActionMenu({ label, onEdit, onArchive, onDelete }: Categ
   }
 
   return (
-    <Pressable
-      onPress={openMenu}
-      hitSlop={Spacing.two}
-      style={styles.menuButton}
-      accessibilityLabel={`Toiminnot: ${label}`}>
-      <ThemedText type="smallBold" style={styles.menuDots}>
-        ⋯
-      </ThemedText>
-    </Pressable>
+    <IconButton icon="more" onPress={openMenu} accessibilityLabel={`Toiminnot: ${label}`} />
   );
 }

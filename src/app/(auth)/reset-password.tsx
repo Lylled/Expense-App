@@ -2,7 +2,7 @@ import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
-import { AuthButton } from '@/components/auth/auth-button';
+import { Button } from '@/components/button';
 import { AuthForm } from '@/components/auth/auth-form';
 import { AuthPasswordField } from '@/components/auth/auth-password-field';
 import { AuthScreen } from '@/components/auth/auth-screen';
@@ -95,7 +95,7 @@ export default function ResetPasswordScreen() {
           Linkki on virheellinen tai vanhentunut. Pyydä uusi palautuslinkki.
         </ThemedText>
         <Link href="/(auth)/forgot-password" asChild>
-          <Pressable>
+          <Pressable accessibilityRole="button">
             <ThemedText type="linkPrimary">Pyydä uusi linkki</ThemedText>
           </Pressable>
         </Link>
@@ -133,11 +133,11 @@ export default function ResetPasswordScreen() {
         </ThemedText>
       )}
 
-      <AuthButton
+      <Button
         label="Tallenna uusi salasana"
         onPress={handleSave}
         disabled={!canSubmit}
-        isSubmitting={isSubmitting}
+        loading={isSubmitting}
       />
     </AuthScreen>
   );

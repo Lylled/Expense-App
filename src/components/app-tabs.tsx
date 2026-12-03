@@ -10,8 +10,9 @@ export default function AppTabs() {
   return (
     <NativeTabs
       backgroundColor={colors.background}
-      indicatorColor={colors.backgroundElement}
-      labelStyle={{ selected: { color: colors.text } }}>
+      indicatorColor={colors.primarySoft}
+      labelStyle={{ default: { color: colors.textSecondary }, selected: { color: colors.primary } }}
+      iconColor={{ default: colors.textSecondary, selected: colors.primary }}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Menot</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="eurosign.circle.fill" md="payments" />
@@ -28,8 +29,8 @@ export default function AppTabs() {
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="chat">
-        <NativeTabs.Trigger.Label>Avustaja</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="sparkles" md="auto_awesome" />
+        <NativeTabs.Trigger.Label>Assistentti</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="bubble.left" md="chat_bubble" />
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="settings">

@@ -1,10 +1,11 @@
-import { router } from 'expo-router';
-import { Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { Platform, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PageBack } from '@/components/page-back';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, PageGutter, Spacing } from '@/constants/theme';
+import { usePageColumn } from '@/hooks/use-page-column';
 
 type InfoSection = {
   title: string;
@@ -45,7 +46,7 @@ const SECTIONS: InfoSection[] = [
   {
     title: 'Tekoälyavustaja',
     body:
-      'Avustaja näkee omista tiedoistasi vain sen, minkä se itse pyytää - ja vain sinun omasi, täsmälleen samalla tietokantatason rajauksella kuin missä tahansa muuallakin sovelluksessa (jaetun luokan tapauksessa näkyvyys ulottuu tasan niin pitkälle kuin se on itsellesikin sallittua, ei pidemmälle). Avustaja ei koskaan tee muutoksia puolestasi: se voi vain ehdottaa menon lisäämistä tai budjetin asettamista, ja ehdotus tallentuu vasta kun hyväksyt sen itse - täsmälleen samaan tapaan kuin kuitin tiedot tarkistetaan ennen tallennusta. Viestisi käsittelee Anthropicin Claude-tekoälymalli; niitä ei käytetä mallin kouluttamiseen.',
+      'Assistentti näkee omista tiedoistasi vain sen, minkä se itse pyytää - ja vain sinun omasi, täsmälleen samalla tietokantatason rajauksella kuin missä tahansa muuallakin sovelluksessa (jaetun luokan tapauksessa näkyvyys ulottuu tasan niin pitkälle kuin se on itsellesikin sallittua, ei pidemmälle). Avustaja ei koskaan tee muutoksia puolestasi: se voi vain ehdottaa menon lisäämistä tai budjetin asettamista, ja ehdotus tallentuu vasta kun hyväksyt sen itse - täsmälleen samaan tapaan kuin kuitin tiedot tarkistetaan ennen tallennusta. Viestisi käsittelee Anthropicin Claude-tekoälymalli; niitä ei käytetä mallin kouluttamiseen.',
   },
   {
     title: 'Tietoliikenne',
@@ -59,17 +60,14 @@ const SECTIONS: InfoSection[] = [
 ];
 
 export default function SettingsSecurityInfoScreen() {
+  const pageColumn = usePageColumn({ includesGutter: true });
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.scroll}>
-          <Pressable onPress={() => router.back()} style={styles.closeButton} hitSlop={Spacing.two}>
-            <ThemedText type="link">Sulje</ThemedText>
-          </Pressable>
+        <ScrollView contentContainerStyle={[styles.scroll, pageColumn]}>
+          <PageBack title="Tietoturva" />
 
-          <ThemedText type="title" style={styles.title}>
-            Tietoturva
-          </ThemedText>
+          <ThemedText type="title">Tietoturva</ThemedText>
 
           {SECTIONS.map((section) => {
             // Lukitus-osio koskee vain natiivia (expo-local-authentication/
@@ -77,7 +75,7 @@ export default function SettingsSecurityInfoScreen() {
             // Lukitus-asetuskin on piilotettu webissä.
             if (section.title === 'Sovelluksen lukitus' && Platform.OS === 'web') return null;
             return (
-              <ThemedView key={section.title} type="backgroundElement" style={styles.section}>
+              <ThemedView key={section.title} type="surface" style={styles.section}>
                 <ThemedText type="smallBold">{section.title}</ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
                   {section.body}
@@ -97,24 +95,20 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
   },
   // Full width (not centered) so the ScrollView measures its web scrollbar
   // against the real viewport edge; alignSelf/maxWidth below centers its
   // contents within that full-width scroll area instead.
+  // The side padding lives inside the scroll area, so on the web its
+  // scrollbar sits at the window edge rather than a gutter's width inside it.
   scroll: {
     gap: Spacing.three,
     paddingBottom: Spacing.six,
     alignSelf: 'center',
-    maxWidth: MaxContentWidth,
+    maxWidth: MaxContentWidth + 2 * PageGutter,
     width: '100%',
-  },
-  closeButton: {
-    alignSelf: 'flex-start',
-  },
-  title: {
-    textAlign: 'center',
+    paddingHorizontal: PageGutter,
   },
   section: {
     borderRadius: Spacing.three,

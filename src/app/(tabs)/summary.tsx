@@ -7,10 +7,27 @@ import { ExpenseListItem } from '@/components/expense-list-item';
 import { SelectDropdown } from '@/components/select-dropdown';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing, TextFieldStyle, WebTabBarClearance, inputColors } from '@/constants/theme';
+import { Icon } from '@/components/icon';
+import { IconButton } from '@/components/icon-button';
+import {
+  PageGutter,
+  PageMaxWidth,
+  Spacing,
+  TabularNumbers,
+  TextFieldStyle,
+  inputColors,
+} from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useWideLayout } from '@/hooks/use-wide-layout';
 import { useAuth } from '@/hooks/use-auth';
-import { budgetPeriodKindFor, fetchBudgets, findBudget, type Budget } from '@/lib/budgets';
+import {
+  budgetPeriodKindFor,
+  budgetProgressTone,
+  fetchBudgets,
+  findBudget,
+  type Budget,
+  type BudgetProgressTone,
+} from '@/lib/budgets';
 import {
   decorateWithOwnerNames,
   fetchCategories,
@@ -53,8 +70,15 @@ const PERIOD_LABELS: Record<PeriodKind, string> = {
 // date filtering entirely rather than reading these bounds.
 const ALL_TIME_RANGE: DateRange = { startIso: '0001-01-01', endIso: '9999-12-31' };
 
+const BUDGET_TONE_COLOR: Record<BudgetProgressTone, 'primary' | 'warning' | 'danger'> = {
+  normal: 'primary',
+  warning: 'warning',
+  over: 'danger',
+};
+
 export default function SummaryScreen() {
   const theme = useTheme();
+  const wide = useWideLayout();
   const { session } = useAuth();
 
   const [categories, setCategories] = useState<Category[]>([]);
@@ -205,15 +229,22 @@ export default function SummaryScreen() {
     : 'Kaikki';
   const backScopeId = parentScopeId(categories, scopeCategoryId);
   const backLabel = backScopeId
-    ? `← Takaisin: ${displayCategories.find((category) => category.id === backScopeId)?.name ?? ''}`
-    : '← Takaisin: Kaikki';
+    ? `Takaisin: ${displayCategories.find((category) => category.id === backScopeId)?.name ?? ''}`
+    : 'Takaisin: Kaikki';
 
   // Budgets are either a flat monthly amount or a single all-time lump sum
   // (e.g. for a project like a renovation whose spend is lumpy by design) -
   // only these two periods have a matching budget comparison.
   const budgetPeriodKind = budgetPeriodKindFor(periodKind);
   const budget = budgetPeriodKind ? findBudget(budgets, scopeCategoryId, budgetPeriodKind) : null;
+  // The previous/next arrows only show for week, month and year.
+  function stepPeriod(direction: 1 | -1) {
+    if (periodKind === 'custom' || periodKind === 'allTime') return;
+    setReferenceDate((current) => shiftReferenceDate(periodKind, current, direction));
+  }
+
   const budgetSpentPercentage = budget ? (total / budget.amount) * 100 : null;
+  const budgetBarColor = theme[BUDGET_TONE_COLOR[budgetProgressTone(budgetSpentPercentage ?? 0)]];
   const budgetElapsedPercentage =
     range && budgetPeriodKind === 'month' ? elapsedPercentage(range) : null;
 
@@ -237,79 +268,72 @@ export default function SummaryScreen() {
       <SafeAreaView style={styles.safeArea}>
         <ScrollView contentContainerStyle={styles.scroll}>
           <View style={styles.headerRow}>
-            <View style={styles.headerSpacer} />
             <ThemedText type="title" style={styles.title}>
               Koosteet
             </ThemedText>
-            {range && !isLoading && scopedExpenses.length > 0 ? (
-              <Pressable
-                onPress={handleExportCsv}
-                disabled={isExporting}
-                hitSlop={Spacing.two}
-                accessibilityLabel="Vie CSV"
-                style={({ pressed }) => [styles.exportIconButton, pressed && styles.pressed]}>
-                {isExporting ? (
-                  <ActivityIndicator size="small" />
-                ) : (
-                  <ThemedText type="title" style={styles.exportIcon}>
-                    ↓
-                  </ThemedText>
-                )}
-              </Pressable>
-            ) : (
-              <View style={styles.headerSpacer} />
-            )}
+            {range &&
+              !isLoading &&
+              scopedExpenses.length > 0 &&
+              (isExporting ? (
+                <ActivityIndicator style={styles.exportSpinner} />
+              ) : (
+                <IconButton
+                  icon="download"
+                  onPress={handleExportCsv}
+                  accessibilityLabel="Vie CSV"
+                />
+              ))}
           </View>
 
-          <SelectDropdown
-            options={(Object.keys(PERIOD_LABELS) as PeriodKind[]).map((kind) => ({
-              value: kind,
-              label: PERIOD_LABELS[kind],
-            }))}
-            selectedValue={periodKind}
-            onSelect={(value) => selectPeriodKind(value as PeriodKind)}
-          />
+          <View style={wide ? styles.periodControlsWide : styles.periodControls}>
+            <SelectDropdown
+              options={(Object.keys(PERIOD_LABELS) as PeriodKind[]).map((kind) => ({
+                value: kind,
+                label: PERIOD_LABELS[kind],
+              }))}
+              selectedValue={periodKind}
+              onSelect={(value) => selectPeriodKind(value as PeriodKind)}
+            />
 
-          {periodKind === 'allTime' ? (
-            <View style={styles.periodNavRow}>
-              <ThemedText type="smallBold">Koko aika</ThemedText>
-            </View>
-          ) : periodKind !== 'custom' ? (
-            <View style={styles.periodNavRow}>
-              <Pressable
-                onPress={() => setReferenceDate((current) => shiftReferenceDate(periodKind, current, -1))}
-                hitSlop={Spacing.two}
-                accessibilityLabel="Edellinen ajanjakso">
-                <ThemedText type="smallBold">‹</ThemedText>
-              </Pressable>
-              <ThemedText type="smallBold">
-                {range ? formatPeriodLabel(periodKind, range) : ''}
-              </ThemedText>
-              <Pressable
-                onPress={() => setReferenceDate((current) => shiftReferenceDate(periodKind, current, 1))}
-                hitSlop={Spacing.two}
-                accessibilityLabel="Seuraava ajanjakso">
-                <ThemedText type="smallBold">›</ThemedText>
-              </Pressable>
-            </View>
-          ) : (
-            <View style={styles.customRangeRow}>
-              <TextInput
-                style={[TextFieldStyle, inputColors(theme), styles.customDateInput]}
-                placeholder="Alku pp.kk.vvvv"
-                placeholderTextColor="#8A8A8E"
-                value={customStartText}
-                onChangeText={setCustomStartText}
-              />
-              <TextInput
-                style={[TextFieldStyle, inputColors(theme), styles.customDateInput]}
-                placeholder="Loppu pp.kk.vvvv"
-                placeholderTextColor="#8A8A8E"
-                value={customEndText}
-                onChangeText={setCustomEndText}
-              />
-            </View>
-          )}
+            {periodKind === 'allTime' ? (
+              <View style={styles.periodNavRow}>
+                <ThemedText type="smallBold">Koko aika</ThemedText>
+              </View>
+            ) : periodKind !== 'custom' ? (
+              <View style={styles.periodNavRow}>
+                <IconButton
+                  icon="chevronLeft"
+                  onPress={() => stepPeriod(-1)}
+                  accessibilityLabel="Edellinen ajanjakso"
+                />
+                <ThemedText type="smallBold">
+                  {range ? formatPeriodLabel(periodKind, range) : ''}
+                </ThemedText>
+                <IconButton
+                  icon="chevronRight"
+                  onPress={() => stepPeriod(1)}
+                  accessibilityLabel="Seuraava ajanjakso"
+                />
+              </View>
+            ) : (
+              <View style={styles.customRangeRow}>
+                <TextInput
+                  style={[TextFieldStyle, inputColors(theme), styles.customDateInput]}
+                  placeholder="Alku pp.kk.vvvv"
+                  placeholderTextColor={theme.textTertiary}
+                  value={customStartText}
+                  onChangeText={setCustomStartText}
+                />
+                <TextInput
+                  style={[TextFieldStyle, inputColors(theme), styles.customDateInput]}
+                  placeholder="Loppu pp.kk.vvvv"
+                  placeholderTextColor={theme.textTertiary}
+                  value={customEndText}
+                  onChangeText={setCustomEndText}
+                />
+              </View>
+            )}
+          </View>
 
           {!range && (
             <ThemedText type="small" style={styles.centerText}>
@@ -324,146 +348,185 @@ export default function SummaryScreen() {
           )}
 
           {range && !isLoading && (
-            <>
-              {scopeCategoryId && (
-                <Pressable onPress={() => setScopeCategoryId(backScopeId)}>
-                  <ThemedText type="linkPrimary">{backLabel}</ThemedText>
-                </Pressable>
-              )}
+            <View style={wide ? styles.columns : styles.stack}>
+              <View style={[styles.stack, wide && styles.column]}>
+                {scopeCategoryId && (
+                  <Pressable
+                    onPress={() => setScopeCategoryId(backScopeId)}
+                    accessibilityRole="link"
+                    style={styles.backLink}>
+                    <Icon name="arrowBack" size={18} color="primary" />
+                    <ThemedText type="linkPrimary">{backLabel}</ThemedText>
+                  </Pressable>
+                )}
 
-              <ThemedView type="backgroundElement" style={styles.totalCard}>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {scopeName}
-                </ThemedText>
-                <ThemedText type="subtitle" style={styles.totalAmount}>
-                  {formatAmount(total)}
-                </ThemedText>
-                {comparisonPercentage !== null && (
+                <ThemedView type="surface" style={styles.totalCard}>
                   <ThemedText type="small" themeColor="textSecondary">
-                    {comparisonPercentage >= 0 ? '+' : ''}
-                    {comparisonPercentage.toFixed(1)} % edelliseen jaksoon verrattuna
+                    {scopeName}
+                  </ThemedText>
+                  <ThemedText type="subtitle" style={[styles.totalAmount, TabularNumbers]}>
+                    {formatAmount(total)}
+                  </ThemedText>
+                  {comparisonPercentage !== null && (
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {comparisonPercentage >= 0 ? '+' : ''}
+                      {comparisonPercentage.toFixed(1)} % edelliseen jaksoon verrattuna
+                    </ThemedText>
+                  )}
+                  {averagePerDay !== null && total > 0 && (
+                    <ThemedText type="small" themeColor="textSecondary">
+                      Keskimäärin {formatAmount(averagePerDay)} / päivä
+                    </ThemedText>
+                  )}
+                </ThemedView>
+
+                {budgetPeriodKind && (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() =>
+                      router.push({
+                        pathname: '/budgets',
+                        params: { categoryId: scopeCategoryId ?? '', periodKind: budgetPeriodKind },
+                      })
+                    }>
+                    {({ pressed }) => (
+                      <ThemedView
+                        type="surface"
+                        style={[styles.budgetCard, pressed && styles.breakdownCardPressed]}>
+                        <View style={styles.breakdownHeaderRow}>
+                          <ThemedText type="smallBold">Budjetti - {scopeName}</ThemedText>
+                          <Icon name="chevronRight" color="textSecondary" />
+                        </View>
+
+                        {budget ? (
+                          <>
+                            <View
+                              style={[
+                                styles.breakdownBarTrack,
+                                { backgroundColor: theme.backgroundElement },
+                              ]}>
+                              <View
+                                style={[
+                                  styles.breakdownBarFill,
+                                  {
+                                    width: `${Math.min(budgetSpentPercentage ?? 0, 100)}%`,
+                                    backgroundColor: budgetBarColor,
+                                  },
+                                ]}
+                              />
+                            </View>
+                            <ThemedText
+                              type="small"
+                              themeColor="textSecondary"
+                              style={TabularNumbers}>
+                              {formatAmount(total)} / {formatAmount(budget.amount)} (
+                              {(budgetSpentPercentage ?? 0).toFixed(0)} % käytetty)
+                              {budgetElapsedPercentage !== null &&
+                                ` - kuukaudesta kulunut ${budgetElapsedPercentage.toFixed(0)} %`}
+                            </ThemedText>
+                          </>
+                        ) : (
+                          <ThemedText type="small" themeColor="textSecondary">
+                            Ei budjettia
+                          </ThemedText>
+                        )}
+                      </ThemedView>
+                    )}
+                  </Pressable>
+                )}
+
+                {total === 0 && (
+                  <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>
+                    Ei menoja tällä ajalla.
                   </ThemedText>
                 )}
-                {averagePerDay !== null && total > 0 && (
-                  <ThemedText type="small" themeColor="textSecondary">
-                    Keskimäärin {formatAmount(averagePerDay)} / päivä
-                  </ThemedText>
-                )}
-              </ThemedView>
-
-              {budgetPeriodKind && (
-                <Pressable
-                  onPress={() =>
-                    router.push({
-                      pathname: '/budgets',
-                      params: { categoryId: scopeCategoryId ?? '', periodKind: budgetPeriodKind },
-                    })
-                  }>
-                  {({ pressed }) => (
-                    <ThemedView
-                      type="backgroundElement"
-                      style={[styles.budgetCard, pressed && styles.breakdownCardPressed]}>
-                      <View style={styles.breakdownHeaderRow}>
-                        <ThemedText type="smallBold">Budjetti - {scopeName}</ThemedText>
-                        <ThemedText type="small" themeColor="textSecondary">
-                          ›
-                        </ThemedText>
-                      </View>
-
-                      {budget ? (
+              </View>
+              <View style={[styles.stack, wide && styles.column]}>
+                {breakdown.length > 0 && (
+                  <View style={styles.section}>
+                    <ThemedText type="smallBold">Luokat</ThemedText>
+                    {breakdown.map((row) => {
+                      // A row with the current scope's own id (the "Ei alaluokkaa"
+                      // row for expenses booked directly on the parent) isn't a
+                      // distinct category to drill into; every other row is.
+                      const rowCanDrill = row.id !== scopeCategoryId;
+                      const content = (
                         <>
-                          <View style={styles.breakdownBarTrack}>
+                          <View style={styles.breakdownHeaderRow}>
+                            <View style={styles.breakdownNameRow}>
+                              <ThemedText type="small">{row.name}</ThemedText>
+                              {rowCanDrill && (
+                                <Icon name="chevronRight" color="textSecondary" />
+                              )}
+                            </View>
+                            <ThemedText type="small" style={TabularNumbers}>
+                              {formatAmount(row.amount)} ({row.percentage.toFixed(0)} %)
+                            </ThemedText>
+                          </View>
+                          <View
+                            style={[
+                              styles.breakdownBarTrack,
+                              { backgroundColor: theme.backgroundElement },
+                            ]}>
                             <View
                               style={[
                                 styles.breakdownBarFill,
-                                { width: `${Math.min(budgetSpentPercentage ?? 0, 100)}%` },
-                                (budgetSpentPercentage ?? 0) > 100 && styles.budgetBarOverBudget,
+                                { backgroundColor: theme.primary },
+                                { width: `${row.percentage}%` },
                               ]}
                             />
                           </View>
-                          <ThemedText type="small" themeColor="textSecondary">
-                            {formatAmount(total)} / {formatAmount(budget.amount)} (
-                            {(budgetSpentPercentage ?? 0).toFixed(0)} % käytetty)
-                            {budgetElapsedPercentage !== null &&
-                              ` - kuukaudesta kulunut ${budgetElapsedPercentage.toFixed(0)} %`}
-                          </ThemedText>
                         </>
+                      );
+                      return rowCanDrill ? (
+                        <Pressable
+                          accessibilityRole="button"
+                          key={row.id}
+                          onPress={() => setScopeCategoryId(row.id)}>
+                          {({ pressed }) => (
+                            <ThemedView
+                              type="surface"
+                              style={[
+                                styles.breakdownCard,
+                                pressed && styles.breakdownCardPressed,
+                              ]}>
+                              {content}
+                            </ThemedView>
+                          )}
+                        </Pressable>
                       ) : (
-                        <ThemedText type="small" themeColor="textSecondary">
-                          Ei budjettia
-                        </ThemedText>
-                      )}
-                    </ThemedView>
-                  )}
-                </Pressable>
-              )}
-
-              {total === 0 && (
-                <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>
-                  Ei menoja tällä ajalla.
-                </ThemedText>
-              )}
-
-              {breakdown.length > 0 && (
-                <View style={styles.section}>
-                  <ThemedText type="smallBold">Luokat</ThemedText>
-                  {breakdown.map((row) => {
-                    // A row with the current scope's own id (the "Ei alaluokkaa"
-                    // row for expenses booked directly on the parent) isn't a
-                    // distinct category to drill into; every other row is.
-                    const rowCanDrill = row.id !== scopeCategoryId;
-                    const content = (
-                      <>
-                        <View style={styles.breakdownHeaderRow}>
-                          <View style={styles.breakdownNameRow}>
-                            <ThemedText type="small">{row.name}</ThemedText>
-                            {rowCanDrill && (
-                              <ThemedText type="small" themeColor="textSecondary">
-                                ›
-                              </ThemedText>
-                            )}
-                          </View>
-                          <ThemedText type="small">
-                            {formatAmount(row.amount)} ({row.percentage.toFixed(0)} %)
-                          </ThemedText>
+                        <View key={row.id} style={styles.breakdownRow}>
+                          {content}
                         </View>
-                        <View style={styles.breakdownBarTrack}>
-                          <View style={[styles.breakdownBarFill, { width: `${row.percentage}%` }]} />
-                        </View>
-                      </>
-                    );
-                    return rowCanDrill ? (
-                      <Pressable key={row.id} onPress={() => setScopeCategoryId(row.id)}>
-                        {({ pressed }) => (
-                          <ThemedView
-                            type="backgroundElement"
-                            style={[styles.breakdownCard, pressed && styles.breakdownCardPressed]}>
-                            {content}
-                          </ThemedView>
-                        )}
-                      </Pressable>
-                    ) : (
-                      <View key={row.id} style={styles.breakdownRow}>
-                        {content}
-                      </View>
-                    );
-                  })}
-                </View>
-              )}
+                      );
+                    })}
+                  </View>
+                )}
 
-              {topExpenses.length > 0 && (
-                <View style={styles.section}>
-                  <ThemedText type="smallBold">Suurimmat menot</ThemedText>
-                  {topExpenses.map((expense) => (
-                    <Pressable
-                      key={expense.id}
-                      onPress={() => router.push({ pathname: '/', params: { editId: expense.id } })}>
-                      <ExpenseListItem expense={expense} />
-                    </Pressable>
-                  ))}
-                </View>
-              )}
-            </>
+                {topExpenses.length > 0 && (
+                  <View style={styles.section}>
+                    <ThemedText type="smallBold">Suurimmat menot</ThemedText>
+                    <View>
+                      {topExpenses.map((expense, index) => (
+                        <Pressable
+                          key={expense.id}
+                          accessibilityRole="button"
+                          onPress={() =>
+                            router.push({ pathname: '/', params: { editId: expense.id } })
+                          }>
+                          <ExpenseListItem
+                            expense={expense}
+                            isFirst={index === 0}
+                            isLast={index === topExpenses.length - 1}
+                            compact
+                          />
+                        </Pressable>
+                      ))}
+                    </View>
+                  </View>
+                )}
+              </View>
+            </View>
           )}
 
           {range && isLoading && <ActivityIndicator />}
@@ -474,50 +537,70 @@ export default function SummaryScreen() {
 }
 
 const styles = StyleSheet.create({
+  // Wide web layout: totals and budget on the left, the category breakdown
+  // and biggest expenses on the right.
+  columns: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.four,
+  },
+  column: {
+    flex: 1,
+    minWidth: 0,
+  },
+  stack: {
+    gap: Spacing.three,
+  },
   container: {
     flex: 1,
   },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
   },
   // Full width (not centered) so the ScrollView measures its web scrollbar
   // against the real viewport edge; alignSelf/maxWidth below centers its
   // contents within that full-width scroll area instead.
+  // The side padding lives inside the scroll area, so on the web its
+  // scrollbar sits at the window edge rather than a gutter's width inside it.
   scroll: {
     gap: Spacing.three,
     paddingBottom: Spacing.six,
     alignSelf: 'center',
-    maxWidth: MaxContentWidth,
+    maxWidth: PageMaxWidth + 2 * PageGutter,
     width: '100%',
+    paddingHorizontal: PageGutter,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: WebTabBarClearance,
-  },
-  headerSpacer: {
-    width: 32,
   },
   title: {
     flex: 1,
-    textAlign: 'center',
   },
-  exportIconButton: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  exportIcon: {
-    fontSize: 20,
+  exportSpinner: {
+    width: 44,
+    height: 44,
   },
   centerText: {
     textAlign: 'center',
   },
-  pressed: {
-    opacity: 0.7,
+  backLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    alignSelf: 'flex-start',
+  },
+  periodControls: {
+    gap: Spacing.three,
+  },
+  // Wide web: the period picker and the previous/next stepper side by side,
+  // in a measure that keeps the arrows near their label.
+  periodControlsWide: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.four,
+    maxWidth: 640,
   },
   periodNavRow: {
     flexDirection: 'row',
@@ -540,6 +623,8 @@ const styles = StyleSheet.create({
   },
   totalAmount: {
     textAlign: 'center',
+    fontSize: 36,
+    lineHeight: 42,
   },
   section: {
     gap: Spacing.two,
@@ -567,20 +652,15 @@ const styles = StyleSheet.create({
   breakdownBarTrack: {
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#8A8A8E33',
     overflow: 'hidden',
   },
   breakdownBarFill: {
     height: '100%',
     borderRadius: 3,
-    backgroundColor: '#208AEF',
   },
   budgetCard: {
     borderRadius: Spacing.three,
     padding: Spacing.three,
     gap: Spacing.two,
-  },
-  budgetBarOverBudget: {
-    backgroundColor: '#D64545',
   },
 });

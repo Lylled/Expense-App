@@ -7,7 +7,7 @@ export function AuthTextField(props: TextInputProps) {
   const theme = useTheme();
   return (
     <TextInput
-      placeholderTextColor="#8A8A8E"
+      placeholderTextColor={theme.textTertiary}
       {...props}
       style={[TextFieldStyle, inputColors(theme), props.style]}
     />

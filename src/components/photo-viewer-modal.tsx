@@ -11,7 +11,11 @@ export type PhotoViewerModalProps = {
 export function PhotoViewerModal({ uri, onClose }: PhotoViewerModalProps) {
   return (
     <Modal visible={uri !== null} animationType="fade" transparent onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Sulje"
+        style={styles.backdrop}
+        onPress={onClose}>
         {uri && <Image source={{ uri }} style={styles.image} contentFit="contain" />}
       </Pressable>
     </Modal>

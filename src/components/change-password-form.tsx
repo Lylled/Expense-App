@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput } from 'react-native';
+import { TextInput } from 'react-native';
 
+import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
+import { TextFieldStyle, inputColors } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { checkPasswordBreached } from '@/lib/password-breach';
@@ -74,7 +75,7 @@ export function ChangePasswordForm() {
       <TextInput
         style={[TextFieldStyle, inputColors(theme)]}
         placeholder="Nykyinen salasana"
-        placeholderTextColor="#8A8A8E"
+        placeholderTextColor={theme.textTertiary}
         secureTextEntry
         value={currentPassword}
         onChangeText={setCurrentPassword}
@@ -83,7 +84,7 @@ export function ChangePasswordForm() {
       <TextInput
         style={[TextFieldStyle, inputColors(theme)]}
         placeholder="Uusi salasana"
-        placeholderTextColor="#8A8A8E"
+        placeholderTextColor={theme.textTertiary}
         secureTextEntry
         value={newPassword}
         onChangeText={setNewPassword}
@@ -92,28 +93,21 @@ export function ChangePasswordForm() {
       <TextInput
         style={[TextFieldStyle, inputColors(theme)]}
         placeholder="Vahvista uusi salasana"
-        placeholderTextColor="#8A8A8E"
+        placeholderTextColor={theme.textTertiary}
         secureTextEntry
         value={confirmPassword}
         onChangeText={setConfirmPassword}
         onSubmitEditing={() => !isChangingPassword && handleChangePassword()}
       />
       {message !== '' && <ThemedText type="small">{message}</ThemedText>}
-      <Pressable
-        style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
+      <Button
+        label="Vaihda salasana"
+        variant="secondary"
+        size="compact"
         onPress={handleChangePassword}
-        disabled={isChangingPassword}>
-        <ThemedText type="smallBold">{isChangingPassword ? 'Vaihdetaan…' : 'Vaihda salasana'}</ThemedText>
-      </Pressable>
+        loading={isChangingPassword}
+      />
     </>
   );
 }
 
-const styles = StyleSheet.create({
-  button: {
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
-    alignItems: 'center',
-  },
-});

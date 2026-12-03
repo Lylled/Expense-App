@@ -1,16 +1,26 @@
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/button';
 import { flattenCategories } from '@/components/category-dropdown.shared';
 import { CategorySearchPicker } from '@/components/category-search-picker';
 import { ChipSelect } from '@/components/chip-select';
+import { PageBack } from '@/components/page-back';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
+import { IconButton } from '@/components/icon-button';
+import {
+  MaxContentWidth,
+  PageGutter,
+  Spacing,
+  TextFieldStyle,
+  inputColors,
+} from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
+import { usePageColumn } from '@/hooks/use-page-column';
 import { alert } from '@/lib/alert';
 import {
   BUDGET_PERIOD_KINDS,
@@ -42,6 +52,7 @@ const PERIOD_KIND_LABELS: Record<BudgetPeriodKind, string> = {
 const HOUSEHOLD_SENTINEL = '__household__';
 
 export default function BudgetsScreen() {
+  const pageColumn = usePageColumn({ includesGutter: true });
   const theme = useTheme();
   const { session } = useAuth();
   const params = useLocalSearchParams<{ categoryId?: string; periodKind?: string }>();
@@ -211,16 +222,12 @@ export default function BudgetsScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.scroll}>
-          <Pressable onPress={() => router.back()} style={styles.closeButton} hitSlop={Spacing.two}>
-            <ThemedText type="link">Sulje</ThemedText>
-          </Pressable>
+        <ScrollView contentContainerStyle={[styles.scroll, pageColumn]}>
+          <PageBack title="Budjetit" />
 
-          <ThemedText type="title" style={styles.title}>
-            Budjetit
-          </ThemedText>
+          <ThemedText type="title">Budjetit</ThemedText>
 
-          <ThemedView type="backgroundElement" style={styles.form}>
+          <ThemedView type="surface" style={styles.form}>
             <ThemedText type="smallBold">{editingId ? 'Muokkaa budjettia' : 'Uusi budjetti'}</ThemedText>
 
             <CategorySearchPicker
@@ -239,7 +246,7 @@ export default function BudgetsScreen() {
             <TextInput
               style={[TextFieldStyle, inputColors(theme)]}
               placeholder="Summa (€)"
-              placeholderTextColor="#8A8A8E"
+              placeholderTextColor={theme.textTertiary}
               keyboardType="decimal-pad"
               value={formAmountText}
               onChangeText={setFormAmountText}
@@ -249,13 +256,14 @@ export default function BudgetsScreen() {
             {formMessage !== '' && <ThemedText type="small">{formMessage}</ThemedText>}
 
             <View style={styles.formActions}>
-              <Pressable style={styles.saveButton} onPress={handleSubmit} disabled={isSaving}>
-                <ThemedText type="smallBold" style={styles.saveButtonText}>
-                  {isSaving ? 'Tallennetaan…' : editingId ? 'Tallenna muutokset' : 'Lisää budjetti'}
-                </ThemedText>
-              </Pressable>
+              <Button
+                label={editingId ? 'Tallenna muutokset' : 'Lisää budjetti'}
+                style={styles.flexButton}
+                onPress={handleSubmit}
+                loading={isSaving}
+              />
               {editingId && (
-                <Pressable onPress={resetForm}>
+                <Pressable accessibilityRole="button" onPress={resetForm}>
                   <ThemedText type="small">Peruuta muokkaus</ThemedText>
                 </Pressable>
               )}
@@ -278,8 +286,11 @@ export default function BudgetsScreen() {
               budgets.map((budget) => (
                 <ThemedView
                   key={budget.id}
-                  type="backgroundElement"
-                  style={[styles.budgetRow, editingId === budget.id && { backgroundColor: theme.backgroundSelected }]}>
+                  type="surface"
+                  style={[
+                    styles.budgetRow,
+                    editingId === budget.id && { backgroundColor: theme.backgroundSelected },
+                  ]}>
                   <View style={styles.budgetRowInfo}>
                     <ThemedText type="smallBold">{categoryLabel(budget.category_id)}</ThemedText>
                     <ThemedText type="small" themeColor="textSecondary">
@@ -287,20 +298,16 @@ export default function BudgetsScreen() {
                     </ThemedText>
                   </View>
                   <View style={styles.budgetRowActions}>
-                    <Pressable
+                    <IconButton
+                      icon="edit"
                       onPress={() => startEditingBudget(budget)}
-                      hitSlop={Spacing.two}
-                      accessibilityLabel={`Muokkaa budjettia: ${categoryLabel(budget.category_id)}`}>
-                      <ThemedText type="small">✎</ThemedText>
-                    </Pressable>
-                    <Pressable
+                      accessibilityLabel={`Muokkaa budjettia: ${categoryLabel(budget.category_id)}`}
+                    />
+                    <IconButton
+                      icon="delete"
                       onPress={() => confirmDelete(budget)}
-                      hitSlop={Spacing.two}
-                      accessibilityLabel={`Poista budjetti: ${categoryLabel(budget.category_id)}`}>
-                      <ThemedText type="small" themeColor="textSecondary">
-                        ✕
-                      </ThemedText>
-                    </Pressable>
+                      accessibilityLabel={`Poista budjetti: ${categoryLabel(budget.category_id)}`}
+                    />
                   </View>
                 </ThemedView>
               ))
@@ -313,29 +320,28 @@ export default function BudgetsScreen() {
 }
 
 const styles = StyleSheet.create({
+  flexButton: {
+    flex: 1,
+  },
   container: {
     flex: 1,
   },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
   },
   // Full width (not centered) so the ScrollView measures its web scrollbar
   // against the real viewport edge; alignSelf/maxWidth below centers its
   // contents within that full-width scroll area instead.
+  // The side padding lives inside the scroll area, so on the web its
+  // scrollbar sits at the window edge rather than a gutter's width inside it.
   scroll: {
     gap: Spacing.three,
     paddingBottom: Spacing.six,
     alignSelf: 'center',
-    maxWidth: MaxContentWidth,
+    maxWidth: MaxContentWidth + 2 * PageGutter,
     width: '100%',
-  },
-  closeButton: {
-    alignSelf: 'flex-start',
-  },
-  title: {
-    textAlign: 'center',
+    paddingHorizontal: PageGutter,
   },
   centerText: {
     textAlign: 'center',
@@ -349,16 +355,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
-  },
-  saveButton: {
-    flex: 1,
-    backgroundColor: '#208AEF',
-    paddingVertical: Spacing.three,
-    borderRadius: Spacing.five,
-    alignItems: 'center',
-  },
-  saveButtonText: {
-    color: '#ffffff',
   },
   section: {
     gap: Spacing.two,

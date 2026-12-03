@@ -46,7 +46,7 @@ export function AppLockGate({ children }: PropsWithChildren) {
 
   const tryBiometricUnlock = useCallback(async () => {
     if (await shouldOfferBiometrics()) {
-      const success = await authenticateWithBiometrics('Avaa Kuittikamu');
+      const success = await authenticateWithBiometrics('Avaa Menoluotsi');
       if (success) setMode('unlocked');
     }
   }, []);

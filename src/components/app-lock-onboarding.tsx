@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/button';
 import { PinSetupForm } from '@/components/pin-setup-form';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
 import {
   canUseBiometrics,
   markAppLockOnboardingSeen,
@@ -21,7 +21,6 @@ type AppLockOnboardingProps = {
 };
 
 export function AppLockOnboarding({ onDone }: AppLockOnboardingProps) {
-  const theme = useTheme();
   const [step, setStep] = useState<Step>('choice');
   const [hasBiometrics, setHasBiometrics] = useState(false);
   const [useBiometrics, setUseBiometrics] = useState(false);
@@ -64,18 +63,18 @@ export function AppLockOnboarding({ onDone }: AppLockOnboardingProps) {
             </ThemedText>
 
             {hasBiometrics && (
-              <Pressable
-                style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
-                onPress={() => chooseSetup(true)}>
-                <ThemedText type="smallBold">Käytä biometrista tunnistautumista</ThemedText>
-              </Pressable>
+              <Button
+                label="Käytä biometrista tunnistautumista"
+                variant="secondary"
+                onPress={() => chooseSetup(true)}
+              />
             )}
-            <Pressable
-              style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
-              onPress={() => chooseSetup(false)}>
-              <ThemedText type="smallBold">Käytä vain PIN-koodia</ThemedText>
-            </Pressable>
-            <Pressable onPress={handleDecline} hitSlop={Spacing.two}>
+            <Button
+              label="Käytä vain PIN-koodia"
+              variant="secondary"
+              onPress={() => chooseSetup(false)}
+            />
+            <Pressable accessibilityRole="button" onPress={handleDecline} hitSlop={Spacing.two}>
               <ThemedText type="small" style={styles.centerText}>
                 Ei nyt
               </ThemedText>
@@ -119,11 +118,5 @@ const styles = StyleSheet.create({
   heading: {
     fontSize: 26,
     lineHeight: 32,
-  },
-  button: {
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.three,
-    borderRadius: Spacing.five,
-    alignItems: 'center',
   },
 });

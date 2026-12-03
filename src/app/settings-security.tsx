@@ -1,14 +1,22 @@
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/button';
 import { ChangePasswordForm } from '@/components/change-password-form';
 import { PinSetupForm } from '@/components/pin-setup-form';
+import { PageBack } from '@/components/page-back';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
+import {
+  MaxContentWidth,
+  PageGutter,
+  Spacing,
+  TextFieldStyle,
+  inputColors,
+} from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { usePageColumn } from '@/hooks/use-page-column';
 import {
   authenticateWithBiometrics,
   canUseBiometrics,
@@ -43,6 +51,7 @@ function pendingActionPrompt(action: PendingAction, biometricsEnabled: boolean):
 const IS_WEB = Platform.OS === 'web';
 
 export default function SettingsSecurityScreen() {
+  const pageColumn = usePageColumn({ includesGutter: true });
   const theme = useTheme();
   const [status, setStatus] = useState<Status>('loading');
   const [hasBiometrics, setHasBiometrics] = useState(false);
@@ -126,86 +135,87 @@ export default function SettingsSecurityScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.scroll}>
-          <Pressable onPress={() => router.back()} style={styles.closeButton} hitSlop={Spacing.two}>
-            <ThemedText type="link">Sulje</ThemedText>
-          </Pressable>
+        <ScrollView contentContainerStyle={[styles.scroll, pageColumn]}>
+          <PageBack title="Lukitus" />
 
-          <ThemedText type="title" style={styles.title}>
-            Lukitus
-          </ThemedText>
+          <ThemedText type="title">Lukitus</ThemedText>
 
           {!IS_WEB && status === 'loading' && <ActivityIndicator />}
 
           {!IS_WEB && status === 'off' && (
-            <ThemedView type="backgroundElement" style={styles.section}>
+            <ThemedView type="surface" style={styles.section}>
               <ThemedText type="small" themeColor="textSecondary">
                 Vaadi PIN-koodi (ja biometrinen tunnistautuminen jos laitteessasi on sellainen
                 käytössä) sovelluksen avaamiseen.
               </ThemedText>
-              <Pressable
-                style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
-                onPress={() => setStatus('settingUp')}>
-                <ThemedText type="smallBold">Ota lukitus käyttöön</ThemedText>
-              </Pressable>
+              <Button
+                label="Ota lukitus käyttöön"
+                variant="secondary"
+                size="compact"
+                onPress={() => setStatus('settingUp')}
+              />
             </ThemedView>
           )}
 
           {!IS_WEB && status === 'settingUp' && (
-            <ThemedView type="backgroundElement" style={styles.section}>
+            <ThemedView type="surface" style={styles.section}>
               <ThemedText type="smallBold">Aseta PIN-koodi</ThemedText>
               <PinSetupForm onSave={handleSavePin} onCancel={() => setStatus('off')} />
             </ThemedView>
           )}
 
           {!IS_WEB && status === 'on' && (
-            <ThemedView type="backgroundElement" style={styles.section}>
+            <ThemedView type="surface" style={styles.section}>
               <ThemedText type="small" themeColor="textSecondary">
                 Lukitus on käytössä.
               </ThemedText>
 
               {hasBiometrics && (
-                <Pressable
-                  style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
-                  onPress={() => requestAuthFor('toggleBiometrics')}>
-                  <ThemedText type="smallBold">
-                    Biometrinen tunnistautuminen: {biometricsEnabled ? 'Käytössä' : 'Ei käytössä'}
-                  </ThemedText>
-                </Pressable>
+                <Button
+                  label={
+                    biometricsEnabled
+                      ? 'Biometrinen tunnistautuminen: Käytössä'
+                      : 'Biometrinen tunnistautuminen: Ei käytössä'
+                  }
+                  variant="secondary"
+                  size="compact"
+                  onPress={() => requestAuthFor('toggleBiometrics')}
+                />
               )}
 
-              <Pressable
-                style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
-                onPress={() => requestAuthFor('changePin')}>
-                <ThemedText type="smallBold">Vaihda PIN-koodi</ThemedText>
-              </Pressable>
+              <Button
+                label="Vaihda PIN-koodi"
+                variant="secondary"
+                size="compact"
+                onPress={() => requestAuthFor('changePin')}
+              />
 
-              <Pressable
-                style={[styles.button, styles.destructiveButton]}
-                onPress={() => requestAuthFor('disable')}>
-                <ThemedText type="smallBold" style={styles.destructiveButtonText}>
-                  Poista lukitus käytöstä
-                </ThemedText>
-              </Pressable>
+              <Button
+                label="Poista lukitus käytöstä"
+                variant="danger"
+                size="compact"
+                onPress={() => requestAuthFor('disable')}
+              />
             </ThemedView>
           )}
 
           {!IS_WEB && status === 'authenticating' && pendingAction && (
-            <ThemedView type="backgroundElement" style={styles.section}>
+            <ThemedView type="surface" style={styles.section}>
               <ThemedText type="smallBold">
                 {pendingActionPrompt(pendingAction, biometricsEnabled)}
               </ThemedText>
               {hasBiometrics && biometricsEnabled && (
-                <Pressable
-                  style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
-                  onPress={handleAuthWithBiometrics}>
-                  <ThemedText type="smallBold">Vahvista biometrisellä tunnistautumisella</ThemedText>
-                </Pressable>
+                <Button
+                  label="Vahvista biometrisellä tunnistautumisella"
+                  variant="secondary"
+                  size="compact"
+                  onPress={handleAuthWithBiometrics}
+                />
               )}
               <TextInput
                 style={[TextFieldStyle, inputColors(theme)]}
                 placeholder="PIN-koodi"
-                placeholderTextColor="#8A8A8E"
+                placeholderTextColor={theme.textTertiary}
                 keyboardType="number-pad"
                 secureTextEntry
                 value={authPin}
@@ -215,22 +225,16 @@ export default function SettingsSecurityScreen() {
               />
               {authError !== '' && <ThemedText type="small">{authError}</ThemedText>}
               <View style={styles.formActions}>
-                <Pressable
-                  style={[
-                    styles.button,
-                    pendingAction === 'disable'
-                      ? styles.destructiveButton
-                      : { backgroundColor: theme.backgroundSelected },
-                  ]}
+                <Button
+                  label="Vahvista"
+                  variant={pendingAction === 'disable' ? 'danger' : 'primary'}
+                  size="compact"
                   onPress={handleAuthWithPin}
-                  disabled={isVerifying || !authPin}>
-                  <ThemedText
-                    type="smallBold"
-                    style={pendingAction === 'disable' ? styles.destructiveButtonText : undefined}>
-                    {isVerifying ? 'Tarkistetaan…' : 'Vahvista'}
-                  </ThemedText>
-                </Pressable>
+                  disabled={!authPin}
+                  loading={isVerifying}
+                />
                 <Pressable
+                  accessibilityRole="button"
                   onPress={() => {
                     setStatus('on');
                     setPendingAction(null);
@@ -242,14 +246,14 @@ export default function SettingsSecurityScreen() {
           )}
 
           {!IS_WEB && status === 'changingPin' && (
-            <ThemedView type="backgroundElement" style={styles.section}>
+            <ThemedView type="surface" style={styles.section}>
               <ThemedText type="smallBold">Aseta uusi PIN-koodi</ThemedText>
               <PinSetupForm onSave={handleChangePin} onCancel={() => setStatus('on')} saveLabel="Vaihda" />
             </ThemedView>
           )}
 
           {(IS_WEB || status === 'off' || status === 'on') && (
-            <ThemedView type="backgroundElement" style={styles.section}>
+            <ThemedView type="surface" style={styles.section}>
               <ThemedText type="smallBold">Vaihda salasana</ThemedText>
               <ChangePasswordForm />
             </ThemedView>
@@ -266,41 +270,25 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
   },
   // Full width (not centered) so the ScrollView measures its web scrollbar
   // against the real viewport edge; alignSelf/maxWidth below centers its
   // contents within that full-width scroll area instead.
+  // The side padding lives inside the scroll area, so on the web its
+  // scrollbar sits at the window edge rather than a gutter's width inside it.
   scroll: {
     gap: Spacing.three,
     paddingBottom: Spacing.six,
     alignSelf: 'center',
-    maxWidth: MaxContentWidth,
+    maxWidth: MaxContentWidth + 2 * PageGutter,
     width: '100%',
-  },
-  closeButton: {
-    alignSelf: 'flex-start',
-  },
-  title: {
-    textAlign: 'center',
+    paddingHorizontal: PageGutter,
   },
   section: {
     borderRadius: Spacing.three,
     padding: Spacing.three,
     gap: Spacing.two,
-  },
-  button: {
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
-    alignItems: 'center',
-  },
-  destructiveButton: {
-    backgroundColor: '#D64545',
-  },
-  destructiveButtonText: {
-    color: '#ffffff',
   },
   formActions: {
     flexDirection: 'row',

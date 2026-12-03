@@ -73,6 +73,18 @@ export function listReceiptPhotos(): SavedReceiptPhoto[] {
     .sort((a, b) => (b.lastModified ?? 0) - (a.lastModified ?? 0));
 }
 
+/** Whether a linked receipt photo can actually be opened on this device. A
+ * photo saved on another phone (an expense in a shared category) or under the
+ * app's old package name (before the Menoluotsi rename) has a URI that points
+ * nowhere here. */
+export function receiptPhotoExists(uri: string): boolean {
+  try {
+    return new File(uri).exists;
+  } catch {
+    return false;
+  }
+}
+
 export function deleteReceiptPhoto(uri: string): void {
   new File(uri).delete();
 }

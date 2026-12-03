@@ -2,11 +2,13 @@ import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing, WebTabBarClearance } from '@/constants/theme';
+import { Icon } from '@/components/icon';
+import { MaxContentWidth, PageGutter, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
-import { useTheme } from '@/hooks/use-theme';
+import { usePageColumn } from '@/hooks/use-page-column';
 
 type SettingsPathname =
   | '/settings-profile'
@@ -30,45 +32,43 @@ const SETTINGS_LINKS: { pathname: SettingsPathname; label: string }[] = [
 ];
 
 export default function SettingsScreen() {
-  const theme = useTheme();
+  const pageColumn = usePageColumn({ includesGutter: true });
   const { session, signOut } = useAuth();
 
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.scroll}>
-          <ThemedText type="title" style={styles.title}>
-            Asetukset
-          </ThemedText>
+        <ScrollView contentContainerStyle={[styles.scroll, pageColumn]}>
+          <ThemedText type="title">Asetukset</ThemedText>
 
-          <ThemedView type="backgroundElement" style={styles.section}>
+          <ThemedView type="surface" style={styles.section}>
             <ThemedText type="smallBold">Tili</ThemedText>
             {session?.user.email && (
               <ThemedText type="small" themeColor="textSecondary">
                 {session.user.email}
               </ThemedText>
             )}
-            <Pressable
-              style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
-              onPress={() => signOut()}>
-              <ThemedText type="smallBold">Kirjaudu ulos</ThemedText>
-            </Pressable>
+            <Button
+              label="Kirjaudu ulos"
+              variant="secondary"
+              size="compact"
+              onPress={() => signOut()}
+            />
           </ThemedView>
 
           <View style={styles.linkList}>
             {SETTINGS_LINKS.map((link) => (
               <Pressable
+                accessibilityRole="button"
                 key={link.pathname}
                 onPress={() => router.push(link.pathname)}
                 style={({ pressed }) => [
                   styles.linkRowWrapper,
                   pressed && styles.linkRowWrapperPressed,
                 ]}>
-                <ThemedView type="backgroundElement" style={styles.linkRow}>
+                <ThemedView type="surface" style={styles.linkRow}>
                   <ThemedText type="small">{link.label}</ThemedText>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    ›
-                  </ThemedText>
+                  <Icon name="chevronRight" color="textSecondary" />
                 </ThemedView>
               </Pressable>
             ))}
@@ -85,33 +85,25 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
   },
   // Full width (not centered) so the ScrollView measures its web scrollbar
   // against the real viewport edge; alignSelf/maxWidth below centers its
   // contents within that full-width scroll area instead.
+  // The side padding lives inside the scroll area, so on the web its
+  // scrollbar sits at the window edge rather than a gutter's width inside it.
   scroll: {
     gap: Spacing.three,
     paddingBottom: Spacing.six,
     alignSelf: 'center',
-    maxWidth: MaxContentWidth,
+    maxWidth: MaxContentWidth + 2 * PageGutter,
     width: '100%',
-  },
-  title: {
-    textAlign: 'center',
-    marginTop: WebTabBarClearance,
+    paddingHorizontal: PageGutter,
   },
   section: {
     borderRadius: Spacing.three,
     padding: Spacing.three,
     gap: Spacing.two,
-  },
-  button: {
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
-    alignItems: 'center',
   },
   linkList: {
     gap: Spacing.two,

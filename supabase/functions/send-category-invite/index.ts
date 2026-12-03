@@ -111,9 +111,9 @@ Deno.serve(async (req) => {
 
   const html = recipientHasAccount
     ? `<p>${inviterLine} on kutsunut sinut liittymään luokkaan "${categoryLabel}".</p>
-       <p><a href="kuittisovellus:///categories">Klikkaa tästä</a> avataksesi Kuittikamun ja hyväksyäksesi kutsun tai hylätäksesi sen Luokat-välilehdeltä.</p>`
-    : `<p>${inviterLine} on kutsunut sinut liittymään luokkaan "${categoryLabel}" Kuittikamu-sovelluksessa.</p>
-       <p>Sinulla ei vielä ole tiliä. Jos sovellus on jo asennettuna, <a href="kuittisovellus:///register?email=${encodeURIComponent(invite.invited_email)}">klikkaa tästä</a> luodaksesi tilin osoitteella ${escapeHtml(invite.invited_email)} - kutsu odottaa sinua Luokat-välilehdellä heti kun olet kirjautunut.</p>`;
+       <p><a href="menoluotsi:///categories">Klikkaa tästä</a> avataksesi Menoluotsin ja hyväksyäksesi kutsun tai hylätäksesi sen Luokat-välilehdeltä.</p>`
+    : `<p>${inviterLine} on kutsunut sinut liittymään luokkaan "${categoryLabel}" Menoluotsi-sovelluksessa.</p>
+       <p>Sinulla ei vielä ole tiliä. Jos sovellus on jo asennettuna, <a href="menoluotsi:///register?email=${encodeURIComponent(invite.invited_email)}">klikkaa tästä</a> luodaksesi tilin osoitteella ${escapeHtml(invite.invited_email)} - kutsu odottaa sinua Luokat-välilehdellä heti kun olet kirjautunut.</p>`;
 
   const sendResult = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -122,7 +122,7 @@ Deno.serve(async (req) => {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      from: 'Kuittikamu <onboarding@resend.dev>',
+      from: 'Menoluotsi <onboarding@resend.dev>',
       to: [invite.invited_email],
       subject,
       html,

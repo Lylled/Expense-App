@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { BottomTabInset, PageGutter, PageMaxWidth, Spacing } from '@/constants/theme';
 
 // Shared between the Menot tab and the category-expenses screen.
 export const expenseListStyles = StyleSheet.create({
@@ -9,7 +9,6 @@ export const expenseListStyles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
     gap: Spacing.three,
   },
@@ -21,37 +20,18 @@ export const expenseListStyles = StyleSheet.create({
   header: {
     gap: Spacing.three,
     alignSelf: 'center',
-    maxWidth: MaxContentWidth,
+    maxWidth: PageMaxWidth + 2 * PageGutter,
     width: '100%',
-  },
-  title: {
-    textAlign: 'center',
+    paddingHorizontal: PageGutter,
   },
   centerText: {
     textAlign: 'center',
   },
   listContent: {
-    gap: Spacing.two,
     paddingBottom: BottomTabInset + Spacing.three,
     alignSelf: 'center',
-    maxWidth: MaxContentWidth,
+    maxWidth: PageMaxWidth + 2 * PageGutter,
     width: '100%',
-  },
-  expenseCard: {
-    borderRadius: Spacing.three,
-    padding: Spacing.three,
-    gap: Spacing.one,
-  },
-  expenseRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  expenseHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  expenseHeaderName: {
-    flexShrink: 1,
+    paddingHorizontal: PageGutter,
   },
 });

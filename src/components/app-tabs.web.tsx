@@ -1,106 +1,31 @@
-import {
-  Tabs,
-  TabList,
-  TabTrigger,
-  TabSlot,
-  TabTriggerSlotProps,
-  TabListProps,
-} from 'expo-router/ui';
-import { Pressable, ScrollView, View, StyleSheet } from 'react-native';
+import { TabList, TabSlot, TabTrigger, Tabs } from 'expo-router/ui';
+import { StyleSheet } from 'react-native';
 
-import { ThemedText } from './themed-text';
-import { ThemedView } from './themed-view';
-
-import { MaxContentWidth, Spacing } from '@/constants/theme';
-
+// Web tabs: routing only. The visible navigation is SiteHeader, rendered by
+// the root layout above every signed-in page (see site-header.web.tsx), so
+// the TabList here stays hidden - it exists because expo-router/ui reads
+// the tab set from its triggers. The tab set itself must match app-tabs.tsx
+// and SITE_SECTIONS in src/lib/site-sections.ts - see CLAUDE.md.
 export default function AppTabs() {
   return (
-    <Tabs>
-      <TabSlot style={{ height: '100%' }} />
-      <TabList asChild>
-        <CustomTabList>
-          <TabTrigger name="index" href="/" asChild>
-            <TabButton>Menot</TabButton>
-          </TabTrigger>
-          <TabTrigger name="categories" href="/categories" asChild>
-            <TabButton>Luokat</TabButton>
-          </TabTrigger>
-          <TabTrigger name="summary" href="/summary" asChild>
-            <TabButton>Koosteet</TabButton>
-          </TabTrigger>
-          <TabTrigger name="chat" href="/chat" asChild>
-            <TabButton>Avustaja</TabButton>
-          </TabTrigger>
-          <TabTrigger name="settings" href="/settings" asChild>
-            <TabButton>Asetukset</TabButton>
-          </TabTrigger>
-        </CustomTabList>
+    <Tabs style={styles.root}>
+      <TabList style={styles.hidden}>
+        <TabTrigger name="index" href="/" />
+        <TabTrigger name="categories" href="/categories" />
+        <TabTrigger name="summary" href="/summary" />
+        <TabTrigger name="chat" href="/chat" />
+        <TabTrigger name="settings" href="/settings" />
       </TabList>
+      <TabSlot style={styles.root} />
     </Tabs>
   );
 }
 
-function TabButton({ children, isFocused, ...props }: TabTriggerSlotProps) {
-  return (
-    <Pressable {...props} style={({ pressed }) => pressed && styles.pressed}>
-      <ThemedView
-        type={isFocused ? 'backgroundSelected' : 'backgroundElement'}
-        style={styles.tabButtonView}>
-        <ThemedText type="small" themeColor={isFocused ? 'text' : 'textSecondary'}>
-          {children}
-        </ThemedText>
-      </ThemedView>
-    </Pressable>
-  );
-}
-
-function CustomTabList(props: TabListProps) {
-  return (
-    <View {...props} style={styles.tabListContainer}>
-      <ThemedView type="backgroundElement" style={styles.innerContainer}>
-        {/* A ScrollView rather than a plain row: on a narrow screen the full
-            tab row doesn't fit, and without this it overflowed the page
-            itself instead of just this pill. */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}>
-          {props.children}
-        </ScrollView>
-      </ThemedView>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  tabListContainer: {
-    position: 'absolute',
-    width: '100%',
-    padding: Spacing.three,
-    justifyContent: 'center',
-    alignItems: 'center',
-    flexDirection: 'row',
+  root: {
+    flex: 1,
   },
-  innerContainer: {
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.five,
-    borderRadius: Spacing.five,
-    flexGrow: 1,
-    flexShrink: 1,
-    maxWidth: MaxContentWidth,
-  },
-  scrollContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    flexGrow: 1,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  tabButtonView: {
-    paddingVertical: Spacing.one,
-    paddingHorizontal: Spacing.three,
-    borderRadius: Spacing.three,
+  hidden: {
+    display: 'none',
   },
 });

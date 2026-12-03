@@ -13,20 +13,24 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/button';
 import { CategoryActionMenu } from '@/components/category-action-menu';
 import { DatePickerModal } from '@/components/date-picker-modal';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Icon } from '@/components/icon';
+import { IconButton } from '@/components/icon-button';
 import {
   BottomTabInset,
-  MaxContentWidth,
+  PageGutter,
+  PageMaxWidth,
   Spacing,
   TextFieldStyle,
-  WebTabBarClearance,
   inputColors,
 } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
+import { useWideLayout } from '@/hooks/use-wide-layout';
 import { alert } from '@/lib/alert';
 import {
   fetchInvitesForCategory,
@@ -77,19 +81,15 @@ function InlineCategoryForm({
       <TextInput
         style={[TextFieldStyle, inputColors(theme), styles.input]}
         placeholder={placeholder}
-        placeholderTextColor="#8A8A8E"
+        placeholderTextColor={theme.textTertiary}
         value={value}
         onChangeText={onChangeText}
         onSubmitEditing={onSubmit}
         autoFocus={autoFocus}
       />
-      <Pressable style={styles.addButton} onPress={onSubmit}>
-        <ThemedText type="smallBold" style={styles.addButtonText}>
-          {submitLabel}
-        </ThemedText>
-      </Pressable>
+      <Button label={submitLabel} size="compact" onPress={onSubmit} />
       {onCancel && (
-        <Pressable onPress={onCancel}>
+        <Pressable accessibilityRole="button" onPress={onCancel}>
           <ThemedText type="small">Peruuta</ThemedText>
         </Pressable>
       )}
@@ -167,6 +167,7 @@ function CategoryRow({
   return (
     <View style={[styles.categoryRow, isSubcategory && styles.subcategoryRow]}>
       <Pressable
+        accessibilityRole="button"
         style={styles.categoryRowName}
         onPress={() =>
           router.push({
@@ -174,14 +175,14 @@ function CategoryRow({
             params: { categoryId: category.id, categoryName: category.name },
           })
         }>
-        <ThemedText type={isSubcategory ? 'small' : 'smallBold'}>
-          {isShared && (
-            <ThemedText accessibilityLabel="Jaettu luokka" style={styles.sharedBadge}>
-              👥{' '}
-            </ThemedText>
-          )}
-          {category.name}
-        </ThemedText>
+        <View style={styles.nameRow}>
+          {isShared && <Icon name="group" size={16} color="textSecondary" />}
+          <ThemedText
+            type={isSubcategory ? 'small' : 'smallBold'}
+            accessibilityLabel={isShared ? `${category.name}, jaettu luokka` : undefined}>
+            {category.name}
+          </ThemedText>
+        </View>
         {sharedWithNames && sharedWithNames.length > 0 && (
           <ThemedText type="small" themeColor="textSecondary">
             Jaettu: {formatSharedWith(sharedWithNames)}
@@ -191,9 +192,11 @@ function CategoryRow({
       {isOwner && (
         <>
           {onShare && (
-            <Pressable onPress={onShare} hitSlop={Spacing.two} accessibilityLabel="Jaa luokka">
-              <ThemedText type="smallBold">👥+</ThemedText>
-            </Pressable>
+            <IconButton
+              icon="personAdd"
+              onPress={onShare}
+              accessibilityLabel={`Jaa luokka: ${category.name}`}
+            />
           )}
           <CategoryActionMenu
             label={category.name}
@@ -210,6 +213,7 @@ function CategoryRow({
 export default function CategoriesScreen() {
   const { session } = useAuth();
   const theme = useTheme();
+  const wide = useWideLayout();
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -507,26 +511,6 @@ export default function CategoriesScreen() {
     refreshShareModal();
   }
 
-  function confirmSendInvite() {
-    if (!shareCategory) return;
-    const childNames = groupedAll.find((c) => c.id === shareCategory.id)?.children ?? [];
-    if (childNames.length === 0) {
-      sendInvite();
-      return;
-    }
-
-    alert(
-      'Tämä jakaa myös alaluokat',
-      `Luokan "${shareCategory.name}" jakaminen jakaa myös sen alaluokat: ${childNames
-        .map((child) => child.name)
-        .join(', ')}. Jatketaanko?`,
-      [
-        { text: 'Peruuta', style: 'cancel' },
-        { text: 'Jatka', onPress: sendInvite },
-      ]
-    );
-  }
-
   function confirmRevokeInvite(inviteId: string, email: string) {
     alert('Poista kutsu', `Poistetaanko kutsu osoitteelle ${email}?`, [
       { text: 'Peruuta', style: 'cancel' },
@@ -596,9 +580,7 @@ export default function CategoriesScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.header}>
-          <ThemedText type="title" style={styles.title}>
-            Luokat
-          </ThemedText>
+          <ThemedText type="title">Luokat</ThemedText>
 
           {pendingInvitesForMe.map((invite) => (
             <ThemedView key={invite.id} type="backgroundSelected" style={styles.inviteBanner}>
@@ -607,10 +589,14 @@ export default function CategoriesScreen() {
                 {pendingInviteCategoryNames.get(invite.category_id) ?? '…'}&quot;.
               </ThemedText>
               <View style={styles.inviteBannerActions}>
-                <Pressable onPress={() => respondToPendingInvite(invite.id, true)}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => respondToPendingInvite(invite.id, true)}>
                   <ThemedText type="linkPrimary">Hyväksy</ThemedText>
                 </Pressable>
-                <Pressable onPress={() => respondToPendingInvite(invite.id, false)}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => respondToPendingInvite(invite.id, false)}>
                   <ThemedText type="small">Hylkää</ThemedText>
                 </Pressable>
               </View>
@@ -635,6 +621,11 @@ export default function CategoriesScreen() {
           <ActivityIndicator />
         ) : (
           <FlatList
+            // numColumns can't change on a mounted list, so the key remounts
+            // it when the layout switches between one and two columns.
+            key={wide ? 'grid' : 'list'}
+            numColumns={wide ? 2 : 1}
+            columnWrapperStyle={wide ? styles.gridRow : undefined}
             data={grouped}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.listContent}
@@ -648,7 +639,7 @@ export default function CategoriesScreen() {
               const isShared = sharedCategoryIds.has(item.id);
 
               return (
-                <ThemedView type="backgroundElement" style={styles.categoryCard}>
+                <ThemedView type="surface" style={[styles.categoryCard, wide && styles.gridCell]}>
                   <CategoryRow
                     category={item}
                     isSubcategory={false}
@@ -694,8 +685,12 @@ export default function CategoriesScreen() {
                         autoFocus
                       />
                     ) : (
-                      <Pressable onPress={() => setSubcategoryParentId(item.id)}>
-                        <ThemedText type="linkPrimary">+ Lisää alaluokka</ThemedText>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => setSubcategoryParentId(item.id)}
+                        style={styles.addSubcategory}>
+                        <Icon name="add" size={18} color="primary" />
+                        <ThemedText type="linkPrimary">Lisää alaluokka</ThemedText>
                       </Pressable>
                     ))}
                 </ThemedView>
@@ -704,15 +699,20 @@ export default function CategoriesScreen() {
             ListFooterComponent={
               archivedCategories.length > 0 ? (
                 <View style={styles.archivedSection}>
-                  <Pressable onPress={() => setShowArchived((current) => !current)}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: showArchived }}
+                    onPress={() => setShowArchived((current) => !current)}
+                    style={styles.nameRow}>
+                    <Icon name={showArchived ? 'chevronDown' : 'chevronRight'} size={18} color="primary" />
                     <ThemedText type="linkPrimary">
-                      {showArchived ? '▾' : '▸'} Arkistoidut luokat ({archivedCategories.length})
+                      Arkistoidut luokat ({archivedCategories.length})
                     </ThemedText>
                   </Pressable>
 
                   {showArchived &&
                     archivedCategories.map((category) => (
-                      <ThemedView key={category.id} type="backgroundElement" style={styles.categoryCard}>
+                      <ThemedView key={category.id} type="surface" style={styles.categoryCard}>
                         <View style={styles.categoryRow}>
                           <View style={styles.categoryRowName}>
                             <ThemedText type="smallBold">
@@ -724,7 +724,9 @@ export default function CategoriesScreen() {
                                 : 'Arkistoitu kokonaan'}
                             </ThemedText>
                           </View>
-                          <Pressable onPress={() => confirmUnarchive(category)}>
+                          <Pressable
+                            accessibilityRole="button"
+                            onPress={() => confirmUnarchive(category)}>
                             <ThemedText type="linkPrimary">Palauta</ThemedText>
                           </Pressable>
                         </View>
@@ -745,8 +747,11 @@ export default function CategoriesScreen() {
         <KeyboardAvoidingView
           style={styles.shareKeyboardAvoiding}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-          <Pressable style={styles.shareBackdrop} onPress={closeShareModal} />
-          <ThemedView type="backgroundElement" style={styles.shareSheet}>
+          <Pressable
+            accessibilityRole="button"
+            style={styles.shareBackdrop}
+            onPress={closeShareModal}/>
+          <ThemedView type="surface" style={styles.shareSheet}>
             <ThemedText type="smallBold">Jaa luokka &quot;{shareCategory?.name}&quot;</ThemedText>
 
             {shareCategory &&
@@ -771,7 +776,7 @@ export default function CategoriesScreen() {
                 </ThemedText>
               }
               renderItem={({ item: invite }) => (
-                <View style={styles.shareInviteRow}>
+                <View style={[styles.shareInviteRow, { borderBottomColor: theme.border }]}>
                   <View style={styles.shareInviteInfo}>
                     <ThemedText type="small">{invite.invited_email}</ThemedText>
                     <ThemedText type="small" themeColor="textSecondary">
@@ -782,7 +787,9 @@ export default function CategoriesScreen() {
                           : 'Odottaa vastausta'}
                     </ThemedText>
                   </View>
-                  <Pressable onPress={() => confirmRevokeInvite(invite.id, invite.invited_email)}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => confirmRevokeInvite(invite.id, invite.invited_email)}>
                     <ThemedText type="small">Poista</ThemedText>
                   </Pressable>
                 </View>
@@ -793,23 +800,22 @@ export default function CategoriesScreen() {
               <TextInput
                 style={[TextFieldStyle, inputColors(theme), styles.input]}
                 placeholder="Sähköposti"
-                placeholderTextColor="#8A8A8E"
+                placeholderTextColor={theme.textTertiary}
                 autoCapitalize="none"
                 keyboardType="email-address"
                 value={shareEmail}
                 onChangeText={setShareEmail}
-                onSubmitEditing={confirmSendInvite}
+                onSubmitEditing={sendInvite}
               />
-              <Pressable style={styles.addButton} onPress={confirmSendInvite}>
-                <ThemedText type="smallBold" style={styles.addButtonText}>
-                  Kutsu
-                </ThemedText>
-              </Pressable>
+              <Button label="Kutsu" size="compact" onPress={sendInvite} />
             </View>
 
             {shareMessage !== '' && <ThemedText type="small">{shareMessage}</ThemedText>}
 
-            <Pressable onPress={closeShareModal} style={styles.closeButton}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={closeShareModal}
+              style={styles.closeButton}>
               <ThemedText type="smallBold">Sulje</ThemedText>
             </Pressable>
           </ThemedView>
@@ -821,11 +827,17 @@ export default function CategoriesScreen() {
         animationType="slide"
         transparent
         onRequestClose={closeArchiveModal}>
-        <Pressable style={styles.shareBackdrop} onPress={closeArchiveModal} />
-        <ThemedView type="backgroundElement" style={styles.shareSheet}>
+        <Pressable
+          accessibilityRole="button"
+          style={styles.shareBackdrop}
+          onPress={closeArchiveModal}/>
+        <ThemedView type="surface" style={styles.shareSheet}>
           <ThemedText type="smallBold">Arkistoi luokka &quot;{archiveCategoryTarget?.name}&quot;</ThemedText>
 
-          <Pressable onPress={() => handleArchive(null)} style={styles.archiveOption}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => handleArchive(null)}
+            style={styles.archiveOption}>
             <ThemedText type="smallBold">Koko historia</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               Luokka ja sen aiemmatkin menot katoavat kokonaan näkyvistä.
@@ -838,21 +850,24 @@ export default function CategoriesScreen() {
               Luokka ja sen menot näkyvät yhä Koosteissa ennen tätä päivää, mutta ei enää sen jälkeen
               eikä uusille menoille.
             </ThemedText>
-            <Pressable onPress={() => setIsArchiveDatePickerOpen(true)}>
+            <Pressable accessibilityRole="button" onPress={() => setIsArchiveDatePickerOpen(true)}>
               <View style={[TextFieldStyle, inputColors(theme)]}>
                 <ThemedText type="small">{isoDateToFinnish(archiveFromDate)}</ThemedText>
               </View>
             </Pressable>
-            <Pressable style={styles.addButton} onPress={() => handleArchive(archiveFromDate)}>
-              <ThemedText type="smallBold" style={styles.addButtonText}>
-                Arkistoi tästä päivästä alkaen
-              </ThemedText>
-            </Pressable>
+            <Button
+              label="Arkistoi tästä päivästä alkaen"
+              size="compact"
+              onPress={() => handleArchive(archiveFromDate)}
+            />
           </View>
 
           {archiveMessage !== '' && <ThemedText type="small">{archiveMessage}</ThemedText>}
 
-          <Pressable onPress={closeArchiveModal} style={styles.closeButton}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={closeArchiveModal}
+            style={styles.closeButton}>
             <ThemedText type="smallBold">Peruuta</ThemedText>
           </Pressable>
         </ThemedView>
@@ -874,7 +889,6 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
     gap: Spacing.three,
   },
@@ -883,12 +897,9 @@ const styles = StyleSheet.create({
   header: {
     gap: Spacing.three,
     alignSelf: 'center',
-    maxWidth: MaxContentWidth,
+    maxWidth: PageMaxWidth + 2 * PageGutter,
     width: '100%',
-  },
-  title: {
-    textAlign: 'center',
-    marginTop: WebTabBarClearance,
+    paddingHorizontal: PageGutter,
   },
   centerText: {
     textAlign: 'center',
@@ -901,16 +912,6 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
   },
-  addButton: {
-    backgroundColor: '#208AEF',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    justifyContent: 'center',
-    borderRadius: Spacing.two,
-  },
-  addButtonText: {
-    color: '#ffffff',
-  },
   // Full width (not centered) so the FlatList measures its web scrollbar
   // against the real viewport edge; alignSelf/maxWidth below centers the
   // rendered rows within that full-width scroll area instead.
@@ -918,13 +919,23 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     paddingBottom: BottomTabInset + Spacing.three,
     alignSelf: 'center',
-    maxWidth: MaxContentWidth,
+    maxWidth: PageMaxWidth + 2 * PageGutter,
     width: '100%',
+    paddingHorizontal: PageGutter,
   },
+  gridRow: {
+    gap: Spacing.three,
+    alignItems: 'flex-start',
+  },
+  gridCell: {
+    flex: 1,
+  },
+  // Rows are already 44pt tall (their "..." buttons' touch target), so the
+  // card adds no gap of its own between them.
   categoryCard: {
     borderRadius: Spacing.three,
-    padding: Spacing.three,
-    gap: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
   },
   categoryRow: {
     flexDirection: 'row',
@@ -937,8 +948,16 @@ const styles = StyleSheet.create({
   categoryRowName: {
     flex: 1,
   },
-  sharedBadge: {
-    fontSize: 14,
+  addSubcategory: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    minHeight: 44,
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
   },
   inviteBanner: {
     borderRadius: Spacing.three,
@@ -976,7 +995,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: Spacing.two,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#8A8A8E',
   },
   shareInviteInfo: {
     flex: 1,

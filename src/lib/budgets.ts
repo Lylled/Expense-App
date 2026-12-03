@@ -55,3 +55,13 @@ export async function removeBudget(
     : await deleteQuery.is('category_id', null);
   return error?.message ?? null;
 }
+
+export type BudgetProgressTone = 'normal' | 'warning' | 'over';
+
+// How a budget's progress bar should read: a warning from 90 % spent, and
+// "over" once spending passes the budget.
+export function budgetProgressTone(spentPercentage: number): BudgetProgressTone {
+  if (spentPercentage > 100) return 'over';
+  if (spentPercentage >= 90) return 'warning';
+  return 'normal';
+}

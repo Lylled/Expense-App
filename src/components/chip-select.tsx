@@ -20,21 +20,25 @@ export function ChipSelect<T extends string>({ options, selectedValue, onSelect 
   const theme = useTheme();
 
   return (
-    <View style={styles.row}>
-      {options.map((option) => (
-        <Pressable
-          key={option.value}
-          onPress={() => onSelect(option.value)}
-          style={[
-            styles.chip,
-            {
-              backgroundColor:
-                option.value === selectedValue ? theme.backgroundSelected : theme.backgroundElement,
-            },
-          ]}>
-          <ThemedText type="small">{option.label}</ThemedText>
-        </Pressable>
-      ))}
+    <View style={styles.row} accessibilityRole="radiogroup">
+      {options.map((option) => {
+        const selected = option.value === selectedValue;
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole="radio"
+            accessibilityState={{ selected }}
+            onPress={() => onSelect(option.value)}
+            style={[
+              styles.chip,
+              { backgroundColor: selected ? theme.primary : theme.backgroundElement },
+            ]}>
+            <ThemedText type="small" themeColor={selected ? 'onPrimary' : 'text'}>
+              {option.label}
+            </ThemedText>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }

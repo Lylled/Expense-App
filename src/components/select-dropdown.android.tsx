@@ -5,6 +5,7 @@ import { Pressable } from 'react-native';
 import { categoryDropdownStyles as styles } from '@/components/category-dropdown.styles';
 import type { SelectDropdownProps } from '@/components/select-dropdown';
 import { ThemedText } from '@/components/themed-text';
+import { Icon } from '@/components/icon';
 import { useTheme } from '@/hooks/use-theme';
 
 // A single native anchored dropdown menu (Jetpack Compose) - safe as long as
@@ -21,12 +22,14 @@ export function SelectDropdown({ options, selectedValue, onSelect }: SelectDropd
       <DropdownMenu expanded={isOpen} onDismissRequest={() => setIsOpen(false)}>
         <DropdownMenu.Trigger>
           <Pressable
+            accessibilityRole="button"
             onPress={() => setIsOpen(true)}
-            style={[styles.trigger, { backgroundColor: theme.inputBackground }]}>
+            style={[
+              styles.trigger,
+              { backgroundColor: theme.inputBackground, borderColor: theme.border },
+            ]}>
             <ThemedText type="small">{label}</ThemedText>
-            <ThemedText type="small" style={styles.chevron}>
-              ⌄
-            </ThemedText>
+            <Icon name="chevronDown" color="textTertiary" />
           </Pressable>
         </DropdownMenu.Trigger>
         <DropdownMenu.Items>

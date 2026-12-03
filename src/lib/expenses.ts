@@ -85,3 +85,57 @@ export function parseAmountInput(value: string): number | null {
   const amount = Number(value.replace(',', '.'));
   return Number.isNaN(amount) || amount <= 0 ? null : amount;
 }
+
+// The Menot list loads its expenses a page at a time, newest first, as the
+// user scrolls - rather than the whole history up front.
+export const EXPENSE_PAGE_SIZE = 50;
+
+/** Inclusive [from, to] row range for Postgrest's .range(). */
+export function expensePageRange(offset: number, pageSize: number): [number, number] {
+  return [offset, offset + pageSize - 1];
+}
+
+/** Appends a freshly loaded page. Rows already in the list are skipped:
+ * an expense added meanwhile shifts the next page by one, which would
+ * otherwise show its last row twice. A short page means there's no more. */
+export function mergeExpensePage(
+  loaded: ExpenseWithCategory[],
+  page: ExpenseWithCategory[],
+  pageSize: number
+): { expenses: ExpenseWithCategory[]; hasMore: boolean } {
+  const loadedIds = new Set(loaded.map((expense) => expense.id));
+  return {
+    expenses: [...loaded, ...page.filter((expense) => !loadedIds.has(expense.id))],
+    hasMore: page.length === pageSize,
+  };
+}
+
+/** One page of the caller's expenses that have already happened (a
+ * recurring expense's future occurrences, materialized ahead for Koosteet,
+ * are left out), newest first. */
+export async function fetchExpensePage(
+  offset: number,
+  pageSize: number = EXPENSE_PAGE_SIZE
+): Promise<{ data: ExpenseWithCategory[]; error: string | null }> {
+  const [from, to] = expensePageRange(offset, pageSize);
+  const { data, error } = await supabase
+    .from('expenses')
+    .select('*, category:categories(name)')
+    .lte('expense_date', todayAsIsoDate())
+    .order('expense_date', { ascending: false })
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .range(from, to);
+  return { data: data ?? [], error: error?.message ?? null };
+}
+
+/** A single expense, for opening one that isn't in the loaded pages (e.g.
+ * from Koosteet's biggest expenses, which can include a future occurrence). */
+export async function fetchExpenseById(id: string): Promise<ExpenseWithCategory | null> {
+  const { data } = await supabase
+    .from('expenses')
+    .select('*, category:categories(name)')
+    .eq('id', id)
+    .maybeSingle();
+  return data;
+}

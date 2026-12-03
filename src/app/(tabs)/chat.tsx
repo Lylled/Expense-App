@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -11,21 +10,20 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/button';
 import { ActionConfirmCard } from '@/components/chat/action-confirm-card';
 import { ChartView } from '@/components/chat/chart-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import {
   MaxContentWidth,
-  PillButtonDisabledStyle,
-  PillButtonStyle,
   Spacing,
   TextFieldStyle,
-  WebTabBarClearance,
   inputColors,
 } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
+import { usePageColumn } from '@/hooks/use-page-column';
 import { setBudget } from '@/lib/budgets';
 import { categoryDisplayName, fetchCategories, foreignOwnerIds, type Category } from '@/lib/categories';
 import {
@@ -57,6 +55,7 @@ const WELCOME_MESSAGE: DisplayMessage = {
 };
 
 export default function ChatScreen() {
+  const pageColumn = usePageColumn();
   const theme = useTheme();
   const { session } = useAuth();
   const scrollRef = useRef<ScrollView>(null);
@@ -103,7 +102,7 @@ export default function ChatScreen() {
     setIsSending(false);
 
     if (error || !data) {
-      setErrorMessage(error ?? 'Avustajaan ei saatu yhteyttä.');
+      setErrorMessage(error ?? 'Assistenttiin ei saatu yhteyttä.');
       return;
     }
     setMessages((current) => [
@@ -152,11 +151,9 @@ export default function ChatScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <KeyboardAvoidingView
-          style={styles.keyboardAvoiding}
+          style={[styles.keyboardAvoiding, pageColumn]}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-          <ThemedText type="title" style={styles.title}>
-            Avustaja
-          </ThemedText>
+          <ThemedText type="title">Assistentti</ThemedText>
 
           <ScrollView
             ref={scrollRef}
@@ -164,9 +161,11 @@ export default function ChatScreen() {
             contentContainerStyle={styles.messageListContent}
             onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}>
             {messages.map((message, index) => (
-              <View key={index} style={[styles.bubbleRow, message.role === 'user' && styles.bubbleRowUser]}>
+              <View
+                key={index}
+                style={[styles.bubbleRow, message.role === 'user' && styles.bubbleRowUser]}>
                 <ThemedView
-                  type={message.role === 'user' ? 'backgroundSelected' : 'backgroundElement'}
+                  type={message.role === 'user' ? 'primarySoft' : 'surface'}
                   style={styles.bubble}>
                   <ThemedText type="small">{message.content}</ThemedText>
                 </ThemedView>
@@ -196,7 +195,7 @@ export default function ChatScreen() {
             ))}
             {isSending && (
               <View style={styles.bubbleRow}>
-                <ThemedView type="backgroundElement" style={styles.bubble}>
+                <ThemedView type="surface" style={styles.bubble}>
                   <ActivityIndicator color={theme.textSecondary} />
                 </ThemedView>
               </View>
@@ -218,14 +217,13 @@ export default function ChatScreen() {
               placeholderTextColor={theme.textSecondary}
               multiline
             />
-            <Pressable
-              style={[styles.sendButton, (!inputText.trim() || isSending) && styles.sendButtonDisabled]}
-              disabled={!inputText.trim() || isSending}
-              onPress={handleSend}>
-              <ThemedText type="smallBold" style={styles.sendButtonText}>
-                Lähetä
-              </ThemedText>
-            </Pressable>
+            <Button
+              label="Lähetä"
+              size="compact"
+              onPress={handleSend}
+              disabled={!inputText.trim() && !isSending}
+              loading={isSending}
+            />
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -245,10 +243,6 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     maxWidth: MaxContentWidth,
     width: '100%',
-  },
-  title: {
-    textAlign: 'center',
-    marginTop: WebTabBarClearance,
   },
   messageList: { flex: 1 },
   messageListContent: {
@@ -282,15 +276,5 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     maxHeight: 120,
-  },
-  sendButton: {
-    ...PillButtonStyle,
-    backgroundColor: '#208AEF',
-    paddingHorizontal: Spacing.four,
-    justifyContent: 'center',
-  },
-  sendButtonDisabled: PillButtonDisabledStyle,
-  sendButtonText: {
-    color: '#ffffff',
   },
 });

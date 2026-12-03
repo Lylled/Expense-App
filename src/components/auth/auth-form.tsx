@@ -6,7 +6,7 @@ import { Spacing } from '@/constants/theme';
 
 export function AuthForm({ children }: PropsWithChildren) {
   return (
-    <ThemedView type="backgroundElement" style={styles.form}>
+    <ThemedView type="surface" style={styles.form}>
       {children}
     </ThemedView>
   );
