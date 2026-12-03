@@ -195,6 +195,22 @@ select tests.expect_count('bob can still read his own usage, which still says 2'
 select tests.expect_denied('app users cannot probe which emails have accounts',
   $$select email_has_account('alice@example.com')$$);
 
+-- Receipt-scan cap (018), same rules as the chat cap.
+select tests.expect_count('increment_receipt_scan_usage counts the caller''s scans',
+  $$select 1 from (select increment_receipt_scan_usage(current_date) as n) x where n = 1$$, 1);
+select tests.expect_denied('bob cannot reset his scan count',
+  $$update receipt_scan_usage set scan_count = 0$$);
+select tests.expect_denied('bob cannot delete his scan usage row',
+  $$delete from receipt_scan_usage$$);
+select tests.expect_denied('bob cannot insert a scan usage row of his own',
+  $$insert into receipt_scan_usage (user_id, day, scan_count) values (tests.id('bob'), current_date + 1, 0)$$);
+reset role;
+
+select tests.login('mallory');
+set role authenticated;
+select tests.expect_count('mallory cannot see bob''s scan usage',
+  $$select 1 from receipt_scan_usage$$, 0);
+
 reset role;
 select tests.expect_count('send-category-invite''s email lookup is case-insensitive',
   $$select 1 where email_has_account('ALICE@example.com') and not email_has_account('nobody@example.com')$$, 1);

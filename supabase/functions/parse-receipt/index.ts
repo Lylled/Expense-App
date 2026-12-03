@@ -19,11 +19,16 @@
 // key shipped in the app is itself a valid JWT, so anyone holding it could
 // call this function and spend the project's Gemini quota. The handler
 // therefore resolves the caller's own session (auth.getUser) and refuses
-// anything that isn't a signed-in user.
+// anything that isn't a signed-in user. A per-user daily scan cap
+// (receipt_scan_usage, migration 018 - run it before deploying this) then
+// bounds what even a signed-in user can spend.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const GEMINI_MODEL = Deno.env.get('GEMINI_MODEL') ?? 'gemini-flash-lite-latest';
+// Far above a household's real use, low enough to cap a runaway client -
+// override with a RECEIPT_DAILY_SCAN_LIMIT secret if needed.
+const DAILY_SCAN_LIMIT = Number(Deno.env.get('RECEIPT_DAILY_SCAN_LIMIT') ?? '50');
 
 const BASE_PROMPT = `Olet kuitintunnistusavustaja. Saat kuvan suomalaisesta kauppakuitista. Lue kuva tarkasti ja poimi siitä tiedot alla kuvatun skeeman mukaisesti.
 
@@ -198,6 +203,22 @@ Deno.serve(async (req) => {
   const validationError = validateRequestBody(body);
   if (validationError) {
     return jsonResponse({ error: validationError }, 400);
+  }
+
+  // Counted only once the request is known to be valid, so a malformed one
+  // doesn't use up the user's scans. One atomic insert-or-bump (018).
+  const { data: scansToday, error: usageError } = await userClient.rpc('increment_receipt_scan_usage', {
+    p_day: new Date().toISOString().slice(0, 10),
+  });
+  if (usageError) {
+    console.error('parse-receipt: increment_receipt_scan_usage failed', usageError);
+    return jsonResponse({ error: 'Kuitin lukeminen ei ole juuri nyt käytettävissä.' }, 500);
+  }
+  if (scansToday > DAILY_SCAN_LIMIT) {
+    return jsonResponse(
+      { error: 'Olet lukenut tänään jo niin monta kuittia kuin päivässä voi. Yritä huomenna uudelleen.' },
+      429
+    );
   }
 
   const prompt =
