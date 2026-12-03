@@ -23,7 +23,7 @@ export default function FeedbackScreen() {
             Anna palautetta
           </ThemedText>
 
-          <ThemedView type="backgroundElement" style={styles.section}>
+          <ThemedView type="surface" style={styles.section}>
             <ThemedText type="small" themeColor="textSecondary">
               Huomasitko virheen sovelluksen toiminnassa, tai keksitkö toiminnon, joka puuttuu? Ota
               yhteyttä sähköpostitse - jokainen viesti luetaan.
@@ -31,7 +31,7 @@ export default function FeedbackScreen() {
             <Pressable
               style={[styles.emailButton, { backgroundColor: theme.primary }]}
               onPress={() => Linking.openURL(`mailto:${FEEDBACK_EMAIL}`)}>
-              <ThemedText type="smallBold" style={[styles.emailButtonText, { color: theme.onPrimary }]}>
+              <ThemedText type="smallBold" themeColor="onPrimary">
                 {FEEDBACK_EMAIL}
               </ThemedText>
             </Pressable>
@@ -73,12 +73,8 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
   },
   emailButton: {
-
     paddingVertical: Spacing.two,
     borderRadius: Spacing.five,
     alignItems: 'center',
-  },
-  emailButtonText: {
-
   },
 });

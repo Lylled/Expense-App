@@ -20,7 +20,10 @@ function files(dir: string): string[] {
 }
 
 it('no longer mentions the old name in app or edge function code', () => {
-  const hits = [...files(path.join(ROOT, 'src')), ...files(path.join(ROOT, 'supabase', 'functions'))]
+  const hits = [
+    ...files(path.join(ROOT, 'src')),
+    ...files(path.join(ROOT, 'supabase', 'functions')),
+  ]
     .filter((file) => file !== __filename)
     .filter((file) => /kuittikamu|kuittisovellus/i.test(fs.readFileSync(file, 'utf8')))
     .map((file) => path.relative(ROOT, file));

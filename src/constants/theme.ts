@@ -5,9 +5,7 @@
  * foreground/background pairs at WCAG AA contrast in both schemes.
  */
 
-import '@/global.css';
-
-import { Platform, type TextStyle } from 'react-native';
+import { Platform, StyleSheet, type TextStyle } from 'react-native';
 
 export const Colors = {
   light: {
@@ -16,7 +14,7 @@ export const Colors = {
     surface: '#FFFFFF',
     backgroundElement: '#E3E9E4',
     backgroundSelected: '#D5DFD8',
-    border: '#E1E6E1',
+    border: '#D3DBD5',
     textSecondary: '#545E57',
     textTertiary: '#7A847D',
     inputBackground: '#FFFFFF',
@@ -37,7 +35,7 @@ export const Colors = {
     surface: '#171C19',
     backgroundElement: '#232A26',
     backgroundSelected: '#2D3530',
-    border: '#222925',
+    border: '#2C342F',
     textSecondary: '#97A29B',
     textTertiary: '#7E8982',
     inputBackground: '#2D3530',
@@ -54,11 +52,12 @@ export const Colors = {
   },
 } as const;
 
-// Series colors for the assistant's charts: spruce, sage, amber, slate blue,
-// clay, plum - muted to match the palette, each readable on `surface`.
+// Series colors for the assistant's charts: primary (spruce, the same as
+// Koosteet's bars), then sage, amber, slate blue, clay, plum - muted to match
+// the palette, each readable on `surface`.
 export const ChartPalette = {
-  light: ['#1F4D3F', '#5E8C74', '#A8781F', '#4A6A8F', '#A65D45', '#7A5A7E'],
-  dark: ['#86BFA4', '#5FA383', '#D9B36E', '#8FAACB', '#D08A72', '#B394B6'],
+  light: [Colors.light.primary, '#5E8C74', '#A8781F', '#4A6A8F', '#A65D45', '#7A5A7E'],
+  dark: [Colors.dark.primary, '#5FA383', '#D9B36E', '#8FAACB', '#D08A72', '#B394B6'],
 } as const;
 
 // Fixed brand colors that don't follow the color scheme (app icon, splash).
@@ -71,36 +70,18 @@ export const Brand = {
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 export type ThemeColors = { [K in ThemeColor]: string };
 
-// backgroundColor/color for a plain text input, following the color scheme
-// (dark theme gets a gray field instead of a plain white one). Combine with
-// TextFieldStyle for the rest of the input's layout.
+// Background, text and outline colors for a plain text input, following the
+// color scheme. Combine with TextFieldStyle for the rest of the input's
+// layout.
 export function inputColors(theme: ThemeColors) {
-  return { backgroundColor: theme.inputBackground, color: theme.text };
+  return { backgroundColor: theme.inputBackground, color: theme.text, borderColor: theme.border };
 }
 
-export const Fonts = Platform.select({
-  ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
-    sans: 'system-ui',
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
-    serif: 'ui-serif',
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
-    rounded: 'ui-rounded',
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
-    mono: 'ui-monospace',
-  },
-  default: {
-    sans: 'normal',
-    serif: 'serif',
-    rounded: 'normal',
-    mono: 'monospace',
-  },
-  web: {
-    sans: 'var(--font-display)',
-    serif: 'var(--font-serif)',
-    rounded: 'var(--font-rounded)',
-    mono: 'var(--font-mono)',
-  },
+// Monospace font for the `code` text style.
+export const MonoFont = Platform.select({
+  ios: 'ui-monospace',
+  web: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+  default: 'monospace',
 });
 
 // Figtree, bundled in assets/fonts and registered with the expo-font config
@@ -141,11 +122,12 @@ export const AuthMaxWidth = 420;
 export const WebTabBarClearance = Platform.select({ web: 64 }) ?? 0;
 
 // Shared layout for every plain text input in the app (forms, search
-// fields). Combine with inputColors(theme) for the background/text color,
-// which follows the color scheme. Spread it and add layout props (e.g.
+// fields). Combine with inputColors(theme) for the colors, which follow the
+// color scheme. Spread it and add layout props (e.g.
 // flex) per call site as needed.
 export const TextFieldStyle = {
   fontFamily: FontFamily.medium,
+  borderWidth: StyleSheet.hairlineWidth,
   borderRadius: Spacing.two,
   paddingHorizontal: Spacing.three,
   paddingVertical: Spacing.two,

@@ -78,7 +78,7 @@ export function DatePickerModal({ visible, value, onSelect, onClose }: DatePicke
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} />
       <View style={styles.centerWrap}>
-        <ThemedView type="backgroundElement" style={styles.sheet}>
+        <ThemedView type="surface" style={styles.sheet}>
           <View style={styles.headerRow}>
             <Pressable onPress={() => shiftMonth(-1)} hitSlop={Spacing.two}>
               <ThemedText type="smallBold">‹</ThemedText>

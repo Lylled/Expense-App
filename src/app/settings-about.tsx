@@ -24,14 +24,14 @@ export default function SettingsAboutScreen() {
             Tietoja
           </ThemedText>
 
-          <ThemedView type="backgroundElement" style={styles.section}>
+          <ThemedView type="surface" style={styles.section}>
             <ThemedText type="smallBold">Menoluotsi</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               Versio {version}
             </ThemedText>
           </ThemedView>
 
-          <ThemedView type="backgroundElement" style={styles.section}>
+          <ThemedView type="surface" style={styles.section}>
             <ThemedText type="smallBold">Avoin lähdekoodi</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               Sovelluksen lähdekoodi on julkisesti nähtävillä GitHubissa, lisenssitietoineen.
@@ -44,7 +44,7 @@ export default function SettingsAboutScreen() {
           <Pressable
             onPress={() => router.push('/settings-security-info')}
             style={({ pressed }) => [styles.linkRowWrapper, pressed && styles.linkRowWrapperPressed]}>
-            <ThemedView type="backgroundElement" style={styles.linkRow}>
+            <ThemedView type="surface" style={styles.linkRow}>
               <ThemedText type="small">Tietoturva</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
                 ›

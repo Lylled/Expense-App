@@ -57,7 +57,7 @@ function TabButton({ children, isFocused, ...props }: TabTriggerSlotProps) {
 function CustomTabList(props: TabListProps) {
   return (
     <View {...props} style={styles.tabListContainer}>
-      <ThemedView type="backgroundElement" style={styles.innerContainer}>
+      <ThemedView type="surface" style={styles.innerContainer}>
         {/* A ScrollView rather than a plain row: on a narrow screen the full
             tab row doesn't fit, and without this it overflowed the page
             itself instead of just this pill. */}

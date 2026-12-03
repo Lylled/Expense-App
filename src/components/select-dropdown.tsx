@@ -28,7 +28,11 @@ export function SelectDropdown({ options, selectedValue, onSelect }: SelectDropd
   }
 
   return (
-    <Pressable onPress={openMenu} style={[styles.trigger, { backgroundColor: theme.inputBackground }]}>
+    <Pressable onPress={openMenu}
+      style={[
+        styles.trigger,
+        { backgroundColor: theme.inputBackground, borderColor: theme.border },
+      ]}>
       <ThemedText type="small">{label}</ThemedText>
       <ThemedText type="small" themeColor="textTertiary">
         ⌄

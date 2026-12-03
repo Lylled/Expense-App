@@ -417,7 +417,7 @@ export default function ExpensesScreen() {
       <Modal visible={isFormOpen} transparent animationType="slide" onRequestClose={closeForm}>
         <Pressable style={styles.backdrop} onPress={closeForm} />
         <View style={styles.formModalWrap}>
-          <ThemedView type="backgroundElement" style={styles.form}>
+          <ThemedView type="surface" style={styles.form}>
             <ThemedText type="smallBold" style={sharedStyles.centerText}>
               {editingId ? 'Muokkaa menoa' : 'Uusi meno'}
             </ThemedText>

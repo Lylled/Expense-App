@@ -164,9 +164,11 @@ export default function ChatScreen() {
             contentContainerStyle={styles.messageListContent}
             onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}>
             {messages.map((message, index) => (
-              <View key={index} style={[styles.bubbleRow, message.role === 'user' && styles.bubbleRowUser]}>
+              <View
+                key={index}
+                style={[styles.bubbleRow, message.role === 'user' && styles.bubbleRowUser]}>
                 <ThemedView
-                  type={message.role === 'user' ? 'backgroundSelected' : 'backgroundElement'}
+                  type={message.role === 'user' ? 'primarySoft' : 'surface'}
                   style={styles.bubble}>
                   <ThemedText type="small">{message.content}</ThemedText>
                 </ThemedView>
@@ -196,7 +198,7 @@ export default function ChatScreen() {
             ))}
             {isSending && (
               <View style={styles.bubbleRow}>
-                <ThemedView type="backgroundElement" style={styles.bubble}>
+                <ThemedView type="surface" style={styles.bubble}>
                   <ActivityIndicator color={theme.textSecondary} />
                 </ThemedView>
               </View>
@@ -219,10 +221,14 @@ export default function ChatScreen() {
               multiline
             />
             <Pressable
-              style={[[styles.sendButton, { backgroundColor: theme.primary }], (!inputText.trim() || isSending) && styles.sendButtonDisabled]}
+              style={[
+                styles.sendButton,
+                { backgroundColor: theme.primary },
+                (!inputText.trim() || isSending) && styles.sendButtonDisabled,
+              ]}
               disabled={!inputText.trim() || isSending}
               onPress={handleSend}>
-              <ThemedText type="smallBold" style={[styles.sendButtonText, { color: theme.onPrimary }]}>
+              <ThemedText type="smallBold" themeColor="onPrimary">
                 Lähetä
               </ThemedText>
             </Pressable>
@@ -289,7 +295,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sendButtonDisabled: PillButtonDisabledStyle,
-  sendButtonText: {
-
-  },
 });

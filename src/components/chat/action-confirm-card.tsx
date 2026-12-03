@@ -37,14 +37,14 @@ export function ActionConfirmCard({ description, onConfirm }: ActionConfirmCardP
 
   if (state === 'done') {
     return (
-      <ThemedView type="backgroundElement" style={styles.card}>
+      <ThemedView type="surface" style={styles.card}>
         <ThemedText type="small">✓ Vahvistettu ja tallennettu.</ThemedText>
       </ThemedView>
     );
   }
   if (state === 'dismissed') {
     return (
-      <ThemedView type="backgroundElement" style={styles.card}>
+      <ThemedView type="surface" style={styles.card}>
         <ThemedText type="small" themeColor="textSecondary">
           Ehdotus hylätty.
         </ThemedText>
@@ -53,24 +53,33 @@ export function ActionConfirmCard({ description, onConfirm }: ActionConfirmCardP
   }
 
   return (
-    <ThemedView type="backgroundElement" style={styles.card}>
+    <ThemedView type="surface" style={styles.card}>
       <ThemedText type="small">{description}</ThemedText>
       {!!errorMessage && <ThemedText type="small">{errorMessage}</ThemedText>}
       <View style={styles.buttonRow}>
         <Pressable
-          style={[styles.button, [styles.confirmButton, { backgroundColor: theme.primary }], state === 'confirming' && styles.buttonDisabled]}
+          style={[
+            styles.button,
+            { backgroundColor: theme.primary },
+            state === 'confirming' && styles.buttonDisabled,
+          ]}
           disabled={state === 'confirming'}
           onPress={handleConfirm}>
           {state === 'confirming' ? (
             <ActivityIndicator color={theme.onPrimary} />
           ) : (
-            <ThemedText type="smallBold" style={[styles.confirmButtonText, { color: theme.onPrimary }]}>
+            <ThemedText type="smallBold" themeColor="onPrimary">
               Vahvista
             </ThemedText>
           )}
         </Pressable>
         <Pressable
-          style={[styles.button, [styles.cancelButton, { borderColor: theme.textTertiary }], state === 'confirming' && styles.buttonDisabled]}
+          style={[
+            styles.button,
+            styles.cancelButton,
+            { borderColor: theme.textTertiary },
+            state === 'confirming' && styles.buttonDisabled,
+          ]}
           disabled={state === 'confirming'}
           onPress={() => setState('dismissed')}>
           <ThemedText type="smallBold">Hylkää</ThemedText>
@@ -96,12 +105,6 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
   },
   buttonDisabled: PillButtonDisabledStyle,
-  confirmButton: {
-
-  },
-  confirmButtonText: {
-
-  },
   cancelButton: {
     backgroundColor: 'transparent',
     borderWidth: 1,

@@ -41,7 +41,7 @@ export default function SettingsScreen() {
             Asetukset
           </ThemedText>
 
-          <ThemedView type="backgroundElement" style={styles.section}>
+          <ThemedView type="surface" style={styles.section}>
             <ThemedText type="smallBold">Tili</ThemedText>
             {session?.user.email && (
               <ThemedText type="small" themeColor="textSecondary">
@@ -64,7 +64,7 @@ export default function SettingsScreen() {
                   styles.linkRowWrapper,
                   pressed && styles.linkRowWrapperPressed,
                 ]}>
-                <ThemedView type="backgroundElement" style={styles.linkRow}>
+                <ThemedView type="surface" style={styles.linkRow}>
                   <ThemedText type="small">{link.label}</ThemedText>
                   <ThemedText type="small" themeColor="textSecondary">
                     ›

@@ -15,7 +15,11 @@ export function Checkbox({ checked, onToggle }: CheckboxProps) {
     <Pressable
       onPress={onToggle}
       hitSlop={Spacing.two}
-      style={[[styles.box, { borderColor: theme.textTertiary }], checked && [styles.boxChecked, { backgroundColor: theme.primary, borderColor: theme.primary }]]}>
+      style={[
+        styles.box,
+        { borderColor: theme.textTertiary },
+        checked && { backgroundColor: theme.primary, borderColor: theme.primary },
+      ]}>
       {checked && <ThemedText style={[styles.mark, { color: theme.onPrimary }]}>✓</ThemedText>}
     </Pressable>
   );
@@ -30,11 +34,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  boxChecked: {
-
-  },
   mark: {
-
     fontSize: 14,
     lineHeight: 16,
   },

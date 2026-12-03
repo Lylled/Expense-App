@@ -77,7 +77,7 @@ export default function SettingsSecurityInfoScreen() {
             // Lukitus-asetuskin on piilotettu webissä.
             if (section.title === 'Sovelluksen lukitus' && Platform.OS === 'web') return null;
             return (
-              <ThemedView key={section.title} type="backgroundElement" style={styles.section}>
+              <ThemedView key={section.title} type="surface" style={styles.section}>
                 <ThemedText type="smallBold">{section.title}</ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
                   {section.body}

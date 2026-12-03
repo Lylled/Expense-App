@@ -15,13 +15,13 @@ export function AuthButton({ label, onPress, disabled, isSubmitting }: AuthButto
   const theme = useTheme();
   return (
     <Pressable
-      style={[[styles.button, { backgroundColor: theme.primary }], disabled && styles.buttonDisabled]}
+      style={[styles.button, { backgroundColor: theme.primary }, disabled && styles.buttonDisabled]}
       onPress={onPress}
       disabled={disabled}>
       {isSubmitting ? (
         <ActivityIndicator color={theme.onPrimary} />
       ) : (
-        <ThemedText type="smallBold" style={[styles.buttonText, { color: theme.onPrimary }]}>
+        <ThemedText type="smallBold" themeColor="onPrimary">
           {label}
         </ThemedText>
       )}
@@ -34,7 +34,4 @@ const styles = StyleSheet.create({
     ...PillButtonStyle,
   },
   buttonDisabled: PillButtonDisabledStyle,
-  buttonText: {
-
-  },
 });

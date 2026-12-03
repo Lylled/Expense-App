@@ -17,7 +17,14 @@ import {
 } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/hooks/use-auth';
-import { budgetPeriodKindFor, fetchBudgets, findBudget, type Budget } from '@/lib/budgets';
+import {
+  budgetPeriodKindFor,
+  budgetProgressTone,
+  fetchBudgets,
+  findBudget,
+  type Budget,
+  type BudgetProgressTone,
+} from '@/lib/budgets';
 import {
   decorateWithOwnerNames,
   fetchCategories,
@@ -59,6 +66,12 @@ const PERIOD_LABELS: Record<PeriodKind, string> = {
 // Sentinel used only to mark "a range exists" for allTime, whose queries skip
 // date filtering entirely rather than reading these bounds.
 const ALL_TIME_RANGE: DateRange = { startIso: '0001-01-01', endIso: '9999-12-31' };
+
+const BUDGET_TONE_COLOR: Record<BudgetProgressTone, 'primary' | 'warning' | 'danger'> = {
+  normal: 'primary',
+  warning: 'warning',
+  over: 'danger',
+};
 
 export default function SummaryScreen() {
   const theme = useTheme();
@@ -221,6 +234,7 @@ export default function SummaryScreen() {
   const budgetPeriodKind = budgetPeriodKindFor(periodKind);
   const budget = budgetPeriodKind ? findBudget(budgets, scopeCategoryId, budgetPeriodKind) : null;
   const budgetSpentPercentage = budget ? (total / budget.amount) * 100 : null;
+  const budgetBarColor = theme[BUDGET_TONE_COLOR[budgetProgressTone(budgetSpentPercentage ?? 0)]];
   const budgetElapsedPercentage =
     range && budgetPeriodKind === 'month' ? elapsedPercentage(range) : null;
 
@@ -338,7 +352,7 @@ export default function SummaryScreen() {
                 </Pressable>
               )}
 
-              <ThemedView type="backgroundElement" style={styles.totalCard}>
+              <ThemedView type="surface" style={styles.totalCard}>
                 <ThemedText type="small" themeColor="textSecondary">
                   {scopeName}
                 </ThemedText>
@@ -368,7 +382,7 @@ export default function SummaryScreen() {
                   }>
                   {({ pressed }) => (
                     <ThemedView
-                      type="backgroundElement"
+                      type="surface"
                       style={[styles.budgetCard, pressed && styles.breakdownCardPressed]}>
                       <View style={styles.breakdownHeaderRow}>
                         <ThemedText type="smallBold">Budjetti - {scopeName}</ThemedText>
@@ -379,12 +393,18 @@ export default function SummaryScreen() {
 
                       {budget ? (
                         <>
-                          <View style={[styles.breakdownBarTrack, { backgroundColor: theme.backgroundElement }]}>
+                          <View
+                            style={[
+                              styles.breakdownBarTrack,
+                              { backgroundColor: theme.backgroundElement },
+                            ]}>
                             <View
                               style={[
-                                [styles.breakdownBarFill, { backgroundColor: theme.primary }],
-                                { width: `${Math.min(budgetSpentPercentage ?? 0, 100)}%` },
-                                (budgetSpentPercentage ?? 0) > 100 && [styles.budgetBarOverBudget, { backgroundColor: theme.danger }],
+                                styles.breakdownBarFill,
+                                {
+                                  width: `${Math.min(budgetSpentPercentage ?? 0, 100)}%`,
+                                  backgroundColor: budgetBarColor,
+                                },
                               ]}
                             />
                           </View>
@@ -434,8 +454,18 @@ export default function SummaryScreen() {
                             {formatAmount(row.amount)} ({row.percentage.toFixed(0)} %)
                           </ThemedText>
                         </View>
-                        <View style={[styles.breakdownBarTrack, { backgroundColor: theme.backgroundElement }]}>
-                          <View style={[[styles.breakdownBarFill, { backgroundColor: theme.primary }], { width: `${row.percentage}%` }]} />
+                        <View
+                          style={[
+                            styles.breakdownBarTrack,
+                            { backgroundColor: theme.backgroundElement },
+                          ]}>
+                          <View
+                            style={[
+                              styles.breakdownBarFill,
+                              { backgroundColor: theme.primary },
+                              { width: `${row.percentage}%` },
+                            ]}
+                          />
                         </View>
                       </>
                     );
@@ -443,7 +473,7 @@ export default function SummaryScreen() {
                       <Pressable key={row.id} onPress={() => setScopeCategoryId(row.id)}>
                         {({ pressed }) => (
                           <ThemedView
-                            type="backgroundElement"
+                            type="surface"
                             style={[styles.breakdownCard, pressed && styles.breakdownCardPressed]}>
                             {content}
                           </ThemedView>
@@ -584,8 +614,5 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.three,
     padding: Spacing.three,
     gap: Spacing.two,
-  },
-  budgetBarOverBudget: {
-
   },
 });

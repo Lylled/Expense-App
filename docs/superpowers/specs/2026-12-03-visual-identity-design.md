@@ -29,10 +29,10 @@ Light / dark. Values come from the approved mockup; the builder may nudge a valu
 | Token | Light | Dark | Use |
 |---|---|---|---|
 | `background` | `#F3F5F2` | `#0F1311` | screen background |
-| `surface` (new) | `#FFFFFF` | `#171C19` | cards, lists, sheets |
+| `surface` (new) | `#FFFFFF` | `#171C19` | cards, lists, sheets (`ThemedView type="surface"` also draws a `border` hairline) |
 | `backgroundElement` | `#E3E9E4` | `#232A26` | pills, chips, tracks, quiet fills |
 | `backgroundSelected` | `#D5DFD8` | `#2D3530` | selected pill/row |
-| `border` (new) | `#E1E6E1` | `#222925` | hairlines, card borders |
+| `border` (new) | `#D3DBD5` | `#2C342F` | hairlines, card borders |
 | `text` | `#1E2421` | `#E8ECE9` | primary text |
 | `textSecondary` | `#545E57` | `#97A29B` | secondary text |
 | `textTertiary` (new) | `#7A847D` | `#7E8982` | placeholders, disabled (replaces `#8A8A8E`) |
@@ -55,7 +55,7 @@ Brand constants (not themed): spruce `#1F4D3F` (icon/splash background), mark li
 - **Figtree** (Google Fonts, OFL), weights 400/500/600/700, bundled with the app via the `expo-font` config plugin so there is no system-font flash at startup. Verify the exact Expo 57 setup against https://docs.expo.dev/versions/v57.0.0/sdk/font/ before writing it, including how it works on web.
 - `ThemedText` types keep their names; their font family becomes Figtree with the matching weight. Headings get slight negative tracking (about -0.01em).
 - Amounts use tabular numerals (`fontVariant: ['tabular-nums']`) wherever they appear in lists, totals and summaries.
-- `global.css`: replace the unused Spline Sans reference with Figtree.
+- `global.css` (an Expo-template leftover whose only live use was the monospace stack) was removed; `MonoFont` in `theme.ts` replaces it.
 
 ## Logo and app assets
 

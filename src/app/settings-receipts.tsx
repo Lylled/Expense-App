@@ -96,7 +96,7 @@ export default function SettingsReceiptsScreen() {
           Kuittikuvat
         </ThemedText>
 
-        <ThemedView type="backgroundElement" style={styles.section}>
+        <ThemedView type="surface" style={styles.section}>
           <ThemedText type="small" themeColor="textSecondary">
             Minne kuitista otettu kuva tallennetaan kuvauksen jälkeen.
           </ThemedText>
@@ -110,7 +110,7 @@ export default function SettingsReceiptsScreen() {
           />
         </ThemedView>
 
-        <ThemedView type="backgroundElement" style={styles.section}>
+        <ThemedView type="surface" style={styles.section}>
           <ThemedText type="small" themeColor="textSecondary">
             Kuinka kauan sovelluksen muistiin tallennetut kuittikuvat säilytetään. Ei koske
             laitteen muistiin tallennettuja kuvia.
@@ -129,7 +129,7 @@ export default function SettingsReceiptsScreen() {
           säilyttämisestä - tarkista oman kirjanpitosi tai verottajan vaatimukset erikseen.
         </ThemedText>
 
-        <ThemedView type="backgroundElement" style={styles.section}>
+        <ThemedView type="surface" style={styles.section}>
           <ThemedText type="smallBold">Tallennetut kuittikuvat ({photos.length})</ThemedText>
           {photos.length === 0 ? (
             <ThemedText type="small" themeColor="textSecondary">
@@ -146,7 +146,7 @@ export default function SettingsReceiptsScreen() {
                     onPress={() => confirmDeletePhoto(photo.uri)}
                     style={[styles.photoDeleteButton, { backgroundColor: theme.danger }]}
                     hitSlop={Spacing.two}>
-                    <ThemedText type="small" style={[styles.photoDeleteText, { color: theme.onDanger }]}>
+                    <ThemedText type="small" themeColor="onDanger">
                       ✕
                     </ThemedText>
                   </Pressable>
@@ -212,8 +212,5 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  photoDeleteText: {
-
   },
 });

@@ -22,7 +22,6 @@ Tracks what's done, what's left, and why things were built the way they were. Se
 - **Issue #46** - the web build still looks like the native app (floating pill tab bar etc.); it's an open question whether it should look more like an ordinary website instead.
 - **Issue #44** - no dedicated home/dashboard screen; Menot (the expense list) is the landing tab today.
 - **Menoluotsi rename needs manual steps after merge**: in Supabase Dashboard -> Authentication -> URL Configuration add `menoluotsi://auth-callback` and `menoluotsi:///reset-password` (keep the old `kuittisovellus://` ones until every device runs the new build); redeploy `send-category-invite` and `chat-assistant`; regenerate and rebuild the native app with `npx expo prebuild --clean` then `npm run android` (a plain `npm run android` reuses an existing `android/` folder with the old package, scheme, icon and fonts) and uninstall the old `com.anonymous.kuittisovellus` app from test devices; register `menoluotsi.fi` and check trademarks (PRH, TMview) before release. Category invites emailed before the rename still link to `kuittisovellus://` and won't open the new app.
-- Card containers still use `backgroundElement`; the new `surface` token (white cards) is available but not yet applied screen by screen - screens behind login weren't visually verifiable when the palette landed.
 - No component/integration tests exist, only unit tests for pure logic in `src/lib/*`. UI changes are currently verified manually (Playwright on web, or a real device/emulator for native-only behavior).
 
 ## Known bugs

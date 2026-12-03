@@ -85,7 +85,7 @@ export default function SettingsProfileScreen() {
             Profiili
           </ThemedText>
 
-          <ThemedView type="backgroundElement" style={styles.section}>
+          <ThemedView type="surface" style={styles.section}>
             <ThemedText type="smallBold">Nimi</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               Näkyy muille, jos jaat luokkia jonkun kanssa.
@@ -100,26 +100,26 @@ export default function SettingsProfileScreen() {
             />
             {nameMessage !== '' && <ThemedText type="small">{nameMessage}</ThemedText>}
             <Pressable
-              style={[styles.button, [styles.saveButton, { backgroundColor: theme.primary }]]}
+              style={[styles.button, { backgroundColor: theme.primary }]}
               onPress={handleSaveName}
               disabled={isSavingName}>
-              <ThemedText type="smallBold" style={[styles.saveButtonText, { color: theme.onPrimary }]}>
+              <ThemedText type="smallBold" themeColor="onPrimary">
                 {isSavingName ? 'Tallennetaan…' : 'Tallenna'}
               </ThemedText>
             </Pressable>
           </ThemedView>
 
-          <ThemedView type="backgroundElement" style={styles.section}>
+          <ThemedView type="surface" style={styles.section}>
             <ThemedText type="smallBold">Poista profiili</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               Poistaa tilisi ja kaikki menosi ja kategoriasi pysyvästi.
             </ThemedText>
             {deleteMessage !== '' && <ThemedText type="small">{deleteMessage}</ThemedText>}
             <Pressable
-              style={[styles.button, [styles.destructiveButton, { backgroundColor: theme.danger }]]}
+              style={[styles.button, { backgroundColor: theme.danger }]}
               onPress={confirmDeleteAccount}
               disabled={isDeleting}>
-              <ThemedText type="smallBold" style={[styles.destructiveButtonText, { color: theme.onDanger }]}>
+              <ThemedText type="smallBold" themeColor="onDanger">
                 {isDeleting ? 'Poistetaan…' : 'Poista profiili'}
               </ThemedText>
             </Pressable>
@@ -165,17 +165,5 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
     borderRadius: Spacing.five,
     alignItems: 'center',
-  },
-  destructiveButton: {
-
-  },
-  destructiveButtonText: {
-
-  },
-  saveButton: {
-
-  },
-  saveButtonText: {
-
   },
 });

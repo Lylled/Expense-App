@@ -28,7 +28,7 @@ export default function SettingsThemeScreen() {
           Teema
         </ThemedText>
 
-        <ThemedView type="backgroundElement" style={styles.section}>
+        <ThemedView type="surface" style={styles.section}>
           <ChipSelect
             options={(Object.keys(THEME_PREFERENCE_LABELS) as ThemePreference[]).map((preferenceOption) => ({
               value: preferenceOption,

@@ -10,6 +10,9 @@ describe('contrastRatio', () => {
   });
 
   it('does not depend on argument order', () => {
-    expect(contrastRatio('#1F4D3F', '#F3F5F2')).toBeCloseTo(contrastRatio('#F3F5F2', '#1F4D3F'), 10);
+    expect(contrastRatio('#1F4D3F', '#F3F5F2')).toBeCloseTo(
+      contrastRatio('#F3F5F2', '#1F4D3F'),
+      10,
+    );
   });
 });

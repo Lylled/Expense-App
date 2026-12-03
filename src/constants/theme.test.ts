@@ -1,6 +1,6 @@
 import { contrastRatio } from '@/lib/color-contrast';
 
-import { ChartPalette, Colors } from './theme';
+import { ChartPalette, Colors, inputColors, TextFieldStyle } from './theme';
 
 // WCAG AA: 4.5:1 for body text, 3:1 for large text and UI glyphs.
 const BODY = 4.5;
@@ -44,4 +44,19 @@ describe.each(['light', 'dark'] as const)('%s palette', (scheme) => {
 
 it('defines the same tokens for light and dark', () => {
   expect(Object.keys(Colors.light).sort()).toEqual(Object.keys(Colors.dark).sort());
+});
+
+it('gives text inputs a visible outline', () => {
+  expect(TextFieldStyle.borderWidth).toBeGreaterThan(0);
+  expect(inputColors(Colors.light).borderColor).toBe(Colors.light.border);
+});
+
+// Hairlines are decorative (no WCAG minimum), but must not vanish into the
+// card they outline.
+it.each(['light', 'dark'] as const)('keeps %s hairlines visible against surface', (scheme) => {
+  expect(contrastRatio(Colors[scheme].border, Colors[scheme].surface)).toBeGreaterThanOrEqual(1.3);
+});
+
+it.each(['light', 'dark'] as const)('starts the %s chart palette with primary', (scheme) => {
+  expect(ChartPalette[scheme][0]).toBe(Colors[scheme].primary);
 });

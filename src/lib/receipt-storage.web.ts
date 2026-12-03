@@ -42,6 +42,11 @@ export function listReceiptPhotos(): SavedReceiptPhoto[] {
   return [];
 }
 
+// A photo linked on a phone lives in that phone's app storage, never here.
+export function receiptPhotoExists(_uri: string): boolean {
+  return false;
+}
+
 export function deleteReceiptPhoto(_uri: string): void {
   // Nothing to delete - see the file header comment.
 }

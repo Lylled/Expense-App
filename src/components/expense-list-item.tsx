@@ -9,6 +9,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing, TabularNumbers } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatAmount, type ExpenseWithCategory } from '@/lib/expenses';
+import { receiptPhotoExists } from '@/lib/receipt-storage';
 
 export type ExpenseListItemProps = {
   expense: ExpenseWithCategory;
@@ -25,14 +26,14 @@ export function ExpenseListItem({ expense, highlighted, actions, addedByName }: 
 
   return (
     <ThemedView
-      type="backgroundElement"
+      type="surface"
       style={[styles.expenseCard, highlighted && { backgroundColor: theme.backgroundSelected }]}>
       <View style={styles.expenseHeaderRow}>
         <ThemedText type="smallBold" style={styles.expenseHeaderName}>
           {expense.category?.name ?? '(luokka poistettu)'}
         </ThemedText>
         <View style={photoStyles.headerActions}>
-          {Boolean(expense.receipt_photo_uri) && (
+          {!!expense.receipt_photo_uri && receiptPhotoExists(expense.receipt_photo_uri) && (
             <Pressable onPress={() => setViewingUri(expense.receipt_photo_uri)} hitSlop={Spacing.two}>
               <ThemedText type="small">📷</ThemedText>
             </Pressable>

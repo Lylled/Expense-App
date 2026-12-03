@@ -21,7 +21,7 @@ export function AlertHost() {
     <Modal visible transparent animationType="fade" onRequestClose={dismissAlert}>
       <Pressable style={styles.backdrop} onPress={dismissAlert} />
       <View style={styles.centerWrapWithEvents}>
-        <ThemedView type="backgroundElement" style={styles.sheet}>
+        <ThemedView type="surface" style={styles.sheet}>
           <ThemedText type="smallBold" style={styles.centerText}>
             {state.title}
           </ThemedText>
@@ -39,7 +39,7 @@ export function AlertHost() {
                 <ThemedText
                   type="smallBold"
                   themeColor={button.style === 'cancel' ? 'textSecondary' : 'text'}
-                  style={button.style === 'destructive' && [styles.destructiveText, { color: theme.danger }]}>
+                  style={button.style === 'destructive' && { color: theme.danger }}>
                   {button.text}
                 </ThemedText>
               </Pressable>
@@ -79,8 +79,5 @@ const styles = StyleSheet.create({
   buttonRow: {
     paddingVertical: Spacing.two,
     alignItems: 'center',
-  },
-  destructiveText: {
-
   },
 });

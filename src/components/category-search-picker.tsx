@@ -139,7 +139,10 @@ export function CategorySearchPicker({
     <>
       <Pressable
         onPress={() => setIsOpen(true)}
-        style={[triggerStyles.trigger, { backgroundColor: theme.inputBackground }]}>
+        style={[
+          triggerStyles.trigger,
+          { backgroundColor: theme.inputBackground, borderColor: theme.border },
+        ]}>
         <ThemedText type="small">{label}</ThemedText>
         <ThemedText type="small" themeColor="textTertiary">
           ⌄
@@ -148,7 +151,7 @@ export function CategorySearchPicker({
 
       <Modal visible={isOpen} animationType="slide" transparent onRequestClose={handleClose}>
         <Pressable style={styles.backdrop} onPress={handleClose} />
-        <ThemedView type="backgroundElement" style={styles.sheet}>
+        <ThemedView type="surface" style={styles.sheet}>
           <ThemedText type="smallBold">Valitse luokka</ThemedText>
           <TextInput
             style={[TextFieldStyle, inputColors(theme)]}
@@ -168,7 +171,9 @@ export function CategorySearchPicker({
               </ThemedText>
             }
             renderItem={({ item: row }) => (
-              <Pressable onPress={() => handleRowPress(row)} style={[styles.optionRow, { borderBottomColor: theme.border }]}>
+              <Pressable
+                onPress={() => handleRowPress(row)}
+                style={[styles.optionRow, { borderBottomColor: theme.border }]}>
                 <ThemedText type="small">
                   {row.kind === 'back' ? '← Takaisin' : row.label}
                 </ThemedText>

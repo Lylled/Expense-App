@@ -385,7 +385,7 @@ export default function ReceiptScanScreen() {
                         ? (findSelectedName(displayGrouped, item.categoryId) ?? 'Luokka poistettu')
                         : 'Ei luokkaa';
                       return (
-                        <ThemedView key={item.key} type="backgroundElement" style={styles.itemCard}>
+                        <ThemedView key={item.key} type="surface" style={styles.itemCard}>
                           <View style={styles.itemHeaderRow}>
                             <Checkbox
                               checked={item.checked}
@@ -453,10 +453,10 @@ export default function ReceiptScanScreen() {
                 )}
 
                 <Pressable
-                  style={[styles.button, [styles.saveButton, { backgroundColor: theme.primary }]]}
+                  style={[styles.button, styles.saveButton, { backgroundColor: theme.primary }]}
                   onPress={handleSave}
                   disabled={status === 'saving'}>
-                  <ThemedText type="smallBold" style={[styles.saveButtonText, { color: theme.onPrimary }]}>
+                  <ThemedText type="smallBold" themeColor="onPrimary">
                     {status === 'saving' ? 'Tallennetaan…' : 'Tallenna menot'}
                   </ThemedText>
                 </Pressable>
@@ -509,9 +509,6 @@ const styles = StyleSheet.create({
   saveButton: {
 
     alignItems: 'center',
-  },
-  saveButtonText: {
-
   },
   resultScroll: {
     gap: Spacing.three,

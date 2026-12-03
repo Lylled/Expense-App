@@ -220,7 +220,7 @@ export default function BudgetsScreen() {
             Budjetit
           </ThemedText>
 
-          <ThemedView type="backgroundElement" style={styles.form}>
+          <ThemedView type="surface" style={styles.form}>
             <ThemedText type="smallBold">{editingId ? 'Muokkaa budjettia' : 'Uusi budjetti'}</ThemedText>
 
             <CategorySearchPicker
@@ -249,8 +249,11 @@ export default function BudgetsScreen() {
             {formMessage !== '' && <ThemedText type="small">{formMessage}</ThemedText>}
 
             <View style={styles.formActions}>
-              <Pressable style={[styles.saveButton, { backgroundColor: theme.primary }]} onPress={handleSubmit} disabled={isSaving}>
-                <ThemedText type="smallBold" style={[styles.saveButtonText, { color: theme.onPrimary }]}>
+              <Pressable
+                style={[styles.saveButton, { backgroundColor: theme.primary }]}
+                onPress={handleSubmit}
+                disabled={isSaving}>
+                <ThemedText type="smallBold" themeColor="onPrimary">
                   {isSaving ? 'Tallennetaan…' : editingId ? 'Tallenna muutokset' : 'Lisää budjetti'}
                 </ThemedText>
               </Pressable>
@@ -278,8 +281,11 @@ export default function BudgetsScreen() {
               budgets.map((budget) => (
                 <ThemedView
                   key={budget.id}
-                  type="backgroundElement"
-                  style={[styles.budgetRow, editingId === budget.id && { backgroundColor: theme.backgroundSelected }]}>
+                  type="surface"
+                  style={[
+                    styles.budgetRow,
+                    editingId === budget.id && { backgroundColor: theme.backgroundSelected },
+                  ]}>
                   <View style={styles.budgetRowInfo}>
                     <ThemedText type="smallBold">{categoryLabel(budget.category_id)}</ThemedText>
                     <ThemedText type="small" themeColor="textSecondary">
@@ -355,9 +361,6 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.three,
     borderRadius: Spacing.five,
     alignItems: 'center',
-  },
-  saveButtonText: {
-
   },
   section: {
     gap: Spacing.two,

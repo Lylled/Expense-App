@@ -138,7 +138,7 @@ export default function SettingsSecurityScreen() {
           {!IS_WEB && status === 'loading' && <ActivityIndicator />}
 
           {!IS_WEB && status === 'off' && (
-            <ThemedView type="backgroundElement" style={styles.section}>
+            <ThemedView type="surface" style={styles.section}>
               <ThemedText type="small" themeColor="textSecondary">
                 Vaadi PIN-koodi (ja biometrinen tunnistautuminen jos laitteessasi on sellainen
                 käytössä) sovelluksen avaamiseen.
@@ -152,14 +152,14 @@ export default function SettingsSecurityScreen() {
           )}
 
           {!IS_WEB && status === 'settingUp' && (
-            <ThemedView type="backgroundElement" style={styles.section}>
+            <ThemedView type="surface" style={styles.section}>
               <ThemedText type="smallBold">Aseta PIN-koodi</ThemedText>
               <PinSetupForm onSave={handleSavePin} onCancel={() => setStatus('off')} />
             </ThemedView>
           )}
 
           {!IS_WEB && status === 'on' && (
-            <ThemedView type="backgroundElement" style={styles.section}>
+            <ThemedView type="surface" style={styles.section}>
               <ThemedText type="small" themeColor="textSecondary">
                 Lukitus on käytössä.
               </ThemedText>
@@ -181,9 +181,9 @@ export default function SettingsSecurityScreen() {
               </Pressable>
 
               <Pressable
-                style={[styles.button, [styles.destructiveButton, { backgroundColor: theme.danger }]]}
+                style={[styles.button, { backgroundColor: theme.danger }]}
                 onPress={() => requestAuthFor('disable')}>
-                <ThemedText type="smallBold" style={[styles.destructiveButtonText, { color: theme.onDanger }]}>
+                <ThemedText type="smallBold" themeColor="onDanger">
                   Poista lukitus käytöstä
                 </ThemedText>
               </Pressable>
@@ -191,7 +191,7 @@ export default function SettingsSecurityScreen() {
           )}
 
           {!IS_WEB && status === 'authenticating' && pendingAction && (
-            <ThemedView type="backgroundElement" style={styles.section}>
+            <ThemedView type="surface" style={styles.section}>
               <ThemedText type="smallBold">
                 {pendingActionPrompt(pendingAction, biometricsEnabled)}
               </ThemedText>
@@ -219,14 +219,14 @@ export default function SettingsSecurityScreen() {
                   style={[
                     styles.button,
                     pendingAction === 'disable'
-                      ? [styles.destructiveButton, { backgroundColor: theme.danger }]
+                      ? { backgroundColor: theme.danger }
                       : { backgroundColor: theme.backgroundSelected },
                   ]}
                   onPress={handleAuthWithPin}
                   disabled={isVerifying || !authPin}>
                   <ThemedText
                     type="smallBold"
-                    style={pendingAction === 'disable' ? [styles.destructiveButtonText, { color: theme.onDanger }] : undefined}>
+                    themeColor={pendingAction === 'disable' ? 'onDanger' : 'text'}>
                     {isVerifying ? 'Tarkistetaan…' : 'Vahvista'}
                   </ThemedText>
                 </Pressable>
@@ -242,14 +242,14 @@ export default function SettingsSecurityScreen() {
           )}
 
           {!IS_WEB && status === 'changingPin' && (
-            <ThemedView type="backgroundElement" style={styles.section}>
+            <ThemedView type="surface" style={styles.section}>
               <ThemedText type="smallBold">Aseta uusi PIN-koodi</ThemedText>
               <PinSetupForm onSave={handleChangePin} onCancel={() => setStatus('on')} saveLabel="Vaihda" />
             </ThemedView>
           )}
 
           {(IS_WEB || status === 'off' || status === 'on') && (
-            <ThemedView type="backgroundElement" style={styles.section}>
+            <ThemedView type="surface" style={styles.section}>
               <ThemedText type="smallBold">Vaihda salasana</ThemedText>
               <ChangePasswordForm />
             </ThemedView>
@@ -295,12 +295,6 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
     borderRadius: Spacing.five,
     alignItems: 'center',
-  },
-  destructiveButton: {
-
-  },
-  destructiveButtonText: {
-
   },
   formActions: {
     flexDirection: 'row',

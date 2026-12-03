@@ -84,7 +84,7 @@ function InlineCategoryForm({
         autoFocus={autoFocus}
       />
       <Pressable style={[styles.addButton, { backgroundColor: theme.primary }]} onPress={onSubmit}>
-        <ThemedText type="smallBold" style={[styles.addButtonText, { color: theme.onPrimary }]}>
+        <ThemedText type="smallBold" themeColor="onPrimary">
           {submitLabel}
         </ThemedText>
       </Pressable>
@@ -648,7 +648,7 @@ export default function CategoriesScreen() {
               const isShared = sharedCategoryIds.has(item.id);
 
               return (
-                <ThemedView type="backgroundElement" style={styles.categoryCard}>
+                <ThemedView type="surface" style={styles.categoryCard}>
                   <CategoryRow
                     category={item}
                     isSubcategory={false}
@@ -712,7 +712,7 @@ export default function CategoriesScreen() {
 
                   {showArchived &&
                     archivedCategories.map((category) => (
-                      <ThemedView key={category.id} type="backgroundElement" style={styles.categoryCard}>
+                      <ThemedView key={category.id} type="surface" style={styles.categoryCard}>
                         <View style={styles.categoryRow}>
                           <View style={styles.categoryRowName}>
                             <ThemedText type="smallBold">
@@ -746,7 +746,7 @@ export default function CategoriesScreen() {
           style={styles.shareKeyboardAvoiding}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <Pressable style={styles.shareBackdrop} onPress={closeShareModal} />
-          <ThemedView type="backgroundElement" style={styles.shareSheet}>
+          <ThemedView type="surface" style={styles.shareSheet}>
             <ThemedText type="smallBold">Jaa luokka &quot;{shareCategory?.name}&quot;</ThemedText>
 
             {shareCategory &&
@@ -800,8 +800,10 @@ export default function CategoriesScreen() {
                 onChangeText={setShareEmail}
                 onSubmitEditing={confirmSendInvite}
               />
-              <Pressable style={[styles.addButton, { backgroundColor: theme.primary }]} onPress={confirmSendInvite}>
-                <ThemedText type="smallBold" style={[styles.addButtonText, { color: theme.onPrimary }]}>
+              <Pressable
+                style={[styles.addButton, { backgroundColor: theme.primary }]}
+                onPress={confirmSendInvite}>
+                <ThemedText type="smallBold" themeColor="onPrimary">
                   Kutsu
                 </ThemedText>
               </Pressable>
@@ -822,7 +824,7 @@ export default function CategoriesScreen() {
         transparent
         onRequestClose={closeArchiveModal}>
         <Pressable style={styles.shareBackdrop} onPress={closeArchiveModal} />
-        <ThemedView type="backgroundElement" style={styles.shareSheet}>
+        <ThemedView type="surface" style={styles.shareSheet}>
           <ThemedText type="smallBold">Arkistoi luokka &quot;{archiveCategoryTarget?.name}&quot;</ThemedText>
 
           <Pressable onPress={() => handleArchive(null)} style={styles.archiveOption}>
@@ -843,8 +845,10 @@ export default function CategoriesScreen() {
                 <ThemedText type="small">{isoDateToFinnish(archiveFromDate)}</ThemedText>
               </View>
             </Pressable>
-            <Pressable style={[styles.addButton, { backgroundColor: theme.primary }]} onPress={() => handleArchive(archiveFromDate)}>
-              <ThemedText type="smallBold" style={[styles.addButtonText, { color: theme.onPrimary }]}>
+            <Pressable
+              style={[styles.addButton, { backgroundColor: theme.primary }]}
+              onPress={() => handleArchive(archiveFromDate)}>
+              <ThemedText type="smallBold" themeColor="onPrimary">
                 Arkistoi tästä päivästä alkaen
               </ThemedText>
             </Pressable>
@@ -907,9 +911,6 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
     justifyContent: 'center',
     borderRadius: Spacing.two,
-  },
-  addButtonText: {
-
   },
   // Full width (not centered) so the FlatList measures its web scrollbar
   // against the real viewport edge; alignSelf/maxWidth below centers the

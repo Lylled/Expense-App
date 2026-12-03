@@ -1,6 +1,6 @@
 import { StyleSheet, Text, type TextProps } from 'react-native';
 
-import { FontFamily, Fonts, ThemeColor } from '@/constants/theme';
+import { FontFamily, MonoFont, ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export type ThemedTextProps = TextProps & {
@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   code: {
-    fontFamily: Fonts.mono,
+    fontFamily: MonoFont,
     fontSize: 12,
   },
 });

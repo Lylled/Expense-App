@@ -268,8 +268,8 @@ export default function CategoryExpensesScreen() {
 
           {selectionMode === 'delete' && selectedIds.size > 0 && (
             <Pressable onPress={confirmDeleteSelected}>
-              <View style={[[styles.actionButton, { backgroundColor: theme.primary }], [styles.deleteButton, { backgroundColor: theme.danger }]]}>
-                <ThemedText type="smallBold" style={[styles.actionButtonText, { color: theme.onPrimary }]}>
+              <View style={[styles.actionButton, { backgroundColor: theme.danger }]}>
+                <ThemedText type="smallBold" themeColor="onDanger">
                   Poista valitut ({selectedIds.size})
                 </ThemedText>
               </View>
@@ -338,11 +338,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.two,
     borderRadius: Spacing.two,
-  },
-  deleteButton: {
-
-  },
-  actionButtonText: {
-
   },
 });
