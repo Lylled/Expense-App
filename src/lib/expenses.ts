@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase';
 
 export type Expense = Database['public']['Tables']['expenses']['Row'];
 export type NewExpense = Database['public']['Tables']['expenses']['Insert'];
+export type ExpenseUpdate = Database['public']['Tables']['expenses']['Update'];
 
 export type ExpenseWithCategory = Expense & {
   category: { name: string } | null;
@@ -232,5 +233,31 @@ export function fetchPastExpensesInCategories(
 export async function clearReceiptPhotoLinks(uris: string[]): Promise<string | null> {
   if (uris.length === 0) return null;
   const { error } = await supabase.from('expenses').update({ receipt_photo_uri: null }).in('receipt_photo_uri', uris);
+  return error?.message ?? null;
+}
+
+/** Inserts several expenses in one request (all or nothing) - a scanned
+ * receipt's rows. */
+export async function addExpenses(rows: NewExpense[]): Promise<string | null> {
+  const { error } = await supabase.from('expenses').insert(rows);
+  return error?.message ?? null;
+}
+
+export async function updateExpense(id: string, values: ExpenseUpdate): Promise<string | null> {
+  const { error } = await supabase.from('expenses').update(values).eq('id', id);
+  return error?.message ?? null;
+}
+
+/** Moves expenses to another category (RLS refuses one the caller can't
+ * access, migration 017). */
+export async function moveExpenses(ids: string[], categoryId: string): Promise<string | null> {
+  if (ids.length === 0) return null;
+  const { error } = await supabase.from('expenses').update({ category_id: categoryId }).in('id', ids);
+  return error?.message ?? null;
+}
+
+export async function removeExpenses(ids: string[]): Promise<string | null> {
+  if (ids.length === 0) return null;
+  const { error } = await supabase.from('expenses').delete().in('id', ids);
   return error?.message ?? null;
 }

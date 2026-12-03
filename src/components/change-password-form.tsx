@@ -7,7 +7,7 @@ import { TextFieldStyle, inputColors } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { checkPasswordBreached } from '@/lib/password-breach';
-import { supabase } from '@/lib/supabase';
+import { changePassword } from '@/lib/account';
 
 export function ChangePasswordForm() {
   const theme = useTheme();
@@ -46,21 +46,10 @@ export function ChangePasswordForm() {
       return;
     }
 
-    const { error: reauthError } = await supabase.auth.signInWithPassword({
-      email: session.user.email,
-      password: currentPassword,
-    });
-    if (reauthError) {
-      setMessage('Nykyinen salasana on väärin.');
-      setIsChangingPassword(false);
-      return;
-    }
-
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    const error = await changePassword(session.user.email, currentPassword, newPassword);
     setIsChangingPassword(false);
-
     if (error) {
-      setMessage(error.message);
+      setMessage(error);
       return;
     }
 

@@ -34,7 +34,7 @@ import {
   pickableCategories,
   type Category,
 } from '@/lib/categories';
-import { parseAmountInput, parseFinnishDate, todayAsFinnishDate } from '@/lib/expenses';
+import { addExpenses, parseAmountInput, parseFinnishDate, todayAsFinnishDate } from '@/lib/expenses';
 import { RECEIPT_STORAGE_MODES, RECEIPT_STORAGE_STORAGE_KEY, saveReceiptPhoto } from '@/lib/receipt-storage';
 import {
   fetchRecentExpenseHistory,
@@ -42,7 +42,6 @@ import {
   recognizeReceipt,
   type HistoryEntry,
 } from '@/lib/receipt-scan';
-import { supabase } from '@/lib/supabase';
 
 type Status = 'idle' | 'scanning' | 'recognizing' | 'reviewing' | 'saving' | 'error';
 
@@ -262,7 +261,7 @@ export default function ReceiptScanScreen() {
     if (!session) return;
 
     setStatus('saving');
-    const { error } = await supabase.from('expenses').insert(
+    const error = await addExpenses(
       items.map((item, index) => ({
         user_id: session.user.id,
         category_id: item.categoryId,
@@ -274,7 +273,7 @@ export default function ReceiptScanScreen() {
     );
 
     if (error) {
-      setErrorMessage(error.message);
+      setErrorMessage(error);
       setStatus('reviewing');
       return;
     }

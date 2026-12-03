@@ -46,7 +46,10 @@ import {
 import {
   archiveCategory,
   decorateWithOwnerNames,
-  describeCategoryError,
+  createCategory,
+  fetchCategories,
+  removeCategory,
+  renameCategory,
   groupByParent,
   isCategoryArchived,
   unarchiveCategory,
@@ -54,7 +57,6 @@ import {
 } from '@/lib/categories';
 import { isoDateToFinnish, todayAsIsoDate } from '@/lib/expenses';
 import { fetchDisplayNames } from '@/lib/profile';
-import { supabase } from '@/lib/supabase';
 
 type InlineCategoryFormProps = {
   value: string;
@@ -273,15 +275,11 @@ export default function CategoriesScreen() {
     return groupByParent(displayCategories);
   }, [categories, session, ownerNames]);
 
-  async function fetchCategories() {
+  async function reloadCategories() {
     setIsLoading(true);
-    const { data, error } = await supabase
-      .from('categories')
-      .select('*')
-      .order('created_at', { ascending: true });
-
-    if (error) setErrorMessage(error.message);
-    else setCategories(data ?? []);
+    const { data, error } = await fetchCategories();
+    if (error) setErrorMessage(error);
+    else setCategories(data);
     setIsLoading(false);
   }
 
@@ -301,7 +299,10 @@ export default function CategoriesScreen() {
     const memberIds = ownedAccepted
       .map((invite) => invite.invited_user_id)
       .filter((id): id is string => id !== null);
-    const mine = pending.filter((invite) => invite.invited_email === session.user.email);
+    // Case-insensitive: an invite saved before emails were normalized can
+    // differ in case from the (lowercased) email on the session.
+    const myEmail = session.user.email?.toLowerCase();
+    const mine = pending.filter((invite) => invite.invited_email.toLowerCase() === myEmail);
 
     const [memberNames, inviterNames] = await Promise.all([
       fetchDisplayNames(memberIds),
@@ -320,7 +321,7 @@ export default function CategoriesScreen() {
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchCategories();
+    reloadCategories();
     fetchSharingInfo();
   }, [fetchSharingInfo]);
 
@@ -328,33 +329,27 @@ export default function CategoriesScreen() {
     const name = newCategoryName.trim();
     if (!name || !session) return;
 
-    const { error } = await supabase
-      .from('categories')
-      .insert({ name, user_id: session.user.id, parent_id: null });
-
+    const error = await createCategory(session.user.id, name, null);
     if (error) {
-      setErrorMessage(describeCategoryError(error, false));
+      setErrorMessage(error);
       return;
     }
     setNewCategoryName('');
-    fetchCategories();
+    reloadCategories();
   }
 
   async function handleAddSubcategory(parentId: string) {
     const name = newSubcategoryName.trim();
     if (!name || !session) return;
 
-    const { error } = await supabase
-      .from('categories')
-      .insert({ name, user_id: session.user.id, parent_id: parentId });
-
+    const error = await createCategory(session.user.id, name, parentId);
     if (error) {
-      setErrorMessage(describeCategoryError(error, true));
+      setErrorMessage(error);
       return;
     }
     setNewSubcategoryName('');
     setSubcategoryParentId(null);
-    fetchCategories();
+    reloadCategories();
   }
 
   function startEditing(id: string, name: string) {
@@ -374,14 +369,14 @@ export default function CategoriesScreen() {
       return;
     }
 
-    const { error } = await supabase.from('categories').update({ name }).eq('id', editingId);
+    const editing = categories.find((category) => category.id === editingId);
+    const error = await renameCategory({ id: editingId, parent_id: editing?.parent_id ?? null }, name);
     if (error) {
-      const isSubcategory = categories.find((c) => c.id === editingId)?.parent_id !== null;
-      setErrorMessage(describeCategoryError(error, isSubcategory));
+      setErrorMessage(error);
       return;
     }
     cancelEditing();
-    fetchCategories();
+    reloadCategories();
   }
 
   function confirmDelete(id: string, name: string, childCount: number) {
@@ -413,12 +408,12 @@ export default function CategoriesScreen() {
   }
 
   async function deleteCategory(id: string) {
-    const { error } = await supabase.from('categories').delete().eq('id', id);
+    const error = await removeCategory(id);
     if (error) {
-      setErrorMessage(error.message);
+      setErrorMessage(error);
       return;
     }
-    fetchCategories();
+    reloadCategories();
   }
 
   function openArchiveModal(category: Category) {
@@ -442,7 +437,7 @@ export default function CategoriesScreen() {
       return;
     }
     closeArchiveModal();
-    fetchCategories();
+    reloadCategories();
   }
 
   function confirmUnarchive(category: Category) {
@@ -453,7 +448,7 @@ export default function CategoriesScreen() {
         onPress: async () => {
           const error = await unarchiveCategory(category.id);
           if (error) setErrorMessage(error);
-          else fetchCategories();
+          else reloadCategories();
         },
       },
     ]);
@@ -527,7 +522,7 @@ export default function CategoriesScreen() {
       setErrorMessage(error);
       return;
     }
-    fetchCategories();
+    reloadCategories();
     fetchSharingInfo();
   }
 

@@ -24,10 +24,16 @@ import {
   foreignOwnerIds,
   groupByParent,
   pickableCategories,
+  fetchSubcategoryIds,
 } from '@/lib/categories';
-import { fetchPastExpensesInCategories, formatAmount, type ExpenseWithCategory } from '@/lib/expenses';
+import {
+  fetchPastExpensesInCategories,
+  formatAmount,
+  moveExpenses,
+  removeExpenses,
+  type ExpenseWithCategory,
+} from '@/lib/expenses';
 import { fetchDisplayNames } from '@/lib/profile';
-import { supabase } from '@/lib/supabase';
 
 type SelectionMode = 'move' | 'delete' | null;
 
@@ -63,18 +69,14 @@ export default function CategoryExpensesScreen() {
     setErrorMessage('');
 
     // A parent category's expenses include its subcategories' expenses too.
-    const { data: children, error: childrenError } = await supabase
-      .from('categories')
-      .select('id')
-      .eq('parent_id', categoryId);
-
+    const { data: childIds, error: childrenError } = await fetchSubcategoryIds(categoryId);
     if (childrenError) {
-      setErrorMessage(childrenError.message);
+      setErrorMessage(childrenError);
       setIsLoading(false);
       return;
     }
 
-    const categoryIds = [categoryId, ...(children ?? []).map((child) => child.id)];
+    const categoryIds = [categoryId, ...childIds];
 
     // Like the Menot list, a recurring expense's not-yet-happened
     // occurrences (materialized ahead of time so Koosteet can show them
@@ -146,12 +148,9 @@ export default function CategoryExpensesScreen() {
 
   async function moveSelectedTo(targetCategoryId: string) {
     const ids = Array.from(selectedIds);
-    const { error } = await supabase
-      .from('expenses')
-      .update({ category_id: targetCategoryId })
-      .in('id', ids);
+    const error = await moveExpenses(ids, targetCategoryId);
     if (error) {
-      setErrorMessage(error.message);
+      setErrorMessage(error);
       return;
     }
     cancelSelecting();
@@ -173,9 +172,9 @@ export default function CategoryExpensesScreen() {
 
   async function deleteSelected() {
     const ids = Array.from(selectedIds);
-    const { error } = await supabase.from('expenses').delete().in('id', ids);
+    const error = await removeExpenses(ids);
     if (error) {
-      setErrorMessage(error.message);
+      setErrorMessage(error);
       return;
     }
     cancelSelecting();

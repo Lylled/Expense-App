@@ -17,9 +17,8 @@ import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { usePageColumn } from '@/hooks/use-page-column';
 import { alert } from '@/lib/alert';
-import { describeFunctionError } from '@/lib/edge-functions';
 import { fetchMyProfile, updateDisplayName } from '@/lib/profile';
-import { supabase } from '@/lib/supabase';
+import { deleteMyAccount } from '@/lib/account';
 
 export default function SettingsProfileScreen() {
   const pageColumn = usePageColumn({ includesGutter: true });
@@ -54,9 +53,9 @@ export default function SettingsProfileScreen() {
     setIsDeleting(true);
     setDeleteMessage('');
 
-    const { error } = await supabase.functions.invoke('delete-account');
+    const error = await deleteMyAccount();
     if (error) {
-      setDeleteMessage(await describeFunctionError(error));
+      setDeleteMessage(error);
       setIsDeleting(false);
       return;
     }

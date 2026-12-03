@@ -36,7 +36,9 @@ import {
   mergeExpensePage,
   parseAmountInput,
   parseFinnishDate,
+  removeExpenses,
   todayAsFinnishDate,
+  updateExpense,
   type ExpenseWithCategory,
 } from '@/lib/expenses';
 import {
@@ -49,7 +51,6 @@ import {
   syncRecurringExpenses,
   type RecurringFrequency,
 } from '@/lib/recurring-expenses';
-import { supabase } from '@/lib/supabase';
 
 type EditableValues = {
   category_id: string;
@@ -207,9 +208,9 @@ export default function ExpensesScreen() {
   }
 
   async function applyEditThisOnly(values: EditableValues, id: string) {
-    const { error } = await supabase.from('expenses').update(values).eq('id', id);
+    const error = await updateExpense(id, values);
     if (error) {
-      setErrorMessage(error.message);
+      setErrorMessage(error);
       return;
     }
     closeForm();
@@ -233,13 +234,9 @@ export default function ExpensesScreen() {
       return;
     }
 
-    const { error: updateError } = await supabase
-      .from('expenses')
-      .update({ ...values, recurring_expense_id: newSeriesId })
-      .eq('id', id);
-
+    const updateError = await updateExpense(id, { ...values, recurring_expense_id: newSeriesId });
     if (updateError) {
-      setErrorMessage(updateError.message);
+      setErrorMessage(updateError);
       return;
     }
 
@@ -322,9 +319,9 @@ export default function ExpensesScreen() {
   }
 
   async function deleteJustThisExpense(id: string) {
-    const { error } = await supabase.from('expenses').delete().eq('id', id);
+    const error = await removeExpenses([id]);
     if (error) {
-      setErrorMessage(error.message);
+      setErrorMessage(error);
       return;
     }
     if (editingId === id) closeForm();
