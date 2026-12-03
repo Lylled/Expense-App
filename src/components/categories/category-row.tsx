@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -7,9 +8,10 @@ import { sheetStyles } from '@/components/categories/sheet.styles';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
 import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
 import { Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import type { Category } from '@/lib/categories';
+import type { Category, CategoryWithChildren } from '@/lib/categories';
 
 type InlineCategoryFormProps = {
   value: string;
@@ -160,6 +162,119 @@ export function CategoryRow({
   );
 }
 
+type CategoryCardProps = {
+  category: CategoryWithChildren;
+  isOwner: boolean;
+  isShared: boolean;
+  sharedWithNames?: string[];
+  // Only one row on the whole page is renamed at a time, so that state
+  // lives in the screen.
+  editingId: string | null;
+  editingName: string;
+  onChangeEditingName: (name: string) => void;
+  onStartEdit: (category: Category) => void;
+  onSaveEdit: () => void;
+  onCancelEdit: () => void;
+  onArchive: (category: Category) => void;
+  onDelete: (category: Category, subcategoryCount: number) => void;
+  onShare: (category: Category) => void;
+  // Resolves to true once added (the form then closes), false to keep it
+  // open so the name can be fixed.
+  onAddSubcategory: (name: string) => Promise<boolean>;
+  wide: boolean;
+};
+
+/** One top-level category on Luokat: its row, its subcategories' rows, and
+ * (for its owner) "Lisää alaluokka" with its inline form. */
+export function CategoryCard({
+  category,
+  isOwner,
+  isShared,
+  sharedWithNames,
+  editingId,
+  editingName,
+  onChangeEditingName,
+  onStartEdit,
+  onSaveEdit,
+  onCancelEdit,
+  onArchive,
+  onDelete,
+  onShare,
+  onAddSubcategory,
+  wide,
+}: CategoryCardProps) {
+  const [isAddingSubcategory, setIsAddingSubcategory] = useState(false);
+  const [newSubcategoryName, setNewSubcategoryName] = useState('');
+
+  async function addSubcategory() {
+    const name = newSubcategoryName.trim();
+    if (!name) return;
+    if (await onAddSubcategory(name)) {
+      setNewSubcategoryName('');
+      setIsAddingSubcategory(false);
+    }
+  }
+
+  function rowProps(row: Category) {
+    return {
+      category: row,
+      isShared,
+      isOwner,
+      isEditing: editingId === row.id,
+      editingName,
+      onChangeEditingName,
+      onStartEdit: () => onStartEdit(row),
+      onArchive: () => onArchive(row),
+      onSaveEdit,
+      onCancelEdit,
+    };
+  }
+
+  return (
+    <ThemedView type="surface" style={[categoryCardStyle, wide && styles.gridCell]}>
+      <CategoryRow
+        {...rowProps(category)}
+        isSubcategory={false}
+        onDelete={() => onDelete(category, category.children.length)}
+        onShare={() => onShare(category)}
+        sharedWithNames={sharedWithNames}
+      />
+
+      {category.children.map((child) => (
+        <CategoryRow key={child.id} {...rowProps(child)} isSubcategory onDelete={() => onDelete(child, 0)} />
+      ))}
+
+      {isOwner &&
+        (isAddingSubcategory ? (
+          <InlineCategoryForm
+            value={newSubcategoryName}
+            onChangeText={setNewSubcategoryName}
+            onSubmit={addSubcategory}
+            onCancel={() => setIsAddingSubcategory(false)}
+            placeholder="Alaluokan nimi"
+            autoFocus
+          />
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setIsAddingSubcategory(true)}
+            style={styles.addSubcategory}>
+            <Icon name="add" size={18} color="primary" />
+            <ThemedText type="linkPrimary">Lisää alaluokka</ThemedText>
+          </Pressable>
+        ))}
+    </ThemedView>
+  );
+}
+
+// Rows are already 44pt tall (their "..." buttons' touch target), so the
+// card adds no gap of its own between them. Also Luokat's archived cards.
+export const categoryCardStyle = {
+  borderRadius: Spacing.three,
+  paddingHorizontal: Spacing.three,
+  paddingVertical: Spacing.two,
+} as const;
+
 // Also used by Luokat's archived-category rows, so they line up with these.
 export const categoryRowStyles = StyleSheet.create({
   row: {
@@ -180,5 +295,14 @@ export const categoryRowStyles = StyleSheet.create({
 const styles = StyleSheet.create({
   subcategoryRow: {
     paddingLeft: Spacing.three,
+  },
+  gridCell: {
+    flex: 1,
+  },
+  addSubcategory: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    minHeight: 44,
   },
 });

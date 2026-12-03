@@ -1,26 +1,22 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ArchiveCategoryModal } from '@/components/categories/archive-category-modal';
-import { CategoryRow, InlineCategoryForm, categoryRowStyles } from '@/components/categories/category-row';
+import { ArchivedCategoriesSection } from '@/components/categories/archived-categories-section';
+import { CategoryCard, InlineCategoryForm } from '@/components/categories/category-row';
+import { PendingInviteBanner } from '@/components/categories/pending-invite-banner';
 import { ShareCategoryModal } from '@/components/categories/share-category-modal';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Icon } from '@/components/icon';
 import { BottomTabInset, PageGutter, PageMaxWidth, Spacing } from '@/constants/theme';
 import { useOwnerNames } from '@/hooks/use-owner-names';
 import { useAuth } from '@/hooks/use-auth';
+import { useCategorySharing } from '@/hooks/use-category-sharing';
 import { useWideLayout } from '@/hooks/use-wide-layout';
 import { alert } from '@/lib/alert';
+import { respondToInvite } from '@/lib/category-invites';
 import {
-  fetchMyAcceptedInvites,
-  fetchMyPendingInvites,
-  respondToInvite,
-  type CategoryInvite,
-} from '@/lib/category-invites';
-import {
-  archivedRowLabel,
   decorateWithOwnerNames,
   createCategory,
   fetchCategories,
@@ -31,8 +27,6 @@ import {
   unarchiveCategory,
   type Category,
 } from '@/lib/categories';
-import { isoDateToFinnish } from '@/lib/expenses';
-import { fetchDisplayNames } from '@/lib/profile';
 
 export default function CategoriesScreen() {
   const { session } = useAuth();
@@ -43,33 +37,14 @@ export default function CategoriesScreen() {
   const [errorMessage, setErrorMessage] = useState('');
 
   const [newCategoryName, setNewCategoryName] = useState('');
-  const [subcategoryParentId, setSubcategoryParentId] = useState<string | null>(null);
-  const [newSubcategoryName, setNewSubcategoryName] = useState('');
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
 
-  // Accepted invites (either side) tell us which top-level categories carry
-  // the shared badge; pending ones addressed to my own email are the
-  // accept/decline banner. inviterNames is only needed for that banner.
-  const [sharedCategoryIds, setSharedCategoryIds] = useState<Set<string>>(new Set());
-  const [pendingInvitesForMe, setPendingInvitesForMe] = useState<CategoryInvite[]>([]);
-  const [inviterNames, setInviterNames] = useState<Map<string, string>>(new Map());
-
-  // For a category I own and have shared, who it's shared with - shown
-  // directly under the category name instead of only behind "👥+", which
-  // isn't an obvious place to look to see who already has access.
-  const [sharedWithByCategory, setSharedWithByCategory] = useState<Map<string, string[]>>(new Map());
-
-  // Display names of everyone who owns a category shown here other than
-  // the caller - a shared category can otherwise have the exact same name
-  // as one the caller already had themselves (e.g. each has their own
-  // "Koti"), with nothing to tell the two apart in this list or in any
-  // category picker elsewhere in the app.
+  const sharing = useCategorySharing();
 
   const [shareCategory, setShareCategory] = useState<Category | null>(null);
   const [archiveCategoryTarget, setArchiveCategoryTarget] = useState<Category | null>(null);
-  const [showArchived, setShowArchived] = useState(false);
 
   const ownerNames = useOwnerNames(categories, session?.user.id);
 
@@ -96,47 +71,10 @@ export default function CategoriesScreen() {
     setIsLoading(false);
   }
 
-  const fetchSharingInfo = useCallback(async () => {
-    if (!session) return;
-
-    const [{ data: accepted }, { data: pending }] = await Promise.all([
-      fetchMyAcceptedInvites(),
-      fetchMyPendingInvites(),
-    ]);
-
-    setSharedCategoryIds(new Set(accepted.map((invite) => invite.category_id)));
-
-    // Only invites I sent myself - an invited (non-owner) member can't see
-    // their fellow invitees' rows under RLS, so this is owner-only info.
-    const ownedAccepted = accepted.filter((invite) => invite.inviter_id === session.user.id);
-    const memberIds = ownedAccepted
-      .map((invite) => invite.invited_user_id)
-      .filter((id): id is string => id !== null);
-    // Case-insensitive: an invite saved before emails were normalized can
-    // differ in case from the (lowercased) email on the session.
-    const myEmail = session.user.email?.toLowerCase();
-    const mine = pending.filter((invite) => invite.invited_email.toLowerCase() === myEmail);
-
-    const [memberNames, inviterNames] = await Promise.all([
-      fetchDisplayNames(memberIds),
-      fetchDisplayNames(mine.map((invite) => invite.inviter_id)),
-    ]);
-
-    const sharedWith = new Map<string, string[]>();
-    for (const invite of ownedAccepted) {
-      const name = (invite.invited_user_id && memberNames.get(invite.invited_user_id)) || invite.invited_email;
-      sharedWith.set(invite.category_id, [...(sharedWith.get(invite.category_id) ?? []), name]);
-    }
-    setSharedWithByCategory(sharedWith);
-    setPendingInvitesForMe(mine);
-    setInviterNames(inviterNames);
-  }, [session]);
-
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     reloadCategories();
-    fetchSharingInfo();
-  }, [fetchSharingInfo]);
+  }, []);
 
   async function handleAddCategory() {
     const name = newCategoryName.trim();
@@ -151,23 +89,20 @@ export default function CategoriesScreen() {
     reloadCategories();
   }
 
-  async function handleAddSubcategory(parentId: string) {
-    const name = newSubcategoryName.trim();
-    if (!name || !session) return;
-
+  async function handleAddSubcategory(parentId: string, name: string): Promise<boolean> {
+    if (!session) return false;
     const error = await createCategory(session.user.id, name, parentId);
     if (error) {
       setErrorMessage(error);
-      return;
+      return false;
     }
-    setNewSubcategoryName('');
-    setSubcategoryParentId(null);
     reloadCategories();
+    return true;
   }
 
-  function startEditing(id: string, name: string) {
-    setEditingId(id);
-    setEditingName(name);
+  function startEditing(category: Category) {
+    setEditingId(category.id);
+    setEditingName(category.name);
   }
 
   function cancelEditing() {
@@ -251,7 +186,7 @@ export default function CategoriesScreen() {
       return;
     }
     reloadCategories();
-    fetchSharingInfo();
+    sharing.reload();
   }
 
   // A still-pending invite makes the category row readable (so the banner
@@ -260,8 +195,8 @@ export default function CategoriesScreen() {
   // top-level category is excluded the same way - its own section below
   // handles it instead.
   const pendingCategoryIds = useMemo(
-    () => new Set(pendingInvitesForMe.map((invite) => invite.category_id)),
-    [pendingInvitesForMe]
+    () => new Set(sharing.pendingInvitesForMe.map((invite) => invite.category_id)),
+    [sharing.pendingInvitesForMe]
   );
   const grouped = useMemo(
     () =>
@@ -299,25 +234,13 @@ export default function CategoriesScreen() {
         <View style={styles.header}>
           <ThemedText type="title">Luokat</ThemedText>
 
-          {pendingInvitesForMe.map((invite) => (
-            <ThemedView key={invite.id} type="backgroundSelected" style={styles.inviteBanner}>
-              <ThemedText type="small">
-                {inviterNames.get(invite.inviter_id) || 'Joku'} kutsui sinut jakamaan luokan &quot;
-                {pendingInviteCategoryNames.get(invite.category_id) ?? '…'}&quot;.
-              </ThemedText>
-              <View style={styles.inviteBannerActions}>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => respondToPendingInvite(invite.id, true)}>
-                  <ThemedText type="linkPrimary">Hyväksy</ThemedText>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => respondToPendingInvite(invite.id, false)}>
-                  <ThemedText type="small">Hylkää</ThemedText>
-                </Pressable>
-              </View>
-            </ThemedView>
+          {sharing.pendingInvitesForMe.map((invite) => (
+            <PendingInviteBanner
+              key={invite.id}
+              inviterName={sharing.inviterNames.get(invite.inviter_id)}
+              categoryName={pendingInviteCategoryNames.get(invite.category_id)}
+              onRespond={(accept) => respondToPendingInvite(invite.id, accept)}
+            />
           ))}
 
           <InlineCategoryForm
@@ -351,106 +274,31 @@ export default function CategoriesScreen() {
                 Ei vielä luokkia. Lisää ensimmäinen yllä.
               </ThemedText>
             }
-            renderItem={({ item }) => {
-              const isOwner = item.user_id === session?.user.id;
-              const isShared = sharedCategoryIds.has(item.id);
-
-              return (
-                <ThemedView type="surface" style={[styles.categoryCard, wide && styles.gridCell]}>
-                  <CategoryRow
-                    category={item}
-                    isSubcategory={false}
-                    isShared={isShared}
-                    isOwner={isOwner}
-                    isEditing={editingId === item.id}
-                    editingName={editingName}
-                    onChangeEditingName={setEditingName}
-                    onStartEdit={() => startEditing(item.id, item.name)}
-                    onArchive={() => setArchiveCategoryTarget(item)}
-                    onSaveEdit={saveEditing}
-                    onCancelEdit={cancelEditing}
-                    onDelete={() => confirmDelete(item.id, item.name, item.children.length)}
-                    onShare={() => setShareCategory(item)}
-                    sharedWithNames={sharedWithByCategory.get(item.id)}
-                  />
-
-                  {item.children.map((child) => (
-                    <CategoryRow
-                      key={child.id}
-                      category={child}
-                      isSubcategory
-                      isShared={isShared}
-                      isOwner={isOwner}
-                      isEditing={editingId === child.id}
-                      editingName={editingName}
-                      onChangeEditingName={setEditingName}
-                      onStartEdit={() => startEditing(child.id, child.name)}
-                      onArchive={() => setArchiveCategoryTarget(child)}
-                      onSaveEdit={saveEditing}
-                      onCancelEdit={cancelEditing}
-                      onDelete={() => confirmDelete(child.id, child.name, 0)}
-                    />
-                  ))}
-
-                  {isOwner &&
-                    (subcategoryParentId === item.id ? (
-                      <InlineCategoryForm
-                        value={newSubcategoryName}
-                        onChangeText={setNewSubcategoryName}
-                        onSubmit={() => handleAddSubcategory(item.id)}
-                        placeholder="Alaluokan nimi"
-                        autoFocus
-                      />
-                    ) : (
-                      <Pressable
-                        accessibilityRole="button"
-                        onPress={() => setSubcategoryParentId(item.id)}
-                        style={styles.addSubcategory}>
-                        <Icon name="add" size={18} color="primary" />
-                        <ThemedText type="linkPrimary">Lisää alaluokka</ThemedText>
-                      </Pressable>
-                    ))}
-                </ThemedView>
-              );
-            }}
+            renderItem={({ item }) => (
+              <CategoryCard
+                category={item}
+                isOwner={item.user_id === session?.user.id}
+                isShared={sharing.sharedCategoryIds.has(item.id)}
+                sharedWithNames={sharing.sharedWith.get(item.id)}
+                editingId={editingId}
+                editingName={editingName}
+                onChangeEditingName={setEditingName}
+                onStartEdit={startEditing}
+                onSaveEdit={saveEditing}
+                onCancelEdit={cancelEditing}
+                onArchive={setArchiveCategoryTarget}
+                onDelete={(category, subcategoryCount) => confirmDelete(category.id, category.name, subcategoryCount)}
+                onShare={setShareCategory}
+                onAddSubcategory={(name) => handleAddSubcategory(item.id, name)}
+                wide={wide}
+              />
+            )}
             ListFooterComponent={
-              archivedCategories.length > 0 ? (
-                <View style={styles.archivedSection}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ expanded: showArchived }}
-                    onPress={() => setShowArchived((current) => !current)}
-                    style={categoryRowStyles.nameRow}>
-                    <Icon name={showArchived ? 'chevronDown' : 'chevronRight'} size={18} color="primary" />
-                    <ThemedText type="linkPrimary">
-                      Arkistoidut luokat ({archivedCategories.length})
-                    </ThemedText>
-                  </Pressable>
-
-                  {showArchived &&
-                    archivedCategories.map((category) => (
-                      <ThemedView key={category.id} type="surface" style={styles.categoryCard}>
-                        <View style={categoryRowStyles.row}>
-                          <View style={categoryRowStyles.name}>
-                            <ThemedText type="smallBold">
-                              {archivedRowLabel(category, categories)}
-                            </ThemedText>
-                            <ThemedText type="small" themeColor="textSecondary">
-                              {category.archived_from
-                                ? `Arkistoitu ${isoDateToFinnish(category.archived_from)} alkaen`
-                                : 'Arkistoitu kokonaan'}
-                            </ThemedText>
-                          </View>
-                          <Pressable
-                            accessibilityRole="button"
-                            onPress={() => confirmUnarchive(category)}>
-                            <ThemedText type="linkPrimary">Palauta</ThemedText>
-                          </Pressable>
-                        </View>
-                      </ThemedView>
-                    ))}
-                </View>
-              ) : null
+              <ArchivedCategoriesSection
+                archived={archivedCategories}
+                allCategories={categories}
+                onUnarchive={confirmUnarchive}
+              />
             }
           />
         )}
@@ -465,7 +313,7 @@ export default function CategoriesScreen() {
           }
           userId={session.user.id}
           onClose={() => setShareCategory(null)}
-          onInvitesChanged={fetchSharingInfo}
+          onInvitesChanged={sharing.reload}
         />
       )}
 
@@ -517,34 +365,5 @@ const styles = StyleSheet.create({
   gridRow: {
     gap: Spacing.three,
     alignItems: 'flex-start',
-  },
-  gridCell: {
-    flex: 1,
-  },
-  // Rows are already 44pt tall (their "..." buttons' touch target), so the
-  // card adds no gap of its own between them.
-  categoryCard: {
-    borderRadius: Spacing.three,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-  },
-  addSubcategory: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one,
-    minHeight: 44,
-  },
-  inviteBanner: {
-    borderRadius: Spacing.three,
-    padding: Spacing.three,
-    gap: Spacing.two,
-  },
-  inviteBannerActions: {
-    flexDirection: 'row',
-    gap: Spacing.four,
-  },
-  archivedSection: {
-    gap: Spacing.two,
-    marginTop: Spacing.three,
   },
 });
