@@ -1,3 +1,4 @@
+import { describeFunctionError } from '@/lib/edge-functions';
 import { supabase } from '@/lib/supabase';
 
 export type ChatRole = 'user' | 'assistant';
@@ -44,7 +45,9 @@ export async function sendChatMessage(
   const { data, error } = await supabase.functions.invoke('chat-assistant', {
     body: { messages },
   });
-  if (error) return { data: null, error: error.message };
+  // error.message is always the generic "non-2xx status code" - the
+  // function's own message (e.g. the daily limit's 429) is in the body.
+  if (error) return { data: null, error: await describeFunctionError(error) };
   if (data?.error) return { data: null, error: data.error as string };
   return { data: data as ChatAssistantResponse, error: null };
 }

@@ -37,6 +37,7 @@ import {
   fetchMyAcceptedInvites,
   fetchMyPendingInvites,
   inviteToCategory,
+  normalizeInviteEmail,
   respondToInvite,
   revokeInvite,
   type CategoryInvite,
@@ -494,8 +495,11 @@ export default function CategoriesScreen() {
 
   async function sendInvite() {
     if (!session || !shareCategory) return;
-    const email = shareEmail.trim();
-    if (!email) return;
+    const email = normalizeInviteEmail(shareEmail);
+    if (!email) {
+      setShareMessage('Anna kelvollinen sähköpostiosoite.');
+      return;
+    }
 
     const { dbError, mailError } = await inviteToCategory(shareCategory.id, session.user.id, email);
     if (dbError) {
