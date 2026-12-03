@@ -160,6 +160,7 @@ export type Database = {
           status: 'pending' | 'accepted' | 'declined';
           created_at: string;
           responded_at: string | null;
+          last_emailed_at: string | null;
         };
         Insert: {
           id?: string;
@@ -170,6 +171,7 @@ export type Database = {
           status?: 'pending' | 'accepted' | 'declined';
           created_at?: string;
           responded_at?: string | null;
+          last_emailed_at?: string | null;
         };
         Update: {
           id?: string;
@@ -180,6 +182,7 @@ export type Database = {
           status?: 'pending' | 'accepted' | 'declined';
           created_at?: string;
           responded_at?: string | null;
+          last_emailed_at?: string | null;
         };
         Relationships: [
           {
