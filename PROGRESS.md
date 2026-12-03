@@ -19,11 +19,22 @@ Tracks what's done, what's left, and why things were built the way they were. Se
 
 ## Unfinished / open
 
+- **Code review fixes (2026-12-03) need manual deploy steps**: run `supabase/sql/017_security_hardening.sql` in the SQL editor first, then redeploy all four edge functions (`parse-receipt`, `chat-assistant`, `send-category-invite`, `delete-account`) - `send-category-invite` fails without 017's `last_emailed_at` column and `email_has_account()`. No app rebuild needed beyond a normal JS update.
+- **Open findings from the 2026-12-03 code review**, not fixed yet:
+  - App lock: unlimited PIN attempts (no lockout/backoff), PIN hashed with unsalted SHA-256.
+  - `parse-receipt` has no per-user rate limit (only auth); a signed-in user can still spend Gemini quota in a loop.
+  - `createRecurringExpense` isn't atomic - if the first occurrence's insert fails, the series row stays and keeps generating.
+  - Expired receipt photo cleanup in `settings-receipts.tsx` stops at the first `File.delete()` that throws.
+  - Amounts over 99 999 999,99 € pass client validation and come back as a raw "numeric field overflow" error.
+  - The Supabase session in SecureStore can exceed its recommended 2048-byte value size (esp. with Google sign-in).
+  - Structure: `categories.tsx` is ~1000 lines/23 `useState`s; the owner-name lookup effect is copy-pasted in five screens (a `useOwnerNames` hook); several screens still call `supabase` directly for queries `src/lib` should own; `index.tsx` re-implements `parseAmountInput`; `expo-sqlite`, `expo-glass-effect` and `expo-system-ui` are unused (removing them needs a native rebuild).
+  - `npm audit` still lists 6 advisories in Expo CLI/Metro build tooling, fixable only by downgrading Expo - wait for an upstream release.
+
 - **Issue #56** - inviting someone to a shared category by email doesn't create an account for them if they don't already have one; they currently have to register separately first, then the invite resolves.
 - **Issue #48** - final pre-release testing pass hasn't been done.
 - **Issue #44** - no dedicated home/dashboard screen; Menot (the expense list) is the landing tab today.
 - **Menoluotsi rename needs manual steps after merge**: in Supabase Dashboard -> Authentication -> URL Configuration add `menoluotsi://auth-callback` and `menoluotsi:///reset-password` (keep the old `kuittisovellus://` ones until every device runs the new build); redeploy `send-category-invite` and `chat-assistant`; regenerate and rebuild the native app with `npx expo prebuild --clean` then `npm run android` (a plain `npm run android` reuses an existing `android/` folder with the old package, scheme, icon and fonts) and uninstall the old `com.anonymous.kuittisovellus` app from test devices; register `menoluotsi.fi` and check trademarks (PRH, TMview) before release. Category invites emailed before the rename still link to `kuittisovellus://` and won't open the new app.
-- No component/integration tests exist, only unit tests for pure logic in `src/lib/*`. UI changes are currently verified manually (Playwright on web, or a real device/emulator for native-only behavior).
+- No component/integration tests exist, only unit tests for pure logic in `src/lib/*` and the SQL RLS tests (`npm run test:rls`). Edge function input validation is untested (the functions are single Deno files by convention). UI changes are currently verified manually (Playwright on web, or a real device/emulator for native-only behavior).
 
 ## Known bugs
 
@@ -40,6 +51,9 @@ None currently tracked as open beyond what's listed above. Two real bugs were ca
 - **Edge functions deliberately don't share a common module.** Each one is pasted whole into the Supabase Dashboard; a shared `lib.ts` imported across functions would break that deploy path, so some boilerplate duplication (CORS headers, `jsonResponse`) across `parse-receipt`/`chat-assistant`/`send-category-invite`/`delete-account` is accepted on purpose rather than refactored away.
 
 ## Things not to do
+
+- Don't add or change an RLS policy without a check for it in `supabase/tests/rls.test.sql` - including the "other user tries it" case. Policies that only look at `user_id` on UPDATE, or a WITH CHECK that doesn't restrict which columns change, are how migration 017's holes got in.
+- Don't echo an upstream error body (Gemini, Resend, Anthropic, Postgres) from an edge function to the client - log it with `console.error` and return a generic Finnish message.
 
 - Don't add a new tab, or rename/relabel one, in only `app-tabs.tsx` - `app-tabs.web.tsx` is a second, independent implementation and must be updated too, or the tab silently won't exist on web.
 - Don't use `=== null` / `!== null` to check a column that might not exist yet on the live table - Postgrest omits missing columns (`undefined`) rather than nulling them; use a falsy check.
