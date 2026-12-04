@@ -22,6 +22,11 @@ const FINNISH_MONTHS = [
   'Joulukuu',
 ];
 
+/** A month's Finnish name, capitalized as in a heading ("Joulukuu"). */
+export function finnishMonthName(monthIndex: number): string {
+  return FINNISH_MONTHS[monthIndex];
+}
+
 const MS_PER_DAY = 86_400_000;
 
 function toIso(date: Date): string {
