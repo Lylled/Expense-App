@@ -37,10 +37,6 @@ export type CategorySearchPickerProps = CategoryDropdownProps & {
   // selectedCategoryId - for a bulk-assign trigger ("Aseta luokka
   // valituille"), there's no single current value to show.
   triggerLabel?: string;
-  // An extra selectable row alongside the real top-level categories, for a
-  // caller-specific option that isn't a category at all (e.g. budgets'
-  // "Koko talous" - no category id, used with a caller-chosen sentinel id).
-  extraRootOption?: { id: string; label: string };
 };
 
 // A Modal-based category picker for screens that show many of these side by
@@ -54,7 +50,6 @@ export function CategorySearchPicker({
   selectedCategoryId,
   onSelect,
   triggerLabel,
-  extraRootOption,
 }: CategorySearchPickerProps) {
   const theme = useTheme();
   const [isOpen, setIsOpen] = useState(false);
@@ -65,18 +60,10 @@ export function CategorySearchPicker({
 
   const rows: Row[] = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    const extraRow: Row[] =
-      extraRootOption && extraRootOption.label.toLowerCase().includes(needle)
-        ? [{ kind: 'option', id: extraRootOption.id, label: extraRootOption.label }]
-        : [];
-
     if (needle) {
-      return [
-        ...extraRow,
-        ...searchOptions
-          .filter((option) => option.searchText.includes(needle))
-          .map((option): Row => ({ kind: 'option', id: option.id, label: option.label })),
-      ];
+      return searchOptions
+        .filter((option) => option.searchText.includes(needle))
+        .map((option): Row => ({ kind: 'option', id: option.id, label: option.label }));
     }
 
     if (openParent) {
@@ -92,25 +79,17 @@ export function CategorySearchPicker({
       ];
     }
 
-    return [
-      ...extraRow,
-      ...categories.map(
-        (category): Row => ({
-          kind: 'parent',
-          id: category.id,
-          label: category.name,
-          hasChildren: category.children.length > 0,
-        })
-      ),
-    ];
-  }, [categories, extraRootOption, openParent, query, searchOptions]);
+    return categories.map(
+      (category): Row => ({
+        kind: 'parent',
+        id: category.id,
+        label: category.name,
+        hasChildren: category.children.length > 0,
+      })
+    );
+  }, [categories, openParent, query, searchOptions]);
 
-  const label =
-    triggerLabel ??
-    (extraRootOption && selectedCategoryId === extraRootOption.id
-      ? extraRootOption.label
-      : findSelectedName(categories, selectedCategoryId)) ??
-    'Valitse luokka';
+  const label = triggerLabel ?? findSelectedName(categories, selectedCategoryId) ?? 'Valitse luokka';
 
   function handleRowPress(row: Row) {
     if (row.kind === 'back') {

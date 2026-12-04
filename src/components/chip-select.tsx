@@ -10,17 +10,24 @@ export type ChipSelectProps<T extends string> = {
   options: ChipSelectOption<T>[];
   selectedValue: T;
   onSelect: (value: T) => void;
+  // Names the group for a screen reader - the question the chips answer.
+  accessibilityLabel?: string;
 };
 
 // A row of always-visible options (as opposed to SelectDropdown, which hides
 // the choices behind a collapsed trigger) - right for a handful of options
 // where showing them all at once beats an extra tap, e.g. a theme or period
 // kind choice.
-export function ChipSelect<T extends string>({ options, selectedValue, onSelect }: ChipSelectProps<T>) {
+export function ChipSelect<T extends string>({
+  options,
+  selectedValue,
+  onSelect,
+  accessibilityLabel,
+}: ChipSelectProps<T>) {
   const theme = useTheme();
 
   return (
-    <View style={styles.row} accessibilityRole="radiogroup">
+    <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel}>
       {options.map((option) => {
         const selected = option.value === selectedValue;
         return (

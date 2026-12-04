@@ -42,10 +42,15 @@ const PERIOD_KIND_LABELS: Record<BudgetPeriodKind, string> = {
   all_time: 'Koko aika',
 };
 
-// Not a real category id - lets "Koko talous" live inside the same picker
-// as an ordinary-looking option instead of a separate toggle, since picking
-// a specific category is the more common case.
-const HOUSEHOLD_SENTINEL = '__household__';
+// What a budget covers: the whole household (no category), or one
+// category. Chosen first and on its own, so "Koko talous" isn't hidden as
+// a row inside the category picker.
+type BudgetScope = 'household' | 'category';
+
+const SCOPE_OPTIONS: { value: BudgetScope; label: string }[] = [
+  { value: 'household', label: 'Koko talous' },
+  { value: 'category', label: 'Yksi luokka' },
+];
 
 export default function BudgetsScreen() {
   const theme = useTheme();
@@ -59,6 +64,8 @@ export default function BudgetsScreen() {
   const [errorMessage, setErrorMessage] = useState('');
 
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [formScope, setFormScope] = useState<BudgetScope>('household');
+  // The picked category while formScope is 'category' (null until one is picked).
   const [formCategoryId, setFormCategoryId] = useState<string | null>(null);
   const [formPeriodKind, setFormPeriodKind] = useState<BudgetPeriodKind>('month');
   const [formAmountText, setFormAmountText] = useState('');
@@ -124,6 +131,7 @@ export default function BudgetsScreen() {
 
   function resetForm() {
     setEditingId(null);
+    setFormScope('household');
     setFormCategoryId(null);
     setFormPeriodKind('month');
     setFormAmountText('');
@@ -132,6 +140,7 @@ export default function BudgetsScreen() {
 
   function startEditingBudget(budget: Budget) {
     setEditingId(budget.id);
+    setFormScope(budget.category_id ? 'category' : 'household');
     setFormCategoryId(budget.category_id);
     setFormPeriodKind(budget.period_kind);
     setFormAmountText(formatAmountInput(budget.amount));
@@ -156,6 +165,7 @@ export default function BudgetsScreen() {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       startEditingBudget(existing);
     } else {
+      setFormScope(categoryId ? 'category' : 'household');
       setFormCategoryId(categoryId);
       setFormPeriodKind(periodKind);
     }
@@ -171,14 +181,20 @@ export default function BudgetsScreen() {
       return;
     }
 
+    const targetCategoryId = formScope === 'household' ? null : formCategoryId;
+    if (formScope === 'category' && !targetCategoryId) {
+      setFormMessage('Valitse luokka, jota budjetti koskee.');
+      return;
+    }
+
     if (!session) return;
 
     setIsSaving(true);
     // Editing changes that same budget (even to another scope or period);
     // only a new one goes through setBudget's upsert.
     const error = editingId
-      ? await updateBudget(editingId, formCategoryId, formPeriodKind, amountValue)
-      : await setBudget(session.user.id, formCategoryId, formPeriodKind, amountValue);
+      ? await updateBudget(editingId, targetCategoryId, formPeriodKind, amountValue)
+      : await setBudget(session.user.id, targetCategoryId, formPeriodKind, amountValue);
     setIsSaving(false);
 
     if (error) {
@@ -213,17 +229,36 @@ export default function BudgetsScreen() {
       <ThemedView type="surface" style={styles.form}>
         <ThemedText type="smallBold">{editingId ? 'Muokkaa budjettia' : 'Uusi budjetti'}</ThemedText>
 
-        <CategorySearchPicker
-          categories={pickerCategories}
-          selectedCategoryId={formCategoryId ?? HOUSEHOLD_SENTINEL}
-          onSelect={(id) => setFormCategoryId(id === HOUSEHOLD_SENTINEL ? null : id)}
-          extraRootOption={{ id: HOUSEHOLD_SENTINEL, label: 'Koko talous' }}
+        <ThemedText type="small" themeColor="textSecondary">
+          Mitä budjetti koskee?
+        </ThemedText>
+        <ChipSelect
+          options={SCOPE_OPTIONS}
+          selectedValue={formScope}
+          onSelect={setFormScope}
+          accessibilityLabel="Mitä budjetti koskee?"
         />
+        <ThemedText type="small" themeColor="textSecondary">
+          {formScope === 'household'
+            ? 'Kaikki menosi yhteensä, myös sinulle jaettujen luokkien menot.'
+            : 'Valitun luokan menot. Pääluokan budjettiin lasketaan myös sen alaluokat.'}
+        </ThemedText>
+        {formScope === 'category' && (
+          <CategorySearchPicker
+            categories={pickerCategories}
+            selectedCategoryId={formCategoryId}
+            onSelect={setFormCategoryId}
+          />
+        )}
 
+        <ThemedText type="small" themeColor="textSecondary">
+          Jakso
+        </ThemedText>
         <ChipSelect
           options={BUDGET_PERIOD_KINDS.map((kind) => ({ value: kind, label: PERIOD_KIND_LABELS[kind] }))}
           selectedValue={formPeriodKind}
           onSelect={setFormPeriodKind}
+          accessibilityLabel="Jakso"
         />
 
         <TextInput
