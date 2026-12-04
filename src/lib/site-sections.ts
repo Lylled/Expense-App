@@ -1,13 +1,14 @@
-// The web build's site navigation: the five top-level sections, and which
+// The web build's site navigation: the six top-level sections, and which
 // section (and parent page) every other route belongs to - used for the
 // header's active link and the breadcrumb on pages opened on top of a tab.
 
-export type SiteSectionKey = 'index' | 'categories' | 'summary' | 'chat' | 'settings';
+export type SiteSectionKey = 'index' | 'expenses' | 'categories' | 'summary' | 'chat' | 'settings';
 
 export type SiteLink = { label: string; href: string };
 
 export const SITE_SECTIONS: readonly (SiteLink & { key: SiteSectionKey })[] = [
-  { key: 'index', label: 'Menot', href: '/' },
+  { key: 'index', label: 'Etusivu', href: '/' },
+  { key: 'expenses', label: 'Menot', href: '/expenses' },
   { key: 'categories', label: 'Luokat', href: '/categories' },
   { key: 'summary', label: 'Koosteet', href: '/summary' },
   { key: 'chat', label: 'Assistentti', href: '/chat' },

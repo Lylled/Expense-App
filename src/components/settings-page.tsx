@@ -10,7 +10,8 @@ import { usePageColumn } from '@/hooks/use-page-column';
 
 type SettingsPageProps = PropsWithChildren<{
   title: string;
-  // Off for a tab's own page (Asetukset), which has nothing to go back to.
+  // Off for a page that is a site section of its own (Asetukset on the web),
+  // which has nothing to go back to.
   showBack?: boolean;
 }>;
 
