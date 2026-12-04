@@ -14,7 +14,10 @@ type InfoSection = {
 };
 
 // Every statement here must stay true of the code - check it against
-// the implementation (and the RLS tests) whenever a feature changes.
+// the implementation (and the RLS tests) whenever a feature changes. The
+// Gemini no-training statement rests on the Gemini API terms for a
+// developer account in the EEA (the paid-tier data terms apply to every
+// tier there); revisit it if the account or those terms change.
 const SECTIONS: InfoSection[] = [
   {
     title: 'Tietoturva osana kehitystä',
@@ -46,8 +49,8 @@ const SECTIONS: InfoSection[] = [
   {
     title: 'Kuittien kuvat',
     body: IS_WEB
-      ? 'Selaimessa kuittikuvaa ei tallenneta mihinkään. Kun luet kuitin, kuva sekä aiempien menojesi kuvaukset ja luokat lähetetään Googlen Gemini-tekoälypalveluun, joka tunnistaa kuitin rivit ja ehdottaa niille luokat. Muulloin kuvia ei lähetetä mihinkään.'
-      : 'Päätät itse, tallennetaanko kuittikuva ollenkaan ja mihin (Asetukset -> Kuittikuvat) - vaihtoehdot ovat sovelluksen oma tallennustila, laitteen kuvagalleria tai ei tallennusta lainkaan. Kuva tallentuu vasta, kun tallennat kuitin menot, ja vain tähän laitteeseen. Kun luet kuitin kuittiskannauksella, kuva sekä aiempien menojesi kuvaukset ja luokat lähetetään Googlen Gemini-tekoälypalveluun, joka tunnistaa kuitin rivit ja ehdottaa niille luokat. Muulloin kuvia ei lähetetä mihinkään.',
+      ? 'Selaimessa kuittikuvaa ei tallenneta mihinkään. Kun luet kuitin, kuva sekä aiempien menojesi kuvaukset ja luokat lähetetään Googlen Gemini-tekoälypalveluun, joka tunnistaa kuitin rivit ja ehdottaa niille luokat. Google ei käytä kuvia eikä menotietojasi tuotteidensa tai tekoälymalliensa kehittämiseen. Muulloin kuvia ei lähetetä mihinkään.'
+      : 'Päätät itse, tallennetaanko kuittikuva ollenkaan ja mihin (Asetukset -> Kuittikuvat) - vaihtoehdot ovat sovelluksen oma tallennustila, laitteen kuvagalleria tai ei tallennusta lainkaan. Kuva tallentuu vasta, kun tallennat kuitin menot, ja vain tähän laitteeseen. Kun luet kuitin kuittiskannauksella, kuva sekä aiempien menojesi kuvaukset ja luokat lähetetään Googlen Gemini-tekoälypalveluun, joka tunnistaa kuitin rivit ja ehdottaa niille luokat. Google ei käytä kuvia eikä menotietojasi tuotteidensa tai tekoälymalliensa kehittämiseen. Muulloin kuvia ei lähetetä mihinkään.',
   },
   {
     title: 'Tekoälyavustaja',

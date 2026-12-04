@@ -19,12 +19,10 @@ Tracks what's done, what's left, and why things were built the way they were. Se
 
 ## Unfinished / open
 
-- **Code review fixes (2026-12-03) need manual deploy steps**, in this order:
-  1. Run `supabase/sql/017_security_hardening.sql`, `018_receipt_scan_usage.sql` and `019_display_name_length.sql` in the SQL editor, in that order.
-  2. Redeploy all four edge functions (`parse-receipt`, `chat-assistant`, `send-category-invite`, `delete-account`). `send-category-invite` fails without 017 (`last_emailed_at`, `email_has_account()`), and `parse-receipt` refuses to scan without 018 (`increment_receipt_scan_usage`).
-  3. In Supabase Dashboard -> Authentication -> Providers -> Email, raise the minimum password length to 8 to match the app (`MIN_PASSWORD_LENGTH`) - otherwise the API itself still accepts 6.
-  4. Rebuild the native app (`npx expo prebuild --clean`, then `npm run android`): `expo-sqlite` was removed.
-  5. Check on an Android device what the web build can't show: the shared action sheet (a row's "..." menu; deleting a recurring expense offers all three choices); wrong PIN 5 times -> 30 s lockout, an existing PIN still unlocks; staying signed in across an app restart (chunked session storage); signing out removes the app lock; the sign-up form scrolls above the keyboard.
+- **Code review fixes (2026-12-03)**: migrations 017-019 have been run and all four edge functions redeployed (2026-12-04). Still to do:
+  1. In Supabase Dashboard -> Authentication -> Providers -> Email, raise the minimum password length to 8 to match the app (`MIN_PASSWORD_LENGTH`) - otherwise the API itself still accepts 6.
+  2. Rebuild the native app (`npx expo prebuild --clean`, then `npm run android`): `expo-sqlite` was removed.
+  3. Check on an Android device what the web build can't show: the shared action sheet (a row's "..." menu; deleting a recurring expense offers all three choices); wrong PIN 5 times -> 30 s lockout, an existing PIN still unlocks; staying signed in across an app restart (chunked session storage); signing out removes the app lock; the sign-up form scrolls above the keyboard.
 - **Gemini needs a billing account before release**: the Gemini API terms (effective 2026-03-23) allow only Paid Services in an app offered to users in the EEA, Switzerland or the UK, and the API is a Paid Service only through a Cloud project with an active billing account. Link one to the `GEMINI_API_KEY` key's project (Google AI Studio -> API keys, "Plan" column; or Projects, "Billing Tier": Tier 1 or above). Data use isn't the issue in the EEA - there the paid-tier data terms (no use for product improvement) apply to the free tier too.
 - **Still open after the 2026-12-03 code review**:
   - `npm audit` lists 6 advisories in Expo CLI/Metro build tooling, fixable only by downgrading Expo - wait for an upstream release.
