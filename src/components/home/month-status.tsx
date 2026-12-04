@@ -24,6 +24,9 @@ const BAR_COLOR = {
 } as const;
 
 function comparisonText(status: MonthStatus): string | null {
+  // "100 % vähemmän" on the first days of a month only says nothing's
+  // been spent yet - say that instead.
+  if (status.comparableTotal === 0) return 'Tässä kuussa ei vielä menoja tähän päivään mennessä';
   if (status.comparisonPercentage === null) return null;
   const amount = formatPercent(Math.abs(status.comparisonPercentage));
   const month = `${status.previousMonthName}ssa`;
@@ -55,13 +58,16 @@ export function MonthStatusBlock({ status, hasHouseholdBudget, monthName, large 
           <ThemedText type="small" style={styles.muted}>
             {label}
           </ThemedText>
-          <ThemedText
-            style={[styles.headline, large && styles.headlineLarge, styles.light]}
-            accessibilityLabel={`${label} ${headline}`}>
+          <ThemedText style={[styles.headline, large && styles.headlineLarge, styles.light]}>
             {headline}
           </ThemedText>
+          {status && !large && (
+            <ThemedText type="small" style={styles.muted}>
+              {status.daysLeft === 1 ? 'Kuuta jäljellä 1 päivä' : `Kuuta jäljellä ${status.daysLeft} päivää`}
+            </ThemedText>
+          )}
         </View>
-        {status && (
+        {status && large && (
           <View style={styles.side}>
             <ThemedText style={[styles.days, styles.light]}>{status.daysLeft}</ThemedText>
             <ThemedText type="small" style={styles.muted}>
@@ -121,6 +127,8 @@ const styles = StyleSheet.create({
   block: {
     gap: Spacing.three,
   },
+  // The days left sit beside the amount on the wide band and as a line
+  // under it on a phone, where side by side would break the amount.
   figures: {
     flexDirection: 'row',
     alignItems: 'flex-end',

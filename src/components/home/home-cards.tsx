@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { ExpenseListItem, ExpenseTableHeader } from '@/components/expense-list-item';
+import { ExpenseListItem } from '@/components/expense-list-item';
 import { HomeCard } from '@/components/home/home-card';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
@@ -13,11 +13,16 @@ import { ProgressBar } from '@/components/summary/progress-bar';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing, TabularNumbers, TextFieldStyle, inputColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { useWideLayout } from '@/hooks/use-wide-layout';
 import type { HomeData } from '@/hooks/use-home-data';
-import { formatAmount, type ExpenseWithCategory } from '@/lib/expenses';
+import { formatAmount, isoDateToFinnish, type ExpenseWithCategory } from '@/lib/expenses';
 import { shortDateWithWeekday } from '@/lib/home';
 import { formatPercent } from '@/lib/number-format';
+
+// Names the row, so a screen reader user can tell the edit buttons apart.
+function editLabel(expense: ExpenseWithCategory): string {
+  const what = expense.description || expense.category?.name || 'meno';
+  return `Muokkaa menoa: ${what}, ${isoDateToFinnish(expense.expense_date)}, ${formatAmount(expense.amount)}`;
+}
 
 function openExpense(expense: ExpenseWithCategory) {
   router.push({ pathname: '/expenses', params: { editId: expense.id } });
@@ -96,7 +101,7 @@ export function TopCategoriesCard({ top }: Pick<HomeData, 'top'>) {
   );
 }
 
-export function UpcomingCard({ upcoming }: Pick<HomeData, 'upcoming'>) {
+export function UpcomingCard({ upcoming, userId }: Pick<HomeData, 'upcoming'> & { userId: string | undefined }) {
   if (upcoming.length === 0) return null;
   return (
     <HomeCard title="Tulossa kahden viikon aikana">
@@ -114,11 +119,9 @@ export function UpcomingCard({ upcoming }: Pick<HomeData, 'upcoming'>) {
           <ThemedText type="smallBold" style={TabularNumbers}>
             {formatAmount(expense.amount)}
           </ThemedText>
-          <IconButton
-            icon="edit"
-            accessibilityLabel={`Muokkaa menoa ${expense.description || ''}`.trim()}
-            onPress={() => openExpense(expense)}
-          />
+          {expense.user_id === userId && (
+            <IconButton icon="edit" accessibilityLabel={editLabel(expense)} onPress={() => openExpense(expense)} />
+          )}
         </View>
       ))}
     </HomeCard>
@@ -126,17 +129,18 @@ export function UpcomingCard({ upcoming }: Pick<HomeData, 'upcoming'>) {
 }
 
 export function RecentCard({ recent, userId }: Pick<HomeData, 'recent'> & { userId: string | undefined }) {
-  const wide = useWideLayout();
   if (recent.length === 0) return null;
   return (
     <HomeCard title="Viimeisimmät menot" link={{ label: 'Kaikki menot', href: '/expenses' }}>
       <View>
-        {wide && <ExpenseTableHeader />}
         {recent.map((expense, index) => (
           <ExpenseListItem
             key={expense.id}
             expense={expense}
-            isFirst={!wide && index === 0}
+            isFirst={index === 0}
+            // Two-line rows even on a wide screen: Menot's table columns
+            // don't fit this card's column.
+            compact
             isLast={index === recent.length - 1}
             actions={
               // Menot only opens its own expenses for editing - one added by
@@ -144,7 +148,7 @@ export function RecentCard({ recent, userId }: Pick<HomeData, 'recent'> & { user
               expense.user_id === userId ? (
                 <IconButton
                   icon="edit"
-                  accessibilityLabel={`Muokkaa menoa ${expense.description || ''}`.trim()}
+                  accessibilityLabel={editLabel(expense)}
                   onPress={() => openExpense(expense)}
                 />
               ) : undefined

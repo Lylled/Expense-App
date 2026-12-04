@@ -61,6 +61,8 @@ export type MonthStatus = {
   monthTotal: number;
   /** Days so far vs. the same days of last month; null with nothing to compare. */
   comparisonPercentage: number | null;
+  /** Spent so far (up to today) - 0 means nothing to compare yet. */
+  comparableTotal: number;
   /** Lowercase, for running text ("marraskuu"). */
   previousMonthName: string;
   /** Today to the month's last day, today included. */
@@ -112,6 +114,7 @@ export function computeMonthStatus(input: {
   return {
     monthTotal,
     comparisonPercentage,
+    comparableTotal,
     previousMonthName: finnishMonthName(previousMonthIndex).toLowerCase(),
     daysLeft: countDaysInRange({ startIso: todayIso, endIso: month.endIso }),
     budget,

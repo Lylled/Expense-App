@@ -223,3 +223,16 @@ describe('shortDateWithWeekday', () => {
     expect(shortDateWithWeekday('2027-01-03')).toBe('su 3.1.');
   });
 });
+
+describe('computeMonthStatus comparable total', () => {
+  it('is zero when nothing has been spent up to today', () => {
+    const status = computeMonthStatus({
+      todayIso: TODAY,
+      visibleExpenses: [expense('a', 15, '2026-12-07', true)],
+      previousVisible: [expense('a', 30, '2026-11-02')],
+      budgets: [],
+    });
+    expect(status.comparableTotal).toBe(0);
+    expect(status.monthTotal).toBe(15);
+  });
+});

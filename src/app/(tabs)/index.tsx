@@ -96,7 +96,7 @@ export default function HomeScreen() {
               </View>
               <View style={[styles.column, styles.sideColumn]}>
                 <AttentionCard warnings={data.warnings} invites={data.invites} />
-                <UpcomingCard upcoming={data.upcoming} />
+                <UpcomingCard upcoming={data.upcoming} userId={session?.user.id} />
                 <AskKariCard />
               </View>
             </View>
@@ -138,7 +138,7 @@ export default function HomeScreen() {
           {newUserHint}
           <AttentionCard warnings={data.warnings} invites={data.invites} />
           <TopCategoriesCard top={data.top} />
-          <UpcomingCard upcoming={data.upcoming} />
+          <UpcomingCard upcoming={data.upcoming} userId={session?.user.id} />
           <RecentCard recent={data.recent} userId={session?.user.id} />
           <AskKariCard />
         </ScrollView>
