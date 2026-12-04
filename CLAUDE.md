@@ -50,6 +50,20 @@ The owner expects the relevant skills to be used, not just general knowledge - i
 - **Tests**: `rampstack-skills:qa-testing` / `rampstack-skills:test-case-authoring` when planning what to cover.
 - **Before calling work done**: `superpowers:verification-before-completion`; before opening a PR, `superpowers:requesting-code-review`.
 
+### Elephant-Goldfish Model (EGM)
+
+Google's EGM plugin reviews documents with "goldfish" reviewers - fresh subagents that never saw the conversation, so they catch assumptions the author (the "elephant") no longer notices. Its skills can only be started by the owner (`disable-model-invocation`; the Skill tool refuses them), so when one fits, **stop and suggest the exact command** for the owner to run rather than doing the work without it:
+
+- A design doc, spec or plan was written or changed (e.g. `docs/superpowers/specs/`, `docs/superpowers/plans/`): `/egm:egm-review <path>` before implementing it.
+- A larger feature that needs design decisions (a new table, a shared-data flow, anything touching RLS or an edge function's contract): `/egm:egm-brainstorm`, then `/egm:egm-draft`, then `/egm:egm-review` - instead of `superpowers:brainstorming` for that feature.
+- A small fix or refactor where a second, context-free look is worth it: `/egm:egm-lite`.
+- Checking whether docs (`CLAUDE.md`, `PROGRESS.md`, specs) still match the code: `/egm:egm-drift-report <folder>`.
+- Not `/egm:egm-bootstrap` unless the owner asks - it writes a README contract into every directory.
+
+Once the owner has started an EGM command, follow its instructions, including reading the other EGM skills' `SKILL.md` files it hands off to.
+
+EGM artifact directory: docs/egm
+
 ## Build & test commands
 
 - `npm run typecheck` - `tsc --noEmit`
