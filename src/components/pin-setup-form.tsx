@@ -6,6 +6,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { PIN_PATTERN } from '@/lib/app-lock';
+import { describeWeakPin } from '@/lib/pin-lockout';
 
 type PinSetupFormProps = {
   onSave: (pin: string) => void | Promise<void>;
@@ -26,13 +27,26 @@ export function PinSetupForm({ onSave, onCancel, saveLabel = 'Tallenna' }: PinSe
       setError('PIN-koodin pitää olla 4-6 numeroa.');
       return;
     }
+    const weakness = describeWeakPin(newPin);
+    if (weakness) {
+      setError(weakness);
+      return;
+    }
     if (newPin !== confirmPin) {
       setError('PIN-koodit eivät täsmää.');
       return;
     }
     setIsSaving(true);
-    await onSave(newPin);
-    setIsSaving(false);
+    try {
+      await onSave(newPin);
+    } catch (saveError) {
+      // SecureStore can refuse to write (e.g. a locked keystore) - say so
+      // instead of leaving the form stuck on "saving".
+      console.warn('PinSetupForm:', saveError);
+      setError('PIN-koodin tallennus epäonnistui. Yritä uudelleen.');
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   return (

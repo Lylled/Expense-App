@@ -1,54 +1,56 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ExpenseListItem } from '@/components/expense-list-item';
-import { SelectDropdown } from '@/components/select-dropdown';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
+import { BudgetCard } from '@/components/summary/budget-card';
+import { CategoryBreakdown } from '@/components/summary/category-breakdown';
+import { TopExpenses } from '@/components/summary/top-expenses';
+import { PeriodControls } from '@/components/summary/period-controls';
+import { TotalCard } from '@/components/summary/total-card';
 import {
   PageGutter,
   PageMaxWidth,
   Spacing,
-  TabularNumbers,
-  TextFieldStyle,
-  inputColors,
-} from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+  } from '@/constants/theme';
+import { useOwnerNames } from '@/hooks/use-owner-names';
 import { useWideLayout } from '@/hooks/use-wide-layout';
 import { useAuth } from '@/hooks/use-auth';
 import {
   budgetPeriodKindFor,
-  budgetProgressTone,
   fetchBudgets,
   findBudget,
-  type Budget,
-  type BudgetProgressTone,
-} from '@/lib/budgets';
+  type Budget } from '@/lib/budgets';
 import {
   decorateWithOwnerNames,
   fetchCategories,
-  foreignOwnerIds,
   groupByParent,
   type Category,
 } from '@/lib/categories';
 import { expensesToCsv } from '@/lib/csv-export';
-import { formatAmount, isoDateToFinnish, parseFinnishDate, type ExpenseWithCategory } from '@/lib/expenses';
+import {
+  fetchExpenseAmountsInRange,
+  fetchExpensesInRange,
+  isoDateToFinnish,
+  parseFinnishDate,
+  todayAsIsoDate,
+  type ExpenseAmount,
+  type ExpenseWithCategory,
+} from '@/lib/expenses';
 import { saveTextFile } from '@/lib/export-file';
 import {
   countDaysInRange,
   elapsedPercentage,
-  formatPeriodLabel,
   getPeriodRange,
-  getPreviousRange,
+  getComparison,
   shiftReferenceDate,
   type DateRange,
   type PeriodKind,
 } from '@/lib/period';
-import { fetchDisplayNames } from '@/lib/profile';
 import {
   buildBreakdown,
   expensesInScope,
@@ -56,57 +58,32 @@ import {
   parentScopeId,
   totalForScope,
 } from '@/lib/summary';
-import { supabase } from '@/lib/supabase';
-
-const PERIOD_LABELS: Record<PeriodKind, string> = {
-  week: 'Viikko',
-  month: 'Kuukausi',
-  year: 'Vuosi',
-  custom: 'Mukautettu',
-  allTime: 'Koko aika',
-};
 
 // Sentinel used only to mark "a range exists" for allTime, whose queries skip
 // date filtering entirely rather than reading these bounds.
 const ALL_TIME_RANGE: DateRange = { startIso: '0001-01-01', endIso: '9999-12-31' };
 
-const BUDGET_TONE_COLOR: Record<BudgetProgressTone, 'primary' | 'warning' | 'danger'> = {
-  normal: 'primary',
-  warning: 'warning',
-  over: 'danger',
-};
-
 export default function SummaryScreen() {
-  const theme = useTheme();
   const wide = useWideLayout();
   const { session } = useAuth();
 
   const [categories, setCategories] = useState<Category[]>([]);
-  const [ownerNames, setOwnerNames] = useState<Map<string, string>>(new Map());
   const [periodKind, setPeriodKind] = useState<PeriodKind>('month');
   const [referenceDate, setReferenceDate] = useState(() => new Date());
   const [customStartText, setCustomStartText] = useState('');
   const [customEndText, setCustomEndText] = useState('');
   const [scopeCategoryId, setScopeCategoryId] = useState<string | null>(null);
   const [expenses, setExpenses] = useState<ExpenseWithCategory[]>([]);
-  const [previousExpenses, setPreviousExpenses] = useState<
-    { category_id: string; amount: number; expense_date: string }[]
-  >([]);
+  const [previousExpenses, setPreviousExpenses] = useState<ExpenseAmount[]>([]);
+  // Which fetchExpenses call is the latest: switching periods quickly can
+  // let an older, slower response land after a newer one and overwrite it.
+  const latestRequestRef = useRef(0);
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  useEffect(() => {
-    if (!session) return;
-    const ownerIds = foreignOwnerIds(categories, session.user.id);
-    if (ownerIds.length === 0) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setOwnerNames(new Map());
-      return;
-    }
-    fetchDisplayNames(ownerIds).then(setOwnerNames);
-  }, [categories, session]);
+  const ownerNames = useOwnerNames(categories, session?.user.id);
 
   // Decorated with each category's owner, so a category shared with the
   // caller that happens to share a name with one of the caller's own is
@@ -149,63 +126,50 @@ export default function SummaryScreen() {
     });
   }, []);
 
+  // What "vs. previous period" compares - see getComparison. Null for "Koko
+  // aika" (nothing precedes it) and for a period that hasn't started yet.
+  const comparison = useMemo(
+    () => (range && periodKind !== 'allTime' ? getComparison(periodKind, range, todayAsIsoDate()) : null),
+    [range, periodKind]
+  );
+
   const fetchExpenses = useCallback(() => {
     if (!range) return;
+    const requestId = ++latestRequestRef.current;
     setIsLoading(true);
     setErrorMessage('');
 
-    const isAllTime = periodKind === 'allTime';
+    Promise.all([
+      fetchExpensesInRange(periodKind === 'allTime' ? null : range),
+      comparison
+        ? fetchExpenseAmountsInRange(comparison.previous)
+        : Promise.resolve({ data: [] as ExpenseAmount[], error: null }),
+    ]).then(([currentResult, previousResult]) => {
+      if (requestId !== latestRequestRef.current) return;
 
-    let currentQuery = supabase.from('expenses').select('*, category:categories(name)');
-    if (!isAllTime) {
-      currentQuery = currentQuery.gte('expense_date', range.startIso).lte('expense_date', range.endIso);
-    }
+      if (currentResult.error) setErrorMessage(currentResult.error);
+      else setExpenses(currentResult.data);
 
-    // "All time" has no preceding period to compare against.
-    const previousQuery = isAllTime
-      ? Promise.resolve({
-          data: [] as { category_id: string; amount: number; expense_date: string }[],
-          error: null,
-        })
-      : (() => {
-          const previousRange = getPreviousRange(range);
-          return supabase
-            .from('expenses')
-            .select('category_id, amount, expense_date')
-            .gte('expense_date', previousRange.startIso)
-            .lte('expense_date', previousRange.endIso);
-        })();
+      if (previousResult.error) setErrorMessage(previousResult.error);
+      else setPreviousExpenses(previousResult.data);
 
-    Promise.all([currentQuery.order('amount', { ascending: false }), previousQuery]).then(
-      ([currentResult, previousResult]) => {
-        if (currentResult.error) setErrorMessage(currentResult.error.message);
-        else setExpenses(currentResult.data ?? []);
+      setIsLoading(false);
+    });
+  }, [range, periodKind, comparison]);
 
-        if (previousResult.error) setErrorMessage(previousResult.error.message);
-        else setPreviousExpenses(previousResult.data ?? []);
-
-        setIsLoading(false);
-      }
-    );
-  }, [range, periodKind]);
-
-  useEffect(() => {
-    // Refetches when the chosen period/range changes while already focused -
-    // useFocusEffect below only covers mount and refocus, not an in-place
-    // period change.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchExpenses();
-  }, [fetchExpenses]);
+  // Runs on focus and again whenever the chosen period changes while
+  // focused (useFocusEffect re-runs when its callback changes) - one fetch
+  // per change, not one from here and another from a plain useEffect.
+  useFocusEffect(fetchExpenses);
 
   useFocusEffect(
     useCallback(() => {
       fetchCategoriesList();
-      fetchExpenses();
       fetchBudgetsList();
-    }, [fetchCategoriesList, fetchExpenses, fetchBudgetsList])
+    }, [fetchCategoriesList, fetchBudgetsList])
   );
 
-  const { total, previousTotal, breakdown, topExpenses, scopedExpenses } = useMemo(() => {
+  const { total, comparableTotal, previousTotal, breakdown, topExpenses, scopedExpenses } = useMemo(() => {
     // Keyed off the raw (undecorated, unfiltered) categories - every one
     // ever fetched, archived or not, is needed here to know which expenses
     // an archived category should still drop even for a period that's
@@ -214,16 +178,32 @@ export default function SummaryScreen() {
     const visibleExpenses = filterArchivedExpenses(expenses, categoriesById);
     const visiblePreviousExpenses = filterArchivedExpenses(previousExpenses, categoriesById);
     const scopedExpenses = expensesInScope(grouped, visibleExpenses, scopeCategoryId);
+    const total = scopedExpenses.reduce((sum, expense) => sum + expense.amount, 0);
+    // Only the days that are compared: while the period is in progress, not
+    // its upcoming recurring expenses (already materialized ahead) either.
+    const comparableTotal = comparison
+      ? scopedExpenses
+          .filter(
+            (expense) =>
+              expense.expense_date >= comparison.current.startIso &&
+              expense.expense_date <= comparison.current.endIso
+          )
+          .reduce((sum, expense) => sum + expense.amount, 0)
+      : total;
     return {
       scopedExpenses,
-      total: scopedExpenses.reduce((sum, expense) => sum + expense.amount, 0),
+      total,
+      comparableTotal,
       previousTotal: totalForScope(grouped, visiblePreviousExpenses, scopeCategoryId),
       breakdown: buildBreakdown(grouped, visibleExpenses, scopeCategoryId),
       topExpenses: [...scopedExpenses].sort((a, b) => b.amount - a.amount).slice(0, 5),
     };
-  }, [grouped, categories, expenses, previousExpenses, scopeCategoryId]);
-  const averagePerDay = range && periodKind !== 'allTime' ? total / countDaysInRange(range) : null;
-  const comparisonPercentage = previousTotal > 0 ? ((total - previousTotal) / previousTotal) * 100 : null;
+  }, [grouped, categories, expenses, previousExpenses, scopeCategoryId, comparison]);
+  // Per day so far, for a period in progress - not spread over days that
+  // haven't happened yet.
+  const averagePerDay = comparison ? comparableTotal / countDaysInRange(comparison.current) : null;
+  const comparisonPercentage =
+    comparison && previousTotal > 0 ? ((comparableTotal - previousTotal) / previousTotal) * 100 : null;
   const scopeName = scopeCategoryId
     ? (displayCategories.find((category) => category.id === scopeCategoryId)?.name ?? 'Luokka poistettu')
     : 'Kaikki';
@@ -243,8 +223,6 @@ export default function SummaryScreen() {
     setReferenceDate((current) => shiftReferenceDate(periodKind, current, direction));
   }
 
-  const budgetSpentPercentage = budget ? (total / budget.amount) * 100 : null;
-  const budgetBarColor = theme[BUDGET_TONE_COLOR[budgetProgressTone(budgetSpentPercentage ?? 0)]];
   const budgetElapsedPercentage =
     range && budgetPeriodKind === 'month' ? elapsedPercentage(range) : null;
 
@@ -285,55 +263,17 @@ export default function SummaryScreen() {
               ))}
           </View>
 
-          <View style={wide ? styles.periodControlsWide : styles.periodControls}>
-            <SelectDropdown
-              options={(Object.keys(PERIOD_LABELS) as PeriodKind[]).map((kind) => ({
-                value: kind,
-                label: PERIOD_LABELS[kind],
-              }))}
-              selectedValue={periodKind}
-              onSelect={(value) => selectPeriodKind(value as PeriodKind)}
-            />
-
-            {periodKind === 'allTime' ? (
-              <View style={styles.periodNavRow}>
-                <ThemedText type="smallBold">Koko aika</ThemedText>
-              </View>
-            ) : periodKind !== 'custom' ? (
-              <View style={styles.periodNavRow}>
-                <IconButton
-                  icon="chevronLeft"
-                  onPress={() => stepPeriod(-1)}
-                  accessibilityLabel="Edellinen ajanjakso"
-                />
-                <ThemedText type="smallBold">
-                  {range ? formatPeriodLabel(periodKind, range) : ''}
-                </ThemedText>
-                <IconButton
-                  icon="chevronRight"
-                  onPress={() => stepPeriod(1)}
-                  accessibilityLabel="Seuraava ajanjakso"
-                />
-              </View>
-            ) : (
-              <View style={styles.customRangeRow}>
-                <TextInput
-                  style={[TextFieldStyle, inputColors(theme), styles.customDateInput]}
-                  placeholder="Alku pp.kk.vvvv"
-                  placeholderTextColor={theme.textTertiary}
-                  value={customStartText}
-                  onChangeText={setCustomStartText}
-                />
-                <TextInput
-                  style={[TextFieldStyle, inputColors(theme), styles.customDateInput]}
-                  placeholder="Loppu pp.kk.vvvv"
-                  placeholderTextColor={theme.textTertiary}
-                  value={customEndText}
-                  onChangeText={setCustomEndText}
-                />
-              </View>
-            )}
-          </View>
+          <PeriodControls
+            periodKind={periodKind}
+            range={range}
+            onSelectKind={selectPeriodKind}
+            onStep={stepPeriod}
+            customStartText={customStartText}
+            customEndText={customEndText}
+            onChangeCustomStart={setCustomStartText}
+            onChangeCustomEnd={setCustomEndText}
+            wide={wide}
+          />
 
           {!range && (
             <ThemedText type="small" style={styles.centerText}>
@@ -360,79 +300,28 @@ export default function SummaryScreen() {
                   </Pressable>
                 )}
 
-                <ThemedView type="surface" style={styles.totalCard}>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {scopeName}
-                  </ThemedText>
-                  <ThemedText type="subtitle" style={[styles.totalAmount, TabularNumbers]}>
-                    {formatAmount(total)}
-                  </ThemedText>
-                  {comparisonPercentage !== null && (
-                    <ThemedText type="small" themeColor="textSecondary">
-                      {comparisonPercentage >= 0 ? '+' : ''}
-                      {comparisonPercentage.toFixed(1)} % edelliseen jaksoon verrattuna
-                    </ThemedText>
-                  )}
-                  {averagePerDay !== null && total > 0 && (
-                    <ThemedText type="small" themeColor="textSecondary">
-                      Keskimäärin {formatAmount(averagePerDay)} / päivä
-                    </ThemedText>
-                  )}
-                </ThemedView>
+                <TotalCard
+                  scopeName={scopeName}
+                  total={total}
+                  soFarTotal={comparison?.partial ? comparableTotal : null}
+                  comparisonPercentage={comparisonPercentage}
+                  comparisonIsPartial={!!comparison?.partial}
+                  averagePerDay={averagePerDay}
+                />
 
                 {budgetPeriodKind && (
-                  <Pressable
-                    accessibilityRole="button"
+                  <BudgetCard
+                    scopeName={scopeName}
+                    budget={budget}
+                    spent={total}
+                    elapsedPercentage={budgetElapsedPercentage}
                     onPress={() =>
                       router.push({
                         pathname: '/budgets',
                         params: { categoryId: scopeCategoryId ?? '', periodKind: budgetPeriodKind },
                       })
-                    }>
-                    {({ pressed }) => (
-                      <ThemedView
-                        type="surface"
-                        style={[styles.budgetCard, pressed && styles.breakdownCardPressed]}>
-                        <View style={styles.breakdownHeaderRow}>
-                          <ThemedText type="smallBold">Budjetti - {scopeName}</ThemedText>
-                          <Icon name="chevronRight" color="textSecondary" />
-                        </View>
-
-                        {budget ? (
-                          <>
-                            <View
-                              style={[
-                                styles.breakdownBarTrack,
-                                { backgroundColor: theme.backgroundElement },
-                              ]}>
-                              <View
-                                style={[
-                                  styles.breakdownBarFill,
-                                  {
-                                    width: `${Math.min(budgetSpentPercentage ?? 0, 100)}%`,
-                                    backgroundColor: budgetBarColor,
-                                  },
-                                ]}
-                              />
-                            </View>
-                            <ThemedText
-                              type="small"
-                              themeColor="textSecondary"
-                              style={TabularNumbers}>
-                              {formatAmount(total)} / {formatAmount(budget.amount)} (
-                              {(budgetSpentPercentage ?? 0).toFixed(0)} % käytetty)
-                              {budgetElapsedPercentage !== null &&
-                                ` - kuukaudesta kulunut ${budgetElapsedPercentage.toFixed(0)} %`}
-                            </ThemedText>
-                          </>
-                        ) : (
-                          <ThemedText type="small" themeColor="textSecondary">
-                            Ei budjettia
-                          </ThemedText>
-                        )}
-                      </ThemedView>
-                    )}
-                  </Pressable>
+                    }
+                  />
                 )}
 
                 {total === 0 && (
@@ -442,89 +331,15 @@ export default function SummaryScreen() {
                 )}
               </View>
               <View style={[styles.stack, wide && styles.column]}>
-                {breakdown.length > 0 && (
-                  <View style={styles.section}>
-                    <ThemedText type="smallBold">Luokat</ThemedText>
-                    {breakdown.map((row) => {
-                      // A row with the current scope's own id (the "Ei alaluokkaa"
-                      // row for expenses booked directly on the parent) isn't a
-                      // distinct category to drill into; every other row is.
-                      const rowCanDrill = row.id !== scopeCategoryId;
-                      const content = (
-                        <>
-                          <View style={styles.breakdownHeaderRow}>
-                            <View style={styles.breakdownNameRow}>
-                              <ThemedText type="small">{row.name}</ThemedText>
-                              {rowCanDrill && (
-                                <Icon name="chevronRight" color="textSecondary" />
-                              )}
-                            </View>
-                            <ThemedText type="small" style={TabularNumbers}>
-                              {formatAmount(row.amount)} ({row.percentage.toFixed(0)} %)
-                            </ThemedText>
-                          </View>
-                          <View
-                            style={[
-                              styles.breakdownBarTrack,
-                              { backgroundColor: theme.backgroundElement },
-                            ]}>
-                            <View
-                              style={[
-                                styles.breakdownBarFill,
-                                { backgroundColor: theme.primary },
-                                { width: `${row.percentage}%` },
-                              ]}
-                            />
-                          </View>
-                        </>
-                      );
-                      return rowCanDrill ? (
-                        <Pressable
-                          accessibilityRole="button"
-                          key={row.id}
-                          onPress={() => setScopeCategoryId(row.id)}>
-                          {({ pressed }) => (
-                            <ThemedView
-                              type="surface"
-                              style={[
-                                styles.breakdownCard,
-                                pressed && styles.breakdownCardPressed,
-                              ]}>
-                              {content}
-                            </ThemedView>
-                          )}
-                        </Pressable>
-                      ) : (
-                        <View key={row.id} style={styles.breakdownRow}>
-                          {content}
-                        </View>
-                      );
-                    })}
-                  </View>
-                )}
-
-                {topExpenses.length > 0 && (
-                  <View style={styles.section}>
-                    <ThemedText type="smallBold">Suurimmat menot</ThemedText>
-                    <View>
-                      {topExpenses.map((expense, index) => (
-                        <Pressable
-                          key={expense.id}
-                          accessibilityRole="button"
-                          onPress={() =>
-                            router.push({ pathname: '/', params: { editId: expense.id } })
-                          }>
-                          <ExpenseListItem
-                            expense={expense}
-                            isFirst={index === 0}
-                            isLast={index === topExpenses.length - 1}
-                            compact
-                          />
-                        </Pressable>
-                      ))}
-                    </View>
-                  </View>
-                )}
+                <CategoryBreakdown
+                  rows={breakdown}
+                  scopeCategoryId={scopeCategoryId}
+                  onDrillInto={setScopeCategoryId}
+                />
+                <TopExpenses
+                  expenses={topExpenses}
+                  onOpen={(expense) => router.push({ pathname: '/', params: { editId: expense.id } })}
+                />
               </View>
             </View>
           )}
@@ -590,77 +405,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.one,
     alignSelf: 'flex-start',
-  },
-  periodControls: {
-    gap: Spacing.three,
-  },
-  // Wide web: the period picker and the previous/next stepper side by side,
-  // in a measure that keeps the arrows near their label.
-  periodControlsWide: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.four,
-    maxWidth: 640,
-  },
-  periodNavRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.two,
-  },
-  customRangeRow: {
-    flexDirection: 'row',
-    gap: Spacing.two,
-  },
-  customDateInput: {
-    flex: 1,
-  },
-  totalCard: {
-    borderRadius: Spacing.three,
-    padding: Spacing.four,
-    gap: Spacing.one,
-    alignItems: 'center',
-  },
-  totalAmount: {
-    textAlign: 'center',
-    fontSize: 36,
-    lineHeight: 42,
-  },
-  section: {
-    gap: Spacing.two,
-  },
-  breakdownRow: {
-    gap: Spacing.one,
-  },
-  breakdownCard: {
-    borderRadius: Spacing.two,
-    padding: Spacing.two,
-    gap: Spacing.one,
-  },
-  breakdownCardPressed: {
-    opacity: 0.7,
-  },
-  breakdownHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  breakdownNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one,
-  },
-  breakdownBarTrack: {
-    height: 6,
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  breakdownBarFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  budgetCard: {
-    borderRadius: Spacing.three,
-    padding: Spacing.three,
-    gap: Spacing.two,
   },
 });

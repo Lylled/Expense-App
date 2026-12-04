@@ -8,9 +8,10 @@ import { ThemedText } from '@/components/themed-text';
 import { Icon } from '@/components/icon';
 import { useTheme } from '@/hooks/use-theme';
 
-// A single native anchored dropdown menu (Jetpack Compose) - safe as long as
-// a screen never mounts more than one Host at once (see category-dropdown
-// .android.tsx for why that matters).
+// A single native anchored dropdown menu (Jetpack Compose). Keep it to one
+// per screen: two sibling Compose Hosts proved unreliable to touch input on
+// Android, which is also why list rows use the shared action sheet
+// (row-action-menu.tsx) instead of a native menu each.
 export function SelectDropdown({ options, selectedValue, onSelect }: SelectDropdownProps) {
   const theme = useTheme();
   const [isOpen, setIsOpen] = useState(false);

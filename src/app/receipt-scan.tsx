@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -19,31 +18,40 @@ import { Checkbox } from '@/components/checkbox';
 import { PageBack } from '@/components/page-back';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { IconButton } from '@/components/icon-button';
+import { ReceiptItemCard } from '@/components/receipt-item-card';
 import { MaxContentWidth, Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
+import { useOwnerNames } from '@/hooks/use-owner-names';
 import { useAuth } from '@/hooks/use-auth';
-import { usePersistedChoice } from '@/hooks/use-persisted-choice';
+import { readPersistedChoice } from '@/hooks/use-persisted-choice';
 import { useTheme } from '@/hooks/use-theme';
 import { usePageColumn } from '@/hooks/use-page-column';
 import { useWideLayout } from '@/hooks/use-wide-layout';
 import {
   decorateWithOwnerNames,
   fetchCategories,
-  foreignOwnerIds,
   groupByParent,
   pickableCategories,
   type Category,
 } from '@/lib/categories';
-import { parseAmountInput, parseFinnishDate, todayAsFinnishDate } from '@/lib/expenses';
-import { fetchDisplayNames } from '@/lib/profile';
-import { RECEIPT_STORAGE_MODES, RECEIPT_STORAGE_STORAGE_KEY, saveReceiptPhoto } from '@/lib/receipt-storage';
+import {
+  addExpenses,
+  formatAmountInput,
+  parseAmountInput,
+  parseFinnishDate,
+  todayAsFinnishDate,
+} from '@/lib/expenses';
+import {
+  deleteReceiptPhoto,
+  RECEIPT_STORAGE_MODES,
+  RECEIPT_STORAGE_STORAGE_KEY,
+  saveReceiptPhoto,
+} from '@/lib/receipt-storage';
 import {
   fetchRecentExpenseHistory,
   pickReceiptImage,
   recognizeReceipt,
   type HistoryEntry,
 } from '@/lib/receipt-scan';
-import { supabase } from '@/lib/supabase';
 
 type Status = 'idle' | 'scanning' | 'recognizing' | 'reviewing' | 'saving' | 'error';
 
@@ -67,17 +75,10 @@ export default function ReceiptScanScreen() {
   const centerText = wide ? undefined : styles.centerText;
   const { session } = useAuth();
   const theme = useTheme();
-  const [receiptStorageMode] = usePersistedChoice(
-    RECEIPT_STORAGE_STORAGE_KEY,
-    RECEIPT_STORAGE_MODES,
-    'none'
-  );
 
   const [categories, setCategories] = useState<Category[]>([]);
-  const [ownerNames, setOwnerNames] = useState<Map<string, string>>(new Map());
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
-  const [receiptPhotoUri, setReceiptPhotoUri] = useState<string | null>(null);
   const [storeName, setStoreName] = useState<string | null>(null);
   const [dateText, setDateText] = useState(todayAsFinnishDate());
   const [items, setItems] = useState<ReviewItem[]>([]);
@@ -100,16 +101,7 @@ export default function ReceiptScanScreen() {
     );
   }, []);
 
-  useEffect(() => {
-    if (!session) return;
-    const ownerIds = foreignOwnerIds(categories, session.user.id);
-    if (ownerIds.length === 0) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setOwnerNames(new Map());
-      return;
-    }
-    fetchDisplayNames(ownerIds).then(setOwnerNames);
-  }, [categories, session]);
+  const ownerNames = useOwnerNames(categories, session?.user.id);
 
   // Archived categories are offered neither to the AI (categoryOptions
   // below) nor to the human picker - excluded once here, upstream of both.
@@ -142,15 +134,6 @@ export default function ReceiptScanScreen() {
     setPhotoUri(picked.image.uri);
     setStatus('recognizing');
 
-    // Kept independent of whether the AI read below succeeds - the user's
-    // storage preference is about keeping a copy of the photo itself. Not
-    // awaited, so it doesn't delay the scan; by the time the user actually
-    // taps "Tallenna menot" (after reviewing the result), this has long
-    // since resolved and receiptPhotoUri is ready to attach to the rows.
-    saveReceiptPhoto(receiptStorageMode, picked.image.uri)
-      .then(setReceiptPhotoUri)
-      .catch(() => {});
-
     const categoryOptions = flattenCategories(grouped);
     const recognized = await recognizeReceipt({
       imageBase64: picked.image.base64,
@@ -174,7 +157,7 @@ export default function ReceiptScanScreen() {
       data.items.map((item, index) => ({
         key: String(index),
         name: item.name,
-        priceText: item.price.toFixed(2).replace('.', ','),
+        priceText: item.price === null ? '' : formatAmountInput(item.price),
         categoryId:
           item.suggestedCategoryId && validCategoryIds.has(item.suggestedCategoryId)
             ? item.suggestedCategoryId
@@ -187,7 +170,6 @@ export default function ReceiptScanScreen() {
 
   function handleReset() {
     setPhotoUri(null);
-    setReceiptPhotoUri(null);
     setStoreName(null);
     setDateText(todayAsFinnishDate());
     setItems([]);
@@ -270,10 +252,19 @@ export default function ReceiptScanScreen() {
       return;
     }
 
-    if (!session) return;
+    if (!session || !photoUri) return;
 
     setStatus('saving');
-    const { error } = await supabase.from('expenses').insert(
+
+    // The photo is kept only now that the expenses are actually being saved
+    // - not when it was picked, which left a copy behind for every scan the
+    // user then abandoned. The setting is read from storage here rather than
+    // from a hook's state, which could still hold its default.
+    const storageMode = await readPersistedChoice(RECEIPT_STORAGE_STORAGE_KEY, RECEIPT_STORAGE_MODES, 'none');
+    const receiptPhotoUri =
+      storageMode === 'app' ? await saveReceiptPhoto('app', photoUri).catch(() => null) : null;
+
+    const error = await addExpenses(
       items.map((item, index) => ({
         user_id: session.user.id,
         category_id: item.categoryId,
@@ -285,11 +276,15 @@ export default function ReceiptScanScreen() {
     );
 
     if (error) {
-      setErrorMessage(error.message);
+      if (receiptPhotoUri) deleteReceiptPhoto(receiptPhotoUri);
+      setErrorMessage(error);
       setStatus('reviewing');
       return;
     }
 
+    // The phone's gallery can't be undone from here, so it only gets the
+    // photo once the expenses are safely saved.
+    if (storageMode === 'device') await saveReceiptPhoto('device', photoUri).catch(() => null);
     router.back();
   }
 
@@ -372,18 +367,12 @@ export default function ReceiptScanScreen() {
                   </ThemedText>
                 ) : (
                   <>
-                    <Pressable
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked: allChecked }}
-                      onPress={toggleAllChecked}
-                      style={styles.selectAllRow}>
-                      <Checkbox
-                        checked={allChecked}
-                        onToggle={toggleAllChecked}
-                        accessibilityLabel="Valitse kaikki"
-                      />
-                      <ThemedText type="small">Valitse kaikki</ThemedText>
-                    </Pressable>
+                    <Checkbox
+                      checked={allChecked}
+                      onToggle={toggleAllChecked}
+                      accessibilityLabel="Valitse kaikki"
+                      label="Valitse kaikki"
+                    />
 
                     <CategorySearchPicker
                       categories={displayGrouped}
@@ -393,64 +382,23 @@ export default function ReceiptScanScreen() {
                     />
 
                     {items.map((item) => {
-                      const isEditing = editingKeys.has(item.key);
                       const categoryName = item.categoryId
                         ? (findSelectedName(displayGrouped, item.categoryId) ?? 'Luokka poistettu')
                         : 'Ei luokkaa';
                       return (
-                        <ThemedView key={item.key} type="surface" style={styles.itemCard}>
-                          <View style={styles.itemHeaderRow}>
-                            <Checkbox
-                              checked={item.checked}
-                              onToggle={() => toggleItemChecked(item.key)}
-                              accessibilityLabel={`Valitse rivi: ${item.name}`}
-                            />
-
-                            {isEditing ? (
-                              <>
-                                <TextInput
-                                  style={[TextFieldStyle, inputColors(theme), styles.itemNameInput]}
-                                  value={item.name}
-                                  onChangeText={(name) => setItemName(item.key, name)}
-                                />
-                                <TextInput
-                                  style={[TextFieldStyle, inputColors(theme), styles.itemPriceInput]}
-                                  keyboardType="decimal-pad"
-                                  value={item.priceText}
-                                  onChangeText={(priceText) => setItemPriceText(item.key, priceText)}
-                                />
-                              </>
-                            ) : (
-                              <>
-                                <ThemedText
-                                  type="smallBold"
-                                  style={styles.itemNameText}
-                                  numberOfLines={1}>
-                                  {item.name}
-                                </ThemedText>
-                                <ThemedText type="smallBold">{item.priceText} €</ThemedText>
-                              </>
-                            )}
-
-                            <IconButton
-                              icon={isEditing ? 'check' : 'edit'}
-                              onPress={() => toggleEditing(item.key)}
-                              accessibilityLabel={
-                                isEditing ? 'Vahvista muokkaus' : `Muokkaa riviä: ${item.name}`
-                              }
-                            />
-                          </View>
-                          <View style={styles.itemFooterRow}>
-                            <ThemedText type="small" themeColor="textSecondary">
-                              Luokka: {categoryName}
-                            </ThemedText>
-                            <IconButton
-                              icon="delete"
-                              onPress={() => removeItem(item.key)}
-                              accessibilityLabel={`Poista rivi: ${item.name}`}
-                            />
-                          </View>
-                        </ThemedView>
+                        <ReceiptItemCard
+                          key={item.key}
+                          name={item.name}
+                          priceText={item.priceText}
+                          categoryName={categoryName}
+                          checked={item.checked}
+                          isEditing={editingKeys.has(item.key)}
+                          onToggleChecked={() => toggleItemChecked(item.key)}
+                          onToggleEditing={() => toggleEditing(item.key)}
+                          onChangeName={(name) => setItemName(item.key, name)}
+                          onChangePriceText={(priceText) => setItemPriceText(item.key, priceText)}
+                          onRemove={() => removeItem(item.key)}
+                        />
                       );
                     })}
                   </>
@@ -510,34 +458,5 @@ const styles = StyleSheet.create({
     width: '100%',
     aspectRatio: 3 / 4,
     borderRadius: Spacing.three,
-  },
-  selectAllRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  itemCard: {
-    borderRadius: Spacing.three,
-    padding: Spacing.three,
-    gap: Spacing.two,
-  },
-  itemHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  itemFooterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  itemNameText: {
-    flex: 1,
-  },
-  itemNameInput: {
-    flex: 1,
-  },
-  itemPriceInput: {
-    width: 80,
   },
 });

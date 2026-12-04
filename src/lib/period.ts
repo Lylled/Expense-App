@@ -87,13 +87,60 @@ export function countDaysInRange(range: DateRange): number {
   return Math.round((end.getTime() - start.getTime()) / MS_PER_DAY) + 1;
 }
 
-/** The immediately preceding period of the same length, for comparison. */
+/** The immediately preceding range of the same number of days - what a
+ * custom range is compared with. Week/month/year compare with the previous
+ * calendar period instead (getComparison). */
 export function getPreviousRange(range: DateRange): DateRange {
   const start = fromIso(range.startIso);
   const lengthDays = countDaysInRange(range);
   const previousEnd = addDays(start, -1);
   const previousStart = addDays(previousEnd, -(lengthDays - 1));
   return { startIso: toIso(previousStart), endIso: toIso(previousEnd) };
+}
+
+function minIso(a: string, b: string): string {
+  return a < b ? a : b;
+}
+
+/** The calendar period just before `range` for week/month/year (a month is
+ * compared with the previous month, not with the same number of days
+ * before it), or the equally long range just before it for a custom one. */
+function previousPeriod(kind: 'week' | 'month' | 'year' | 'custom', range: DateRange): DateRange {
+  if (kind === 'custom') return getPreviousRange(range);
+  return getPeriodRange(kind, shiftReferenceDate(kind, fromIso(range.startIso), -1));
+}
+
+export type Comparison = {
+  /** The part of the chosen period that's compared - all of it, or up to
+   * today while it's still in progress. */
+  current: DateRange;
+  previous: DateRange;
+  /** True while the period is in progress: then only its days so far are
+   * compared, against the same days of the previous period - comparing
+   * three days of December with all of November would always read as a
+   * huge drop. */
+  partial: boolean;
+};
+
+/** What Koosteet's "vs. previous period" compares, or null when there's
+ * nothing to compare yet (a period that hasn't started). */
+export function getComparison(
+  kind: 'week' | 'month' | 'year' | 'custom',
+  range: DateRange,
+  todayIso: string
+): Comparison | null {
+  if (todayIso < range.startIso) return null;
+  const previous = previousPeriod(kind, range);
+  const partial = kind !== 'custom' && todayIso < range.endIso;
+  if (!partial) return { current: range, previous, partial: false };
+
+  const elapsedDays = countDaysInRange({ startIso: range.startIso, endIso: todayIso });
+  const previousEnd = toIso(addDays(fromIso(previous.startIso), elapsedDays - 1));
+  return {
+    current: { startIso: range.startIso, endIso: todayIso },
+    previous: { startIso: previous.startIso, endIso: minIso(previousEnd, previous.endIso) },
+    partial: true,
+  };
 }
 
 /** How far into the range today is, 0-100 - a past range reads 100, a

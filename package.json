@@ -22,7 +22,6 @@
     "expo-secure-store": "~57.0.4",
     "expo-sharing": "~57.0.27",
     "expo-splash-screen": "~57.0.8",
-    "expo-sqlite": "~57.0.2",
     "expo-status-bar": "~57.0.1",
     "expo-symbols": "~57.0.2",
     "expo-system-ui": "~57.0.3",
@@ -58,6 +57,7 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "jest",
+    "test:rls": "bash scripts/test-rls.sh",
     "postinstall": "patch-package"
   },
   "private": true,

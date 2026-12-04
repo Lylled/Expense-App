@@ -117,9 +117,9 @@ export function AppLockGate({ children }: PropsWithChildren) {
     <AppLockScreen
       displayName={displayName}
       onUnlockWithPin={async (pin) => {
-        const correct = await verifyPin(pin);
-        if (correct) setMode('unlocked');
-        return correct;
+        const result = await verifyPin(pin);
+        if (result.status === 'correct') setMode('unlocked');
+        return result;
       }}
       onRetryBiometrics={tryBiometricUnlock}
       onSwitchAccount={signOut}

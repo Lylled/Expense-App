@@ -7,9 +7,47 @@ export type CategoryWithChildren = Category & {
   children: Category[];
 };
 
+/** Every category the caller can see (own, shared with them, or named in a
+ * pending invite to them), oldest first - the order Luokat lists them in. */
 export async function fetchCategories(): Promise<{ data: Category[]; error: string | null }> {
-  const { data, error } = await supabase.from('categories').select('*');
+  const { data, error } = await supabase
+    .from('categories')
+    .select('*')
+    .order('created_at', { ascending: true })
+    .order('id', { ascending: true });
   return { data: data ?? [], error: error?.message ?? null };
+}
+
+/** A new top-level category (parentId null) or subcategory. Returns a
+ * message to show, or null on success. */
+export async function createCategory(
+  userId: string,
+  name: string,
+  parentId: string | null
+): Promise<string | null> {
+  const { error } = await supabase.from('categories').insert({ name, user_id: userId, parent_id: parentId });
+  return error ? describeCategoryError(error, parentId !== null) : null;
+}
+
+export async function renameCategory(
+  category: Pick<Category, 'id' | 'parent_id'>,
+  name: string
+): Promise<string | null> {
+  const { error } = await supabase.from('categories').update({ name }).eq('id', category.id);
+  return error ? describeCategoryError(error, category.parent_id !== null) : null;
+}
+
+/** Deletes a category - and, through the foreign keys' cascades, its
+ * subcategories and every expense in them. */
+export async function removeCategory(categoryId: string): Promise<string | null> {
+  const { error } = await supabase.from('categories').delete().eq('id', categoryId);
+  return error?.message ?? null;
+}
+
+/** The ids of a category's direct subcategories. */
+export async function fetchSubcategoryIds(parentId: string): Promise<{ data: string[]; error: string | null }> {
+  const { data, error } = await supabase.from('categories').select('id').eq('parent_id', parentId);
+  return { data: (data ?? []).map((row) => row.id), error: error?.message ?? null };
 }
 
 export function groupByParent(categories: Category[]): CategoryWithChildren[] {
@@ -125,4 +163,14 @@ export async function unarchiveCategory(categoryId: string): Promise<string | nu
     .update({ archived_at: null, archived_from: null })
     .eq('id', categoryId);
   return error?.message ?? null;
+}
+
+/** A category's label in Luokat's archived section, which isn't grouped by
+ * parent (an archived subcategory's parent may still be active, so it has
+ * no top-level entry to sit under there): "Parent › Child" for a
+ * subcategory, looked up in the full list whatever the parent's own state. */
+export function archivedRowLabel(category: Category, allCategories: Category[]): string {
+  if (!category.parent_id) return category.name;
+  const parent = allCategories.find((candidate) => candidate.id === category.parent_id);
+  return parent ? `${parent.name} › ${category.name}` : category.name;
 }

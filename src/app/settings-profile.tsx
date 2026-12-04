@@ -1,28 +1,24 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, TextInput } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { TextInput } from 'react-native';
 
 import { Button } from '@/components/button';
-import { PageBack } from '@/components/page-back';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { SettingsPage, settingsStyles } from '@/components/settings-page';
 import {
-  MaxContentWidth,
-  PageGutter,
-  Spacing,
   TextFieldStyle,
   inputColors,
 } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
-import { usePageColumn } from '@/hooks/use-page-column';
 import { alert } from '@/lib/alert';
-import { describeFunctionError } from '@/lib/edge-functions';
-import { fetchMyProfile, updateDisplayName } from '@/lib/profile';
-import { supabase } from '@/lib/supabase';
+import { fetchMyProfile, MAX_DISPLAY_NAME_LENGTH, updateDisplayName } from '@/lib/profile';
+import { deleteMyAccount } from '@/lib/account';
+import { hasPasswordLogin } from '@/lib/password-rules';
+
+const DELETE_CONFIRMATION_WORD = 'POISTA';
 
 export default function SettingsProfileScreen() {
-  const pageColumn = usePageColumn({ includesGutter: true });
   const { session, signOut } = useAuth();
   const theme = useTheme();
 
@@ -32,6 +28,13 @@ export default function SettingsProfileScreen() {
 
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteMessage, setDeleteMessage] = useState('');
+  // The account's password - or, for one made with Google (no password),
+  // the word POISTA typed out - before the delete button does anything.
+  const [deleteConfirmation, setDeleteConfirmation] = useState('');
+  const hasPassword = !!session && hasPasswordLogin(session.user);
+  const canDelete = hasPassword
+    ? deleteConfirmation.length > 0
+    : deleteConfirmation.trim().toUpperCase() === DELETE_CONFIRMATION_WORD;
 
   useEffect(() => {
     if (!session) return;
@@ -45,7 +48,7 @@ export default function SettingsProfileScreen() {
     setIsSavingName(true);
     setNameMessage('');
 
-    const error = await updateDisplayName(session.user.id, displayName.trim());
+    const error = await updateDisplayName(session.user.id, displayName);
     setIsSavingName(false);
     setNameMessage(error ?? 'Nimi tallennettu.');
   }
@@ -54,9 +57,13 @@ export default function SettingsProfileScreen() {
     setIsDeleting(true);
     setDeleteMessage('');
 
-    const { error } = await supabase.functions.invoke('delete-account');
+    const email = session?.user.email;
+    const error = await deleteMyAccount(
+      hasPassword && email ? { email, password: deleteConfirmation } : null
+    );
     if (error) {
-      setDeleteMessage(await describeFunctionError(error));
+      setDeleteMessage(error);
+      setDeleteConfirmation('');
       setIsDeleting(false);
       return;
     }
@@ -83,79 +90,58 @@ export default function SettingsProfileScreen() {
   }
 
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={[styles.scroll, pageColumn]}>
-          <PageBack title="Profiili" />
+    <SettingsPage title="Profiili">
+      <ThemedView type="surface" style={settingsStyles.section}>
+        <ThemedText type="smallBold">Nimi</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          Näkyy muille, jos jaat luokkia jonkun kanssa.
+        </ThemedText>
+        <TextInput
+          style={[TextFieldStyle, inputColors(theme)]}
+          placeholder="Nimi"
+          placeholderTextColor={theme.textTertiary}
+          value={displayName}
+          onChangeText={setDisplayName}
+          maxLength={MAX_DISPLAY_NAME_LENGTH}
+          onSubmitEditing={handleSaveName}
+        />
+        {nameMessage !== '' && <ThemedText type="small">{nameMessage}</ThemedText>}
+        <Button
+          label="Tallenna"
+          size="compact"
+          onPress={handleSaveName}
+          loading={isSavingName}
+        />
+      </ThemedView>
 
-          <ThemedText type="title">Profiili</ThemedText>
-
-          <ThemedView type="surface" style={styles.section}>
-            <ThemedText type="smallBold">Nimi</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              Näkyy muille, jos jaat luokkia jonkun kanssa.
-            </ThemedText>
-            <TextInput
-              style={[TextFieldStyle, inputColors(theme)]}
-              placeholder="Nimi"
-              placeholderTextColor={theme.textTertiary}
-              value={displayName}
-              onChangeText={setDisplayName}
-              onSubmitEditing={handleSaveName}
-            />
-            {nameMessage !== '' && <ThemedText type="small">{nameMessage}</ThemedText>}
-            <Button
-              label="Tallenna"
-              size="compact"
-              onPress={handleSaveName}
-              loading={isSavingName}
-            />
-          </ThemedView>
-
-          <ThemedView type="surface" style={styles.section}>
-            <ThemedText type="smallBold">Poista profiili</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              Poistaa tilisi ja kaikki menosi ja kategoriasi pysyvästi.
-            </ThemedText>
-            {deleteMessage !== '' && <ThemedText type="small">{deleteMessage}</ThemedText>}
-            <Button
-              label="Poista profiili"
-              variant="danger"
-              size="compact"
-              onPress={confirmDeleteAccount}
-              loading={isDeleting}
-            />
-          </ThemedView>
-        </ScrollView>
-      </SafeAreaView>
-    </ThemedView>
+      <ThemedView type="surface" style={settingsStyles.section}>
+        <ThemedText type="smallBold">Poista profiili</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          Poistaa tilisi ja kaikki menosi ja kategoriasi pysyvästi.
+        </ThemedText>
+        <TextInput
+          style={[TextFieldStyle, inputColors(theme)]}
+          placeholder={
+            hasPassword ? 'Vahvista salasanallasi' : `Kirjoita ${DELETE_CONFIRMATION_WORD} vahvistukseksi`
+          }
+          placeholderTextColor={theme.textTertiary}
+          secureTextEntry={hasPassword}
+          autoComplete={hasPassword ? 'current-password' : 'off'}
+          autoCapitalize={hasPassword ? 'none' : 'characters'}
+          value={deleteConfirmation}
+          onChangeText={setDeleteConfirmation}
+        />
+        {deleteMessage !== '' && <ThemedText type="small">{deleteMessage}</ThemedText>}
+        <Button
+          label="Poista profiili"
+          variant="danger"
+          size="compact"
+          onPress={confirmDeleteAccount}
+          disabled={!canDelete}
+          loading={isDeleting}
+        />
+      </ThemedView>
+    </SettingsPage>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  safeArea: {
-    flex: 1,
-    paddingTop: Spacing.three,
-  },
-  // Full width (not centered) so the ScrollView measures its web scrollbar
-  // against the real viewport edge; alignSelf/maxWidth below centers its
-  // contents within that full-width scroll area instead.
-  // The side padding lives inside the scroll area, so on the web its
-  // scrollbar sits at the window edge rather than a gutter's width inside it.
-  scroll: {
-    gap: Spacing.three,
-    paddingBottom: Spacing.six,
-    alignSelf: 'center',
-    maxWidth: MaxContentWidth + 2 * PageGutter,
-    width: '100%',
-    paddingHorizontal: PageGutter,
-  },
-  section: {
-    borderRadius: Spacing.three,
-    padding: Spacing.three,
-    gap: Spacing.two,
-  },
-});

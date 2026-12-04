@@ -5,6 +5,7 @@ import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg
 
 import { ChartPalette, FontFamily, Spacing } from '@/constants/theme';
 import { useThemePreference } from '@/hooks/use-theme-preference';
+import { chartValues, describeChart, pieSlices } from '@/lib/chart';
 import type { ChartSpec } from '@/lib/chat-assistant';
 
 const CHART_HEIGHT = 180;
@@ -24,7 +25,9 @@ export function ChartView({ spec, textColor, secondaryTextColor }: ChartViewProp
   const onLayout = (event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width);
 
   return (
-    <View style={styles.container}>
+    // The drawing means nothing to a screen reader; the whole chart is read
+    // out as its title and values instead.
+    <View style={styles.container} accessible accessibilityRole="image" accessibilityLabel={describeChart(spec)}>
       <Text style={[styles.title, { color: textColor }]}>{spec.title}</Text>
       <View onLayout={onLayout} style={{ height: CHART_HEIGHT }}>
         {width > 0 &&
@@ -53,15 +56,16 @@ function AxisChart({
   const palette = ChartPalette[useThemePreference().colorScheme];
   const labelAreaHeight = 20;
   const plotHeight = CHART_HEIGHT - labelAreaHeight;
-  const maxValue = Math.max(...spec.values.map((v) => Math.abs(v)), 1);
-  const slotWidth = width / spec.values.length;
+  const values = chartValues(spec.values);
+  const maxValue = Math.max(...values, 1);
+  const slotWidth = width / values.length;
 
   // Each value's plotted point - its y here doubles as a bar's top edge
   // (bar height is simply plotHeight - y) and as a line point, so both
   // chart types read off the same numbers instead of each re-deriving them.
-  const points = spec.values.map((value, i) => ({
+  const points = values.map((value, i) => ({
     x: slotWidth * i + slotWidth / 2,
-    y: plotHeight - (Math.abs(value) / maxValue) * (plotHeight - 10),
+    y: plotHeight - (value / maxValue) * (plotHeight - 10),
   }));
 
   return (
@@ -121,28 +125,23 @@ function PieChart({ spec, width, textColor }: { spec: ChartSpec; width: number; 
   const radius = size / 2 - 4;
   const cx = size / 2;
   const cy = size / 2;
-  const total = spec.values.reduce((sum, v) => sum + Math.abs(v), 0) || 1;
-
-  // Each slice's start angle is the previous slice's end angle - built up
-  // in one pass (rather than mutating a running total while mapping) so
-  // nothing here reassigns a render-scope variable.
-  const slices = spec.values.reduce<{ path: string; color: string; end: number }[]>((acc, value, i) => {
-    const start = acc.length ? acc[acc.length - 1].end : -Math.PI / 2;
-    const end = start + (Math.abs(value) / total) * Math.PI * 2;
-    const path = describeArcPath(cx, cy, radius, start, end);
-    return [...acc, { path, color: palette[i % palette.length], end }];
-  }, []);
+  const slices = pieSlices(spec.values);
 
   return (
     <View style={styles.pieRow}>
       <Svg width={size} height={size}>
-        {/* A single 360° slice collapses to a start===end point, which an
-         * arc path can't draw - a plain circle is the correct shape for it
-         * anyway. */}
-        {slices.length === 1 ? (
-          <Circle cx={cx} cy={cy} r={radius} fill={slices[0].color} />
-        ) : (
-          slices.map((slice, i) => <Path key={i} d={slice.path} fill={slice.color} />)
+        {/* A full-circle slice can't be drawn as an arc (its start and end
+         * coincide) - a plain circle is the right shape anyway. */}
+        {slices.map((slice) =>
+          slice.isFullCircle ? (
+            <Circle key={slice.index} cx={cx} cy={cy} r={radius} fill={palette[slice.index % palette.length]} />
+          ) : (
+            <Path
+              key={slice.index}
+              d={describeArcPath(cx, cy, radius, slice.start, slice.end)}
+              fill={palette[slice.index % palette.length]}
+            />
+          )
         )}
       </Svg>
       <View style={styles.pieLegend}>

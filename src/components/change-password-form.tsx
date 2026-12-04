@@ -6,8 +6,8 @@ import { ThemedText } from '@/components/themed-text';
 import { TextFieldStyle, inputColors } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
-import { checkPasswordBreached } from '@/lib/password-breach';
-import { supabase } from '@/lib/supabase';
+import { checkNewPassword, hasPasswordLogin } from '@/lib/password-rules';
+import { changePassword } from '@/lib/account';
 
 export function ChangePasswordForm() {
   const theme = useTheme();
@@ -22,14 +22,6 @@ export function ChangePasswordForm() {
   async function handleChangePassword() {
     setMessage('');
 
-    if (newPassword.length < 6) {
-      setMessage('Uuden salasanan pitää olla vähintään 6 merkkiä.');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setMessage('Uusi salasana ja vahvistus eivät täsmää.');
-      return;
-    }
     if (!session?.user.email) {
       setMessage('Sähköpostiosoitetta ei löytynyt.');
       return;
@@ -37,30 +29,17 @@ export function ChangePasswordForm() {
 
     setIsChangingPassword(true);
 
-    const breachResult = await checkPasswordBreached(newPassword);
-    if (breachResult.status === 'checked' && breachResult.breached) {
+    const passwordProblem = await checkNewPassword(newPassword, confirmPassword);
+    if (passwordProblem) {
       setIsChangingPassword(false);
-      setMessage(
-        `Tämä salasana on esiintynyt tietovuodoissa (${breachResult.count} kertaa) - valitse toinen salasana.`
-      );
+      setMessage(passwordProblem);
       return;
     }
 
-    const { error: reauthError } = await supabase.auth.signInWithPassword({
-      email: session.user.email,
-      password: currentPassword,
-    });
-    if (reauthError) {
-      setMessage('Nykyinen salasana on väärin.');
-      setIsChangingPassword(false);
-      return;
-    }
-
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    const error = await changePassword(session.user.email, currentPassword, newPassword);
     setIsChangingPassword(false);
-
     if (error) {
-      setMessage(error.message);
+      setMessage(error);
       return;
     }
 
@@ -70,6 +49,17 @@ export function ChangePasswordForm() {
     setMessage('Salasana vaihdettu.');
   }
 
+  // An account made with Google has no password of its own - there's no
+  // current one to check, so this form could never succeed.
+  if (session && !hasPasswordLogin(session.user)) {
+    return (
+      <ThemedText type="small" themeColor="textSecondary">
+        Kirjauduit Google-tilillä, joten sinulla ei ole erillistä salasanaa tähän sovellukseen. Salasanaa
+        hallitaan Google-tilisi asetuksissa.
+      </ThemedText>
+    );
+  }
+
   return (
     <>
       <TextInput
@@ -77,6 +67,7 @@ export function ChangePasswordForm() {
         placeholder="Nykyinen salasana"
         placeholderTextColor={theme.textTertiary}
         secureTextEntry
+        autoComplete="current-password"
         value={currentPassword}
         onChangeText={setCurrentPassword}
         onSubmitEditing={() => !isChangingPassword && handleChangePassword()}
@@ -86,6 +77,7 @@ export function ChangePasswordForm() {
         placeholder="Uusi salasana"
         placeholderTextColor={theme.textTertiary}
         secureTextEntry
+        autoComplete="new-password"
         value={newPassword}
         onChangeText={setNewPassword}
         onSubmitEditing={() => !isChangingPassword && handleChangePassword()}
@@ -95,6 +87,7 @@ export function ChangePasswordForm() {
         placeholder="Vahvista uusi salasana"
         placeholderTextColor={theme.textTertiary}
         secureTextEntry
+        autoComplete="new-password"
         value={confirmPassword}
         onChangeText={setConfirmPassword}
         onSubmitEditing={() => !isChangingPassword && handleChangePassword()}

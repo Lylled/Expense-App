@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -21,12 +21,14 @@ import {
   TextFieldStyle,
   inputColors,
 } from '@/constants/theme';
+import { useOwnerNames } from '@/hooks/use-owner-names';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { usePageColumn } from '@/hooks/use-page-column';
 import { setBudget } from '@/lib/budgets';
-import { categoryDisplayName, fetchCategories, foreignOwnerIds, type Category } from '@/lib/categories';
+import { categoryDisplayName, fetchCategories, type Category } from '@/lib/categories';
 import {
+  MAX_CHAT_MESSAGE_LENGTH,
   sendChatMessage,
   type ChartSpec,
   type ChatMessage as ApiChatMessage,
@@ -34,7 +36,6 @@ import {
   type ProposedExpense,
 } from '@/lib/chat-assistant';
 import { addExpense, formatAmount, isoDateToFinnish, todayAsIsoDate } from '@/lib/expenses';
-import { fetchDisplayNames } from '@/lib/profile';
 
 // A chat message as shown on screen - chart/proposedExpense/proposedBudget
 // only ever come from the assistant's latest reply (the edge function
@@ -64,24 +65,30 @@ export default function ChatScreen() {
   const [inputText, setInputText] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [categoriesById, setCategoriesById] = useState<Map<string, Category>>(new Map());
-  const [ownerNames, setOwnerNames] = useState<Map<string, string>>(new Map());
+  const [categories, setCategories] = useState<Category[]>([]);
 
   // Loaded once, purely to turn a categoryId back into a readable name
   // (incl. "(owner)" for a shared category) in a proposal card - the chat
   // itself never writes anything here.
   useEffect(() => {
     if (!session) return;
-    fetchCategories().then(async ({ data }) => {
-      setCategoriesById(new Map(data.map((category) => [category.id, category])));
-      setOwnerNames(await fetchDisplayNames(foreignOwnerIds(data, session.user.id)));
-    });
+    fetchCategories().then(({ data }) => setCategories(data));
   }, [session]);
+  const categoriesById = useMemo(
+    () => new Map(categories.map((category) => [category.id, category])),
+    [categories]
+  );
+  const ownerNames = useOwnerNames(categories, session?.user.id);
 
   function categoryLabel(categoryId: string): string {
     const category = categoriesById.get(categoryId);
     if (!category || !session) return 'tuntematon luokka';
     return categoryDisplayName(category, session.user.id, ownerNames);
+  }
+
+  function startNewConversation() {
+    setMessages([WELCOME_MESSAGE]);
+    setErrorMessage('');
   }
 
   async function handleSend() {
@@ -102,6 +109,10 @@ export default function ChatScreen() {
     setIsSending(false);
 
     if (error || !data) {
+      // Take the unanswered message back out and return it to the input, so
+      // retrying is one tap rather than retyping it.
+      setMessages(messages);
+      setInputText(text);
       setErrorMessage(error ?? 'Assistenttiin ei saatu yhteyttä.');
       return;
     }
@@ -153,7 +164,18 @@ export default function ChatScreen() {
         <KeyboardAvoidingView
           style={[styles.keyboardAvoiding, pageColumn]}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-          <ThemedText type="title">Assistentti</ThemedText>
+          <View style={styles.titleRow}>
+            <ThemedText type="title">Assistentti</ThemedText>
+            {messages.length > 1 && (
+              <Button
+                label="Uusi keskustelu"
+                variant="secondary"
+                size="compact"
+                onPress={startNewConversation}
+                disabled={isSending}
+              />
+            )}
+          </View>
 
           <ScrollView
             ref={scrollRef}
@@ -214,7 +236,8 @@ export default function ChatScreen() {
               value={inputText}
               onChangeText={setInputText}
               placeholder="Kysy sovelluksen käytöstä tai kuluistasi..."
-              placeholderTextColor={theme.textSecondary}
+              placeholderTextColor={theme.textTertiary}
+              maxLength={MAX_CHAT_MESSAGE_LENGTH}
               multiline
             />
             <Button
@@ -233,6 +256,12 @@ export default function ChatScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.three,
+  },
   safeArea: {
     flex: 1,
     paddingHorizontal: Spacing.four,

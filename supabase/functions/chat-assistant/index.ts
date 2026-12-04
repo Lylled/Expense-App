@@ -45,6 +45,9 @@ const DAILY_MESSAGE_LIMIT = Number(Deno.env.get('CHAT_DAILY_MESSAGE_LIMIT') ?? '
 // trigger before Claude must answer with plain text - bounds cost per
 // message regardless of what the user asks.
 const MAX_TOOL_ITERATIONS = 8;
+// The largest value the numeric(10, 2) amount columns can hold - a proposal
+// above it could never be saved.
+const MAX_AMOUNT = 99_999_999.99;
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -193,7 +196,10 @@ Deno.serve(async (req) => {
   const { data: messageCountToday, error: usageError } = await userClient.rpc('increment_chat_usage', {
     p_day: today,
   });
-  if (usageError) return jsonResponse({ error: usageError.message }, 500);
+  if (usageError) {
+    console.error('chat-assistant: increment_chat_usage failed', usageError);
+    return jsonResponse({ error: 'Avustaja ei ole juuri nyt käytettävissä.' }, 500);
+  }
   if (messageCountToday > DAILY_MESSAGE_LIMIT) {
     return jsonResponse(
       { error: 'Olet saavuttanut päivittäisen viestirajan avustajalle. Yritä huomenna uudelleen.' },
@@ -305,7 +311,7 @@ Deno.serve(async (req) => {
   });
 
   const ProposeAddExpenseInput = z.object({
-    amount: z.number().positive().describe('Summa euroina.'),
+    amount: z.number().positive().max(MAX_AMOUNT).describe('Summa euroina.'),
     categoryId: z.string().uuid().describe('Luokan id (get_categories).'),
     description: z.string().max(200).optional(),
     expenseDate: ISO_DATE.optional().describe('Oletus: tänään.'),
@@ -333,7 +339,7 @@ Deno.serve(async (req) => {
   const ProposeSetBudgetInput = z.object({
     categoryId: z.string().uuid().nullable().describe('Luokan id, tai null koko talouden budjetille.'),
     periodKind: z.enum(['month', 'all_time']).describe('"month" = kuukausibudjetti, "all_time" = koko ajan budjetti.'),
-    amount: z.number().positive().describe('Budjetin summa euroina.'),
+    amount: z.number().positive().max(MAX_AMOUNT).describe('Budjetin summa euroina.'),
   });
   const proposeSetBudget = betaZodTool({
     name: 'propose_set_budget',
@@ -359,7 +365,7 @@ Deno.serve(async (req) => {
       type: z.enum(['bar', 'line', 'pie']),
       title: z.string().max(100),
       labels: z.array(z.string().max(60)).min(1).max(24),
-      values: z.array(z.number()).min(1).max(24),
+      values: z.array(z.number().nonnegative()).min(1).max(24),
     })
     .refine((v) => v.labels.length === v.values.length, {
       message: 'labels ja values on oltava samanpituiset.',
@@ -392,10 +398,13 @@ Deno.serve(async (req) => {
       messages: body.messages!.map((m) => ({ role: m.role, content: m.content })),
     });
   } catch (err) {
-    if (err instanceof Anthropic.APIError) {
-      return jsonResponse({ error: `Tekoälypalvelu palautti virheen: ${err.message}` }, 502);
-    }
-    throw err;
+    // Logged, not echoed: an API error message can describe the account's
+    // own configuration. Anything else (not just APIError) still gets a
+    // JSON body with CORS headers - a bare rethrow would surface on the web
+    // build as an opaque CORS failure instead of an error message.
+    console.error('chat-assistant: Claude call failed', err);
+    const status = err instanceof Anthropic.APIError ? 502 : 500;
+    return jsonResponse({ error: 'Tekoälypalvelu ei vastannut. Yritä hetken päästä uudelleen.' }, status);
   }
 
   const replyText = finalMessage.content

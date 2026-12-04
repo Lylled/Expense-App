@@ -1,5 +1,5 @@
 import type { PropsWithChildren } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BrandMark } from '@/components/brand-mark';
@@ -27,9 +27,20 @@ export function AuthScreen({ title, children }: PropsWithChildren<{ title: strin
   );
 
   if (!wide) {
+    // Scrollable and pushed up by the keyboard: on a small phone the
+    // registration form's lower fields would otherwise sit under the
+    // keyboard with no way to reach them.
     return (
       <ThemedView style={styles.container}>
-        <SafeAreaView style={styles.narrow}>{form}</SafeAreaView>
+        <SafeAreaView style={styles.container}>
+          <KeyboardAvoidingView
+            style={styles.container}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+            <ScrollView contentContainerStyle={styles.narrow} keyboardShouldPersistTaps="handled">
+              {form}
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
       </ThemedView>
     );
   }
@@ -77,8 +88,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   narrow: {
-    flex: 1,
+    flexGrow: 1,
     paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.four,
     justifyContent: 'center',
   },
   form: {

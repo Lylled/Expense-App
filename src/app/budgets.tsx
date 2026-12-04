@@ -1,45 +1,41 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { flattenCategories } from '@/components/category-dropdown.shared';
 import { CategorySearchPicker } from '@/components/category-search-picker';
 import { ChipSelect } from '@/components/chip-select';
-import { PageBack } from '@/components/page-back';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { IconButton } from '@/components/icon-button';
+import { SettingsPage, settingsStyles } from '@/components/settings-page';
 import {
-  MaxContentWidth,
-  PageGutter,
   Spacing,
   TextFieldStyle,
   inputColors,
 } from '@/constants/theme';
+import { useOwnerNames } from '@/hooks/use-owner-names';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
-import { usePageColumn } from '@/hooks/use-page-column';
 import { alert } from '@/lib/alert';
 import {
   BUDGET_PERIOD_KINDS,
   fetchBudgets,
   removeBudget,
   setBudget,
+  updateBudget,
   type Budget,
   type BudgetPeriodKind,
 } from '@/lib/budgets';
 import {
   decorateWithOwnerNames,
   fetchCategories,
-  foreignOwnerIds,
   groupByParent,
   pickableCategories,
   type Category,
 } from '@/lib/categories';
-import { formatAmount, parseAmountInput } from '@/lib/expenses';
-import { fetchDisplayNames } from '@/lib/profile';
+import { AMOUNT_RANGE_MESSAGE, formatAmount, formatAmountInput, parseAmountInput } from '@/lib/expenses';
 
 const PERIOD_KIND_LABELS: Record<BudgetPeriodKind, string> = {
   month: 'Kuukausittain',
@@ -52,13 +48,11 @@ const PERIOD_KIND_LABELS: Record<BudgetPeriodKind, string> = {
 const HOUSEHOLD_SENTINEL = '__household__';
 
 export default function BudgetsScreen() {
-  const pageColumn = usePageColumn({ includesGutter: true });
   const theme = useTheme();
   const { session } = useAuth();
   const params = useLocalSearchParams<{ categoryId?: string; periodKind?: string }>();
 
   const [categories, setCategories] = useState<Category[]>([]);
-  const [ownerNames, setOwnerNames] = useState<Map<string, string>>(new Map());
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [hasLoadedBudgets, setHasLoadedBudgets] = useState(false);
   const [hasOpenedFromParams, setHasOpenedFromParams] = useState(false);
@@ -71,16 +65,7 @@ export default function BudgetsScreen() {
   const [isSaving, setIsSaving] = useState(false);
   const [formMessage, setFormMessage] = useState('');
 
-  useEffect(() => {
-    if (!session) return;
-    const ownerIds = foreignOwnerIds(categories, session.user.id);
-    if (ownerIds.length === 0) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setOwnerNames(new Map());
-      return;
-    }
-    fetchDisplayNames(ownerIds).then(setOwnerNames);
-  }, [categories, session]);
+  const ownerNames = useOwnerNames(categories, session?.user.id);
 
   // Decorated with each category's owner, so a category shared with the
   // caller that happens to share a name with one of the caller's own is
@@ -149,7 +134,7 @@ export default function BudgetsScreen() {
     setEditingId(budget.id);
     setFormCategoryId(budget.category_id);
     setFormPeriodKind(budget.period_kind);
-    setFormAmountText(String(budget.amount));
+    setFormAmountText(formatAmountInput(budget.amount));
     setFormMessage('');
   }
 
@@ -182,14 +167,18 @@ export default function BudgetsScreen() {
 
     const amountValue = parseAmountInput(formAmountText);
     if (amountValue === null) {
-      setFormMessage('Anna summa, joka on suurempi kuin 0.');
+      setFormMessage(AMOUNT_RANGE_MESSAGE);
       return;
     }
 
     if (!session) return;
 
     setIsSaving(true);
-    const error = await setBudget(session.user.id, formCategoryId, formPeriodKind, amountValue);
+    // Editing changes that same budget (even to another scope or period);
+    // only a new one goes through setBudget's upsert.
+    const error = editingId
+      ? await updateBudget(editingId, formCategoryId, formPeriodKind, amountValue)
+      : await setBudget(session.user.id, formCategoryId, formPeriodKind, amountValue);
     setIsSaving(false);
 
     if (error) {
@@ -220,128 +209,100 @@ export default function BudgetsScreen() {
   }
 
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={[styles.scroll, pageColumn]}>
-          <PageBack title="Budjetit" />
+    <SettingsPage title="Budjetit">
+      <ThemedView type="surface" style={styles.form}>
+        <ThemedText type="smallBold">{editingId ? 'Muokkaa budjettia' : 'Uusi budjetti'}</ThemedText>
 
-          <ThemedText type="title">Budjetit</ThemedText>
+        <CategorySearchPicker
+          categories={pickerCategories}
+          selectedCategoryId={formCategoryId ?? HOUSEHOLD_SENTINEL}
+          onSelect={(id) => setFormCategoryId(id === HOUSEHOLD_SENTINEL ? null : id)}
+          extraRootOption={{ id: HOUSEHOLD_SENTINEL, label: 'Koko talous' }}
+        />
 
-          <ThemedView type="surface" style={styles.form}>
-            <ThemedText type="smallBold">{editingId ? 'Muokkaa budjettia' : 'Uusi budjetti'}</ThemedText>
+        <ChipSelect
+          options={BUDGET_PERIOD_KINDS.map((kind) => ({ value: kind, label: PERIOD_KIND_LABELS[kind] }))}
+          selectedValue={formPeriodKind}
+          onSelect={setFormPeriodKind}
+        />
 
-            <CategorySearchPicker
-              categories={pickerCategories}
-              selectedCategoryId={formCategoryId ?? HOUSEHOLD_SENTINEL}
-              onSelect={(id) => setFormCategoryId(id === HOUSEHOLD_SENTINEL ? null : id)}
-              extraRootOption={{ id: HOUSEHOLD_SENTINEL, label: 'Koko talous' }}
-            />
+        <TextInput
+          style={[TextFieldStyle, inputColors(theme)]}
+          placeholder="Summa (€)"
+          placeholderTextColor={theme.textTertiary}
+          keyboardType="decimal-pad"
+          value={formAmountText}
+          onChangeText={setFormAmountText}
+          onSubmitEditing={() => !isSaving && handleSubmit()}
+        />
 
-            <ChipSelect
-              options={BUDGET_PERIOD_KINDS.map((kind) => ({ value: kind, label: PERIOD_KIND_LABELS[kind] }))}
-              selectedValue={formPeriodKind}
-              onSelect={setFormPeriodKind}
-            />
+        {formMessage !== '' && <ThemedText type="small">{formMessage}</ThemedText>}
 
-            <TextInput
-              style={[TextFieldStyle, inputColors(theme)]}
-              placeholder="Summa (€)"
-              placeholderTextColor={theme.textTertiary}
-              keyboardType="decimal-pad"
-              value={formAmountText}
-              onChangeText={setFormAmountText}
-              onSubmitEditing={() => !isSaving && handleSubmit()}
-            />
-
-            {formMessage !== '' && <ThemedText type="small">{formMessage}</ThemedText>}
-
-            <View style={styles.formActions}>
-              <Button
-                label={editingId ? 'Tallenna muutokset' : 'Lisää budjetti'}
-                style={styles.flexButton}
-                onPress={handleSubmit}
-                loading={isSaving}
-              />
-              {editingId && (
-                <Pressable accessibilityRole="button" onPress={resetForm}>
-                  <ThemedText type="small">Peruuta muokkaus</ThemedText>
-                </Pressable>
-              )}
-            </View>
-          </ThemedView>
-
-          {errorMessage !== '' && (
-            <ThemedText type="small" style={styles.centerText}>
-              {errorMessage}
-            </ThemedText>
+        <View style={styles.formActions}>
+          <Button
+            label={editingId ? 'Tallenna muutokset' : 'Lisää budjetti'}
+            style={styles.flexButton}
+            onPress={handleSubmit}
+            loading={isSaving}
+          />
+          {editingId && (
+            <Pressable accessibilityRole="button" onPress={resetForm}>
+              <ThemedText type="small">Peruuta muokkaus</ThemedText>
+            </Pressable>
           )}
+        </View>
+      </ThemedView>
 
-          <View style={styles.section}>
-            <ThemedText type="smallBold">Olemassa olevat budjetit</ThemedText>
-            {budgets.length === 0 ? (
-              <ThemedText type="small" themeColor="textSecondary">
-                Ei vielä budjetteja.
-              </ThemedText>
-            ) : (
-              budgets.map((budget) => (
-                <ThemedView
-                  key={budget.id}
-                  type="surface"
-                  style={[
-                    styles.budgetRow,
-                    editingId === budget.id && { backgroundColor: theme.backgroundSelected },
-                  ]}>
-                  <View style={styles.budgetRowInfo}>
-                    <ThemedText type="smallBold">{categoryLabel(budget.category_id)}</ThemedText>
-                    <ThemedText type="small" themeColor="textSecondary">
-                      {PERIOD_KIND_LABELS[budget.period_kind]} · {formatAmount(budget.amount)}
-                    </ThemedText>
-                  </View>
-                  <View style={styles.budgetRowActions}>
-                    <IconButton
-                      icon="edit"
-                      onPress={() => startEditingBudget(budget)}
-                      accessibilityLabel={`Muokkaa budjettia: ${categoryLabel(budget.category_id)}`}
-                    />
-                    <IconButton
-                      icon="delete"
-                      onPress={() => confirmDelete(budget)}
-                      accessibilityLabel={`Poista budjetti: ${categoryLabel(budget.category_id)}`}
-                    />
-                  </View>
-                </ThemedView>
-              ))
-            )}
-          </View>
-        </ScrollView>
-      </SafeAreaView>
-    </ThemedView>
+      {errorMessage !== '' && (
+        <ThemedText type="small" style={styles.centerText}>
+          {errorMessage}
+        </ThemedText>
+      )}
+
+      <View style={settingsStyles.section}>
+        <ThemedText type="smallBold">Olemassa olevat budjetit</ThemedText>
+        {budgets.length === 0 ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            Ei vielä budjetteja.
+          </ThemedText>
+        ) : (
+          budgets.map((budget) => (
+            <ThemedView
+              key={budget.id}
+              type="surface"
+              style={[
+                styles.budgetRow,
+                editingId === budget.id && { backgroundColor: theme.backgroundSelected },
+              ]}>
+              <View style={styles.budgetRowInfo}>
+                <ThemedText type="smallBold">{categoryLabel(budget.category_id)}</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {PERIOD_KIND_LABELS[budget.period_kind]} · {formatAmount(budget.amount)}
+                </ThemedText>
+              </View>
+              <View style={styles.budgetRowActions}>
+                <IconButton
+                  icon="edit"
+                  onPress={() => startEditingBudget(budget)}
+                  accessibilityLabel={`Muokkaa budjettia: ${categoryLabel(budget.category_id)}`}
+                />
+                <IconButton
+                  icon="delete"
+                  onPress={() => confirmDelete(budget)}
+                  accessibilityLabel={`Poista budjetti: ${categoryLabel(budget.category_id)}`}
+                />
+              </View>
+            </ThemedView>
+          ))
+        )}
+      </View>
+    </SettingsPage>
   );
 }
 
 const styles = StyleSheet.create({
   flexButton: {
     flex: 1,
-  },
-  container: {
-    flex: 1,
-  },
-  safeArea: {
-    flex: 1,
-    paddingTop: Spacing.three,
-  },
-  // Full width (not centered) so the ScrollView measures its web scrollbar
-  // against the real viewport edge; alignSelf/maxWidth below centers its
-  // contents within that full-width scroll area instead.
-  // The side padding lives inside the scroll area, so on the web its
-  // scrollbar sits at the window edge rather than a gutter's width inside it.
-  scroll: {
-    gap: Spacing.three,
-    paddingBottom: Spacing.six,
-    alignSelf: 'center',
-    maxWidth: MaxContentWidth + 2 * PageGutter,
-    width: '100%',
-    paddingHorizontal: PageGutter,
   },
   centerText: {
     textAlign: 'center',
@@ -355,9 +316,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
-  },
-  section: {
-    gap: Spacing.two,
   },
   budgetRow: {
     flexDirection: 'row',

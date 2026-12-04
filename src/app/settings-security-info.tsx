@@ -1,118 +1,89 @@
-import { Platform, ScrollView, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Platform } from 'react-native';
 
-import { PageBack } from '@/components/page-back';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, PageGutter, Spacing } from '@/constants/theme';
-import { usePageColumn } from '@/hooks/use-page-column';
+import { SettingsPage, settingsStyles } from '@/components/settings-page';
+
+const IS_WEB = Platform.OS === 'web';
 
 type InfoSection = {
   title: string;
   body: string;
+  // The app lock exists only in the phone app.
+  nativeOnly?: boolean;
 };
 
+// Every statement here must stay true of the code - check it against
+// the implementation (and the RLS tests) whenever a feature changes. The
+// Gemini no-training statement rests on the Gemini API terms for a
+// developer account in the EEA (the paid-tier data terms apply to every
+// tier there); revisit it if the account or those terms change.
 const SECTIONS: InfoSection[] = [
   {
     title: 'Tietoturva osana kehitystä',
     body:
-      'Tietoturva ei ole tähän sovellukseen jälkikäteen lisätty ominaisuus, vaan se on ollut mukana alusta asti jokaisen uuden toiminnon suunnittelussa. Koodi on käyty läpi erikseen ja huolellisesti nimenomaan tietoturvan näkökulmasta - ei vain sen kannalta, että ominaisuudet toimivat - ja sama ajattelutapa näkyy myös itse rakenteissa: esimerkiksi se, ettei kukaan pääse käsiksi toisen käyttäjän tietoihin, on varmistettu jo tietokannan tasolla, ei pelkästään näytöllä.',
+      'Sovelluksen koodi on käyty läpi tietoturvan näkökulmasta, ei vain sen kannalta, että ominaisuudet toimivat. Se, ettei kukaan pääse käsiksi toisen käyttäjän tietoihin, on rajattu tietokannan tasolla eikä pelkästään sovelluksen näytöillä, ja näitä rajauksia testataan automaattisesti.',
   },
   {
     title: 'Salasanat',
     body:
-      'Uutta salasanaa tarkistetaan tunnettuja tietovuotoja vastaan (Have I Been Pwned). Vain salasanan tiivisteestä (hash) lähetetään muutama ensimmäinen merkki - itse salasana ei koskaan lähde laitteesta mihinkään tämän tarkistuksen yhteydessä.',
+      'Salasanassa on oltava vähintään 8 merkkiä. Uusi salasana tarkistetaan tunnettuja tietovuotoja vastaan (Have I Been Pwned): palveluun lähetetään vain salasanan tiivisteen (hash) viisi ensimmäistä merkkiä, ei itse salasanaa. Salasanan vaihtaminen ja tilin poistaminen vaativat nykyisen salasanan (Google-tunnuksilla tilin poisto vahvistetaan kirjoittamalla POISTA).',
   },
   {
     title: 'Kirjautuminen',
-    body:
-      'Kirjautumisen ja tilit hoitaa Supabase Auth. Salasanat eivät tallennu sovellukseen itseensä, ja kirjautumisistunto tallennetaan laitteen omaan suojattuun tallennustilaan (Android Keystore / iOS Keychain), ei selväkielisenä.',
+    body: IS_WEB
+      ? 'Kirjautumisen ja tilit hoitaa Supabase Auth. Salasanat eivät tallennu sovellukseen itseensä. Selaimessa kirjautumisistunto säilyy selaimen omassa tallennustilassa, joten kirjaudu ulos, jos käytät yhteistä tietokonetta.'
+      : 'Kirjautumisen ja tilit hoitaa Supabase Auth. Salasanat eivät tallennu sovellukseen itseensä, ja kirjautumisistunto tallennetaan laitteen omaan suojattuun tallennustilaan (Android Keystore / iOS Keychain), ei selväkielisenä.',
   },
   {
     title: 'Sovelluksen lukitus',
     body:
-      'Voit halutessasi lukita sovelluksen PIN-koodilla tai biometrisellä tunnistuksella (Asetukset -> Lukitus). PIN tallennetaan samaan laitteen suojattuun tallennustilaan kuin kirjautumisistunto - ei pelkkänä tekstinä.',
+      'Voit halutessasi lukita sovelluksen PIN-koodilla tai biometrisellä tunnistuksella (Asetukset -> Lukitus). PIN-koodista tallennetaan vain suolattu tiiviste laitteen suojattuun tallennustilaan, ei itse koodia. Liian helppoja koodeja, kuten 0000 tai 1234, ei hyväksytä, ja muutaman väärän yrityksen jälkeen sovellus pyytää odottamaan yhä pidempään ennen seuraavaa yritystä. Lukitus poistuu, kun kirjaudut ulos.',
+    nativeOnly: true,
   },
   {
     title: 'Tietojen näkyvyys',
     body:
-      'Tietokantatasolla on pakotettu, ettei kukaan voi lukea tai muokata toisen käyttäjän menoja, luokkia tai budjetteja - tämä ei ole pelkkä sovelluksen käyttöliittymän rajoitus. Luokan jakaminen toisen käyttäjän kanssa vaatii aina vastaanottajan hyväksynnän ennen kuin mitään näkyy hänelle.',
+      'Tietokannan tasolla on rajattu, ettei kukaan voi lukea tai muokata toisen käyttäjän menoja, luokkia tai budjetteja - tämä ei ole pelkkä sovelluksen käyttöliittymän rajoitus. Kun jaat luokan, vastaanottaja näkee ennen hyväksyntäänsä vain luokan nimen ja sinun nimesi; luokan menot näkyvät hänelle vasta, kun hän hyväksyy kutsun. Jaetussa luokassa kumpikin voi muokata ja poistaa vain itse lisäämiään menoja. Profiiliisi asettamasi nimi näkyy muille sovelluksen käyttäjille, jotta jaetuissa luokissa näkee, kuka mitäkin on lisännyt.',
   },
   {
     title: 'Kuittien kuvat',
-    body:
-      'Päätät itse, tallennetaanko kuittikuva ollenkaan ja mihin (Asetukset -> Kuittikuvat) - vaihtoehdot ovat sovelluksen oma tallennustila, laitteen kuvagalleria tai ei tallennusta lainkaan. Kuvaa käytetään tekoälyanalyysiin (Google Gemini) vain silloin, kun itse valitset kuvata kuitin kuittiskannauksella.',
+    body: IS_WEB
+      ? 'Selaimessa kuittikuvaa ei tallenneta mihinkään. Kun luet kuitin, kuva sekä aiempien menojesi kuvaukset ja luokat lähetetään Googlen Gemini-tekoälypalveluun, joka tunnistaa kuitin rivit ja ehdottaa niille luokat. Google ei käytä kuvia eikä menotietojasi tuotteidensa tai tekoälymalliensa kehittämiseen. Muulloin kuvia ei lähetetä mihinkään.'
+      : 'Päätät itse, tallennetaanko kuittikuva ollenkaan ja mihin (Asetukset -> Kuittikuvat) - vaihtoehdot ovat sovelluksen oma tallennustila, laitteen kuvagalleria tai ei tallennusta lainkaan. Kuva tallentuu vasta, kun tallennat kuitin menot, ja vain tähän laitteeseen. Kun luet kuitin kuittiskannauksella, kuva sekä aiempien menojesi kuvaukset ja luokat lähetetään Googlen Gemini-tekoälypalveluun, joka tunnistaa kuitin rivit ja ehdottaa niille luokat. Google ei käytä kuvia eikä menotietojasi tuotteidensa tai tekoälymalliensa kehittämiseen. Muulloin kuvia ei lähetetä mihinkään.',
   },
   {
     title: 'Tekoälyavustaja',
     body:
-      'Assistentti näkee omista tiedoistasi vain sen, minkä se itse pyytää - ja vain sinun omasi, täsmälleen samalla tietokantatason rajauksella kuin missä tahansa muuallakin sovelluksessa (jaetun luokan tapauksessa näkyvyys ulottuu tasan niin pitkälle kuin se on itsellesikin sallittua, ei pidemmälle). Avustaja ei koskaan tee muutoksia puolestasi: se voi vain ehdottaa menon lisäämistä tai budjetin asettamista, ja ehdotus tallentuu vasta kun hyväksyt sen itse - täsmälleen samaan tapaan kuin kuitin tiedot tarkistetaan ennen tallennusta. Viestisi käsittelee Anthropicin Claude-tekoälymalli; niitä ei käytetä mallin kouluttamiseen.',
+      'Avustaja voi hakea vain sinun omia menojasi, luokkiasi ja budjettejasi, samalla tietokantatason rajauksella kuin missä tahansa muuallakin sovelluksessa (jaetusta luokasta täsmälleen sen, minkä itsekin näet). Viestisi ja avustajan hakemat tiedot lähetetään Anthropicin Claude-tekoälymallille käsiteltäviksi; niitä ei käytetä mallin kouluttamiseen. Keskusteluja ei tallenneta palvelimelle. Avustaja ei koskaan tee muutoksia puolestasi: se voi vain ehdottaa menon lisäämistä tai budjetin asettamista, ja ehdotus tallentuu vasta, kun hyväksyt sen itse.',
   },
   {
     title: 'Tietoliikenne',
-    body: 'Kaikki yhteydet Supabaseen ja muihin palveluihin kulkevat salattuna (HTTPS).',
+    body: 'Kaikki yhteydet Supabaseen ja muihin palveluihin kulkevat salattuina (HTTPS).',
   },
   {
     title: 'Tietojen poistaminen',
-    body:
-      'Voit poistaa tilisi ja kaikki tietosi pysyvästi milloin tahansa (Asetukset -> Profiili -> Poista profiili).',
+    body: IS_WEB
+      ? 'Voit poistaa tilisi ja kaikki tietosi pysyvästi milloin tahansa (Asetukset -> Profiili -> Poista profiili). Jos olit jakanut luokkia, myös muiden niihin lisäämät menot poistuvat.'
+      : 'Voit poistaa tilisi ja kaikki tietosi pysyvästi milloin tahansa (Asetukset -> Profiili -> Poista profiili). Jos olit jakanut luokkia, myös muiden niihin lisäämät menot poistuvat. Laitteeseen tai sen kuvagalleriaan tallennetut kuittikuvat eivät poistu tilin mukana - poista ne Asetukset -> Kuittikuvat -kohdasta tai galleriasta.',
   },
 ];
 
 export default function SettingsSecurityInfoScreen() {
-  const pageColumn = usePageColumn({ includesGutter: true });
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={[styles.scroll, pageColumn]}>
-          <PageBack title="Tietoturva" />
-
-          <ThemedText type="title">Tietoturva</ThemedText>
-
-          {SECTIONS.map((section) => {
-            // Lukitus-osio koskee vain natiivia (expo-local-authentication/
-            // expo-secure-store eivät toimi webissä) - samaa syytä miksi
-            // Lukitus-asetuskin on piilotettu webissä.
-            if (section.title === 'Sovelluksen lukitus' && Platform.OS === 'web') return null;
-            return (
-              <ThemedView key={section.title} type="surface" style={styles.section}>
-                <ThemedText type="smallBold">{section.title}</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {section.body}
-                </ThemedText>
-              </ThemedView>
-            );
-          })}
-        </ScrollView>
-      </SafeAreaView>
-    </ThemedView>
+    <SettingsPage title="Tietoturva">
+      {SECTIONS.map((section) => {
+        if (section.nativeOnly && IS_WEB) return null;
+        return (
+          <ThemedView key={section.title} type="surface" style={settingsStyles.section}>
+            <ThemedText type="smallBold">{section.title}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {section.body}
+            </ThemedText>
+          </ThemedView>
+        );
+      })}
+    </SettingsPage>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  safeArea: {
-    flex: 1,
-    paddingTop: Spacing.three,
-  },
-  // Full width (not centered) so the ScrollView measures its web scrollbar
-  // against the real viewport edge; alignSelf/maxWidth below centers its
-  // contents within that full-width scroll area instead.
-  // The side padding lives inside the scroll area, so on the web its
-  // scrollbar sits at the window edge rather than a gutter's width inside it.
-  scroll: {
-    gap: Spacing.three,
-    paddingBottom: Spacing.six,
-    alignSelf: 'center',
-    maxWidth: MaxContentWidth + 2 * PageGutter,
-    width: '100%',
-    paddingHorizontal: PageGutter,
-  },
-  section: {
-    borderRadius: Spacing.three,
-    padding: Spacing.three,
-    gap: Spacing.two,
-  },
-});

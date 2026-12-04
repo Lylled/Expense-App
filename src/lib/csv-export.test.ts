@@ -59,4 +59,23 @@ describe('expensesToCsv', () => {
     expect(lines).toHaveLength(3);
     expect(lines[0]).toBe('Päivämäärä,Luokka,Kuvaus,Summa');
   });
+
+  it.each(['=HYPERLINK("http://x")', '+1+1', '-2+3', '@SUM(A1)', '\tcmd'])(
+    'neutralizes a description that a spreadsheet would run as a formula: %s',
+    (description) => {
+      const csv = expensesToCsv([makeExpense({ description })]);
+      const field = csv.split('\n')[1].split(',').slice(2, -1).join(',');
+      expect(field.replace(/^"/, '').startsWith("'")).toBe(true);
+    }
+  );
+
+  it('neutralizes a formula in a category name too', () => {
+    const csv = expensesToCsv([makeExpense({ category: { name: '=1+1' } })]);
+    expect(csv.split('\n')[1]).toBe("2026-03-05,'=1+1,Testi,10.00");
+  });
+
+  it('quotes a field containing a carriage return', () => {
+    const csv = expensesToCsv([makeExpense({ description: 'a\rb' })]);
+    expect(csv.split('\n')[1]).toBe('2026-03-05,Ruoka,"a\rb",10.00');
+  });
 });

@@ -47,8 +47,9 @@ export function receiptPhotoExists(_uri: string): boolean {
   return false;
 }
 
-export function deleteReceiptPhoto(_uri: string): void {
+export function deleteReceiptPhoto(_uri: string): boolean {
   // Nothing to delete - see the file header comment.
+  return true;
 }
 
 export function expiredReceiptPhotos(

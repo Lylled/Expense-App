@@ -7,11 +7,12 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { shouldOfferBiometrics } from '@/lib/app-lock';
+import { pinLockedUntil, shouldOfferBiometrics, type PinCheckResult } from '@/lib/app-lock';
+import { pinLockoutMessage } from '@/lib/pin-lockout';
 
 type AppLockScreenProps = {
   displayName: string | null;
-  onUnlockWithPin: (pin: string) => Promise<boolean>;
+  onUnlockWithPin: (pin: string) => Promise<PinCheckResult>;
   onRetryBiometrics: () => void;
   onSwitchAccount: () => void;
 };
@@ -30,18 +31,24 @@ export function AppLockScreen({
 
   useEffect(() => {
     shouldOfferBiometrics().then(setShowBiometricsOption);
+    // A lockout outlives the app being closed - say so straight away rather
+    // than only after the next PIN is refused.
+    pinLockedUntil().then((lockedUntil) => {
+      if (lockedUntil) setErrorMessage(pinLockoutMessage(lockedUntil, Date.now()));
+    });
   }, []);
 
   async function handleSubmitPin() {
     if (!pin) return;
     setIsChecking(true);
     setErrorMessage('');
-    const correct = await onUnlockWithPin(pin);
+    const result = await onUnlockWithPin(pin);
     setIsChecking(false);
-    if (!correct) {
-      setErrorMessage('Väärä PIN-koodi.');
-      setPin('');
-    }
+    if (result.status === 'correct') return;
+    setPin('');
+    setErrorMessage(
+      result.lockedUntil ? pinLockoutMessage(result.lockedUntil, Date.now()) : 'Väärä PIN-koodi.'
+    );
   }
 
   return (
@@ -89,14 +96,7 @@ export function AppLockScreen({
           </ThemedText>
         )}
 
-        <Pressable
-          accessibilityRole="button"
-          onPress={handleSubmitPin}
-          disabled={isChecking || !pin}>
-          <ThemedView type="backgroundElement" style={styles.unlockButton}>
-            <ThemedText type="link">{isChecking ? 'Tarkistetaan…' : 'Avaa'}</ThemedText>
-          </ThemedView>
-        </Pressable>
+        <Button label="Avaa" onPress={handleSubmitPin} disabled={!pin} loading={isChecking} />
 
         {displayName && (
           <Pressable accessibilityRole="button" onPress={onSwitchAccount}>
@@ -126,11 +126,5 @@ const styles = StyleSheet.create({
   },
   pinInput: {
     textAlign: 'center',
-  },
-  unlockButton: {
-    alignSelf: 'center',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
   },
 });

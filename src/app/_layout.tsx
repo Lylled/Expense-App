@@ -4,6 +4,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, type PropsWithChildren } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
+import { ActionSheetHost } from '@/components/action-sheet-host';
 import { AlertHost } from '@/components/alert-host';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { AppLockGate } from '@/components/app-lock-gate';
@@ -118,6 +119,7 @@ export default function RootLayout() {
           <AppLockGate>
             <RootNavigator />
           </AppLockGate>
+          <ActionSheetHost />
           <AlertHost />
         </NavigationTheme>
       </AuthProvider>

@@ -1,29 +1,23 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
-import { CategoryActionMenu } from '@/components/category-action-menu';
-import { CategorySearchPicker } from '@/components/category-search-picker';
-import { Checkbox } from '@/components/checkbox';
-import { ChipSelect } from '@/components/chip-select';
-import { DatePickerModal } from '@/components/date-picker-modal';
+import { RowActionMenu } from '@/components/row-action-menu';
 import { ExpenseListItem, ExpenseTableHeader } from '@/components/expense-list-item';
 import { expenseListStyles as sharedStyles } from '@/components/expense-list.styles';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
+import { ExpenseFormModal, type ExpenseFormValues } from '@/components/expense-form-modal';
+import { Spacing } from '@/constants/theme';
+import { useDisplayNames, useOwnerNames } from '@/hooks/use-owner-names';
 import { useAuth } from '@/hooks/use-auth';
-import { useTheme } from '@/hooks/use-theme';
 import { useWideLayout } from '@/hooks/use-wide-layout';
+import { showActionSheet } from '@/lib/action-sheet-store';
 import { alert } from '@/lib/alert';
 import {
-  decorateWithOwnerNames,
   fetchCategories,
-  foreignOwnerIds,
-  groupByParent,
-  pickableCategories,
   type Category,
 } from '@/lib/categories';
 import {
@@ -31,16 +25,12 @@ import {
   EXPENSE_PAGE_SIZE,
   fetchExpenseById,
   fetchExpensePage,
-  isoDateToFinnish,
   mergeExpensePage,
-  parseFinnishDate,
-  todayAsFinnishDate,
+  removeExpenses,
+  updateExpense,
   type ExpenseWithCategory,
 } from '@/lib/expenses';
-import { fetchDisplayNames } from '@/lib/profile';
 import {
-  RECURRING_FREQUENCIES,
-  RECURRING_FREQUENCY_LABELS,
   createRecurringExpense,
   deleteRecurringFromDate,
   deleteRecurringSeries,
@@ -48,18 +38,9 @@ import {
   syncRecurringExpenses,
   type RecurringFrequency,
 } from '@/lib/recurring-expenses';
-import { supabase } from '@/lib/supabase';
-
-type EditableValues = {
-  category_id: string;
-  amount: number;
-  description: string | null;
-  expense_date: string;
-};
 
 export default function ExpensesScreen() {
   const { session } = useAuth();
-  const theme = useTheme();
   const wide = useWideLayout();
   const params = useLocalSearchParams<{ editId?: string }>();
 
@@ -73,19 +54,11 @@ export default function ExpensesScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
 
-  const [isFormOpen, setIsFormOpen] = useState(false);
-  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
+  // The form is open when this is set: 'new', or the expense being edited.
+  const [form, setForm] = useState<'new' | ExpenseWithCategory | null>(null);
+  const [formError, setFormError] = useState('');
   const [handledEditParam, setHandledEditParam] = useState<string | null>(null);
-
-  const [amount, setAmount] = useState('');
-  const [description, setDescription] = useState('');
-  const [dateText, setDateText] = useState(todayAsFinnishDate());
-  const [categoryId, setCategoryId] = useState<string | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editingRecurringId, setEditingRecurringId] = useState<string | null>(null);
-  const [isRecurring, setIsRecurring] = useState(false);
-  const [frequency, setFrequency] = useState<RecurringFrequency>('monthly');
-  const [ownerNames, setOwnerNames] = useState<Map<string, string>>(new Map());
+  const editingExpense = form !== null && form !== 'new' ? form : null;
 
   useFocusEffect(
     useCallback(() => {
@@ -107,15 +80,19 @@ export default function ExpensesScreen() {
     const editId = params.editId;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setHandledEditParam(editId);
+    // Only the caller's own expense opens for editing - Koosteet's biggest
+    // expenses can include someone else's in a shared category, which only
+    // its adder can change.
+    const userId = session?.user.id;
     const loaded = expenses.find((expense) => expense.id === editId);
     if (loaded) {
-      startEditingExpense(loaded);
+      if (loaded.user_id === userId) startEditingExpense(loaded);
       return;
     }
     fetchExpenseById(editId).then((target) => {
-      if (target) startEditingExpense(target);
+      if (target && target.user_id === userId) startEditingExpense(target);
     });
-  }, [params.editId, expenses, handledEditParam, isLoading]);
+  }, [params.editId, expenses, handledEditParam, isLoading, session]);
 
   async function fetchExpenses() {
     const count = Math.max(loadedCountRef.current, EXPENSE_PAGE_SIZE);
@@ -125,6 +102,7 @@ export default function ExpensesScreen() {
       return;
     }
     loadedCountRef.current = data.length;
+    setErrorMessage('');
     setExpenses(data);
     setHasMore(data.length === count);
   }
@@ -152,73 +130,37 @@ export default function ExpensesScreen() {
     });
   }
 
-  useEffect(() => {
-    if (!session) return;
-    const ownerIds = foreignOwnerIds(categories, session.user.id);
-    if (ownerIds.length === 0) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setOwnerNames(new Map());
-      return;
-    }
-    fetchDisplayNames(ownerIds).then(setOwnerNames);
-  }, [categories, session]);
-
-  // Archived categories aren't offered for a new (or edited) expense -
-  // except one already assigned to the expense being edited, kept so its
-  // picker still shows the real name instead of falling back to "Valitse
-  // luokka" as if nothing were selected. Also decorated with each
-  // category's owner, so a category shared with the caller that happens to
-  // share a name with one of the caller's own (e.g. each has their own
-  // "Koti") is still possible to tell apart here.
-  const grouped = useMemo(() => {
-    const pickable = pickableCategories(categories, categoryId);
-    const displayCategories = session
-      ? decorateWithOwnerNames(pickable, session.user.id, ownerNames)
-      : pickable;
-    return groupByParent(displayCategories);
-  }, [categories, categoryId, session, ownerNames]);
-
-
-  function resetForm() {
-    setAmount('');
-    setDescription('');
-    setDateText(todayAsFinnishDate());
-    setCategoryId(null);
-    setEditingId(null);
-    setEditingRecurringId(null);
-    setIsRecurring(false);
-    setFrequency('monthly');
-    setErrorMessage('');
-  }
+  const ownerNames = useOwnerNames(categories, session?.user.id);
+  // Who added each expense that isn't the caller's own (in a shared category).
+  const adderIds = useMemo(
+    () => expenses.filter((expense) => expense.user_id !== session?.user.id).map((expense) => expense.user_id),
+    [expenses, session]
+  );
+  const adderNames = useDisplayNames(adderIds);
 
   function openReceiptScan() {
     router.push('/receipt-scan');
   }
 
   function openAddForm() {
-    resetForm();
-    setIsFormOpen(true);
+    setFormError('');
+    setForm('new');
   }
 
   function closeForm() {
-    resetForm();
-    setIsFormOpen(false);
+    setFormError('');
+    setForm(null);
   }
 
   function startEditingExpense(expense: ExpenseWithCategory) {
-    setEditingId(expense.id);
-    setEditingRecurringId(expense.recurring_expense_id);
-    setAmount(String(expense.amount));
-    setDescription(expense.description ?? '');
-    setDateText(isoDateToFinnish(expense.expense_date));
-    setCategoryId(expense.category_id);
-    setIsFormOpen(true);
+    setFormError('');
+    setForm(expense);
   }
 
-  async function applyEditThisOnly(values: EditableValues, id: string) {
-    const { error } = await supabase.from('expenses').update(values).eq('id', id);
+  async function applyEditThisOnly(values: ExpenseFormValues, id: string) {
+    const error = await updateExpense(id, values);
     if (error) {
-      setErrorMessage(error.message);
+      setFormError(error);
       return;
     }
     closeForm();
@@ -226,29 +168,25 @@ export default function ExpensesScreen() {
   }
 
   async function applyEditThisAndFuture(
-    values: EditableValues,
+    values: ExpenseFormValues,
     id: string,
     seriesId: string,
     userId: string
   ) {
-    const { newSeriesId, error } = await splitRecurringSeries(seriesId, userId, values.expense_date, {
+    const { newSeriesId, error } = await splitRecurringSeries(seriesId, userId, id, values.expense_date, {
       categoryId: values.category_id,
       amount: values.amount,
       description: values.description,
     });
 
     if (error || !newSeriesId) {
-      setErrorMessage(error ?? 'Toistuvan kulun muokkaus epäonnistui.');
+      setFormError(error ?? 'Toistuvan kulun muokkaus epäonnistui.');
       return;
     }
 
-    const { error: updateError } = await supabase
-      .from('expenses')
-      .update({ ...values, recurring_expense_id: newSeriesId })
-      .eq('id', id);
-
+    const updateError = await updateExpense(id, { ...values, recurring_expense_id: newSeriesId });
     if (updateError) {
-      setErrorMessage(updateError.message);
+      setFormError(updateError);
       return;
     }
 
@@ -256,43 +194,18 @@ export default function ExpensesScreen() {
     fetchExpenses();
   }
 
-  async function handleSubmit() {
-    setErrorMessage('');
-
-    const amountValue = Number(amount.replace(',', '.'));
-    if (!amount || Number.isNaN(amountValue) || amountValue <= 0) {
-      setErrorMessage('Anna summa, joka on suurempi kuin 0.');
-      return;
-    }
-
-    const isoDate = parseFinnishDate(dateText);
-    if (!isoDate) {
-      setErrorMessage('Päivämäärä pitää olla muodossa pp.kk.vvvv.');
-      return;
-    }
-
-    if (!categoryId) {
-      setErrorMessage('Valitse luokka.');
-      return;
-    }
-
+  async function handleSubmit(values: ExpenseFormValues, recurrence: RecurringFrequency | null) {
+    setFormError('');
     if (!session) return;
 
-    const values: EditableValues = {
-      category_id: categoryId,
-      amount: amountValue,
-      description: description.trim() || null,
-      expense_date: isoDate,
-    };
-
-    if (!editingId) {
-      const error = isRecurring
+    if (!editingExpense) {
+      const error = recurrence
         ? await createRecurringExpense({
             userId: session.user.id,
             categoryId: values.category_id,
             amount: values.amount,
             description: values.description,
-            frequency,
+            frequency: recurrence,
             startDate: values.expense_date,
           })
         : await addExpense(session.user.id, values.category_id, values.amount, {
@@ -301,7 +214,7 @@ export default function ExpensesScreen() {
           });
 
       if (error) {
-        setErrorMessage(error);
+        setFormError(error);
         return;
       }
       closeForm();
@@ -309,34 +222,33 @@ export default function ExpensesScreen() {
       return;
     }
 
-    if (editingRecurringId) {
-      const id = editingId;
-      const seriesId = editingRecurringId;
-      alert(
-        'Toistuva meno',
-        'Tehdäänkö muutos vain tälle kerralle vai tälle ja kaikille tuleville esiintymille?',
-        [
-          { text: 'Peruuta', style: 'cancel' },
-          { text: 'Vain tälle', onPress: () => applyEditThisOnly(values, id) },
+    const id = editingExpense.id;
+    const seriesId = editingExpense.recurring_expense_id;
+    if (seriesId) {
+      showActionSheet({
+        title: 'Toistuva meno',
+        message: 'Tehdäänkö muutos vain tälle kerralle vai tälle ja kaikille tuleville esiintymille?',
+        actions: [
+          { label: 'Vain tälle', onPress: () => applyEditThisOnly(values, id) },
           {
-            text: 'Tälle ja tuleville',
+            label: 'Tälle ja tuleville',
             onPress: () => applyEditThisAndFuture(values, id, seriesId, session.user.id),
           },
-        ]
-      );
+        ],
+      });
       return;
     }
 
-    await applyEditThisOnly(values, editingId);
+    await applyEditThisOnly(values, id);
   }
 
   async function deleteJustThisExpense(id: string) {
-    const { error } = await supabase.from('expenses').delete().eq('id', id);
+    const error = await removeExpenses([id]);
     if (error) {
-      setErrorMessage(error.message);
+      setErrorMessage(error);
       return;
     }
-    if (editingId === id) closeForm();
+    if (editingExpense?.id === id) closeForm();
     fetchExpenses();
   }
 
@@ -346,7 +258,7 @@ export default function ExpensesScreen() {
       setErrorMessage(error);
       return;
     }
-    if (editingId === id) closeForm();
+    if (editingExpense?.id === id) closeForm();
     fetchExpenses();
   }
 
@@ -356,27 +268,32 @@ export default function ExpensesScreen() {
       setErrorMessage(error);
       return;
     }
-    if (editingId === id) closeForm();
+    if (editingExpense?.id === id) closeForm();
     fetchExpenses();
   }
 
   function confirmDeleteExpense(expense: ExpenseWithCategory) {
     if (expense.recurring_expense_id) {
       const seriesId = expense.recurring_expense_id;
-      alert('Poista toistuva meno', 'Mitkä esiintymät poistetaan?', [
-        { text: 'Peruuta', style: 'cancel' },
-        { text: 'Vain tämä', style: 'destructive', onPress: () => deleteJustThisExpense(expense.id) },
-        {
-          text: 'Tämä ja tulevat',
-          style: 'destructive',
-          onPress: () => deleteExpenseFromDate(seriesId, expense.expense_date, expense.id),
-        },
-        {
-          text: 'Kaikki esiintymät',
-          style: 'destructive',
-          onPress: () => deleteExpenseSeries(seriesId, expense.id),
-        },
-      ]);
+      // Four choices: more than Android's native Alert can show (it keeps
+      // only the first three buttons), hence the action sheet.
+      showActionSheet({
+        title: 'Poista toistuva meno',
+        message: 'Mitkä esiintymät poistetaan?',
+        actions: [
+          { label: 'Vain tämä', destructive: true, onPress: () => deleteJustThisExpense(expense.id) },
+          {
+            label: 'Tämä ja tulevat',
+            destructive: true,
+            onPress: () => deleteExpenseFromDate(seriesId, expense.expense_date, expense.id),
+          },
+          {
+            label: 'Kaikki esiintymät',
+            destructive: true,
+            onPress: () => deleteExpenseSeries(seriesId, expense.id),
+          },
+        ],
+      });
       return;
     }
 
@@ -403,6 +320,12 @@ export default function ExpensesScreen() {
               <Button label="Lisää meno" size="compact" onPress={openAddForm} />
             </View>
           </View>
+
+          {errorMessage !== '' && (
+            <ThemedText type="small" style={sharedStyles.centerText} accessibilityLiveRegion="polite">
+              {errorMessage}
+            </ThemedText>
+          )}
         </View>
 
         {isLoading ? (
@@ -428,13 +351,22 @@ export default function ExpensesScreen() {
                 expense={item}
                 isFirst={index === 0 && !wide}
                 isLast={index === expenses.length - 1}
-                highlighted={editingId === item.id}
+                highlighted={editingExpense?.id === item.id}
+                addedByName={
+                  item.user_id === session?.user.id
+                    ? undefined
+                    : adderNames.get(item.user_id) || 'Toinen käyttäjä'
+                }
                 actions={
-                  <CategoryActionMenu
-                    label={item.category?.name ?? 'Meno'}
-                    onEdit={() => startEditingExpense(item)}
-                    onDelete={() => confirmDeleteExpense(item)}
-                  />
+                  // Someone else's expense in a shared category: RLS lets
+                  // only its adder change it, so there's nothing to offer.
+                  item.user_id === session?.user.id ? (
+                    <RowActionMenu
+                      label={item.category?.name ?? 'Meno'}
+                      onEdit={() => startEditingExpense(item)}
+                      onDelete={() => confirmDeleteExpense(item)}
+                    />
+                  ) : null
                 }
               />
             )}
@@ -442,102 +374,17 @@ export default function ExpensesScreen() {
         )}
       </SafeAreaView>
 
-      <Modal visible={isFormOpen} transparent animationType="slide" onRequestClose={closeForm}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Sulje"
-          style={styles.backdrop}
-          onPress={closeForm}/>
-        <View style={styles.formModalWrap}>
-          <ThemedView type="surface" style={styles.form}>
-            <ThemedText type="smallBold" style={sharedStyles.centerText}>
-              {editingId ? 'Muokkaa menoa' : 'Uusi meno'}
-            </ThemedText>
-
-            <TextInput
-              style={[TextFieldStyle, inputColors(theme)]}
-              placeholder="Summa (€)"
-              placeholderTextColor={theme.textTertiary}
-              keyboardType="decimal-pad"
-              value={amount}
-              onChangeText={setAmount}
-              onSubmitEditing={handleSubmit}
-            />
-            <TextInput
-              style={[TextFieldStyle, inputColors(theme)]}
-              placeholder="Kuvaus (valinnainen)"
-              placeholderTextColor={theme.textTertiary}
-              value={description}
-              onChangeText={setDescription}
-              onSubmitEditing={handleSubmit}
-            />
-
-            <Pressable accessibilityRole="button" onPress={() => setIsDatePickerOpen(true)}>
-              <View style={[TextFieldStyle, inputColors(theme), styles.dateField]}>
-                <ThemedText>{dateText}</ThemedText>
-              </View>
-            </Pressable>
-
-            <CategorySearchPicker
-              categories={grouped}
-              selectedCategoryId={categoryId}
-              onSelect={setCategoryId}
-            />
-
-            {!editingId && (
-              <>
-                <Pressable
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: isRecurring }}
-                  onPress={() => setIsRecurring((current) => !current)}
-                  style={styles.recurringRow}>
-                  <Checkbox
-                    checked={isRecurring}
-                    onToggle={() => setIsRecurring((current) => !current)}
-                    accessibilityLabel="Toistuva meno"
-                  />
-                  <ThemedText type="small">Toistuva meno</ThemedText>
-                </Pressable>
-
-                {isRecurring && (
-                  <ChipSelect
-                    options={RECURRING_FREQUENCIES.map((value) => ({
-                      value,
-                      label: RECURRING_FREQUENCY_LABELS[value],
-                    }))}
-                    selectedValue={frequency}
-                    onSelect={setFrequency}
-                  />
-                )}
-              </>
-            )}
-
-            {errorMessage !== '' && (
-              <ThemedText type="small" style={sharedStyles.centerText}>
-                {errorMessage}
-              </ThemedText>
-            )}
-
-            <View style={styles.formActions}>
-              <Button
-                label={editingId ? 'Tallenna muutokset' : 'Lisää meno'}
-                size="compact"
-                onPress={handleSubmit}
-              />
-              <Pressable accessibilityRole="button" onPress={closeForm}>
-                <ThemedText type="small">Peruuta</ThemedText>
-              </Pressable>
-            </View>
-          </ThemedView>
-        </View>
-      </Modal>
-
-      <DatePickerModal
-        visible={isDatePickerOpen}
-        value={parseFinnishDate(dateText)}
-        onSelect={(iso) => setDateText(isoDateToFinnish(iso))}
-        onClose={() => setIsDatePickerOpen(false)}
-      />
+      {form !== null && session && (
+        <ExpenseFormModal
+          expense={editingExpense}
+          categories={categories}
+          ownerNames={ownerNames}
+          userId={session.user.id}
+          saveError={formError}
+          onSubmit={handleSubmit}
+          onClose={closeForm}
+        />
+      )}
     </ThemedView>
   );
 }
@@ -557,36 +404,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.two,
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
-  },
-  formModalWrap: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: Spacing.four,
-    pointerEvents: 'box-none',
-  },
-  dateField: {
-    alignSelf: 'stretch',
-  },
-  form: {
-    borderRadius: Spacing.three,
-    padding: Spacing.three,
-    gap: Spacing.three,
-    maxWidth: 480,
-    width: '100%',
-  },
-  recurringRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  formActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
   },
 });

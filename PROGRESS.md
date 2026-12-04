@@ -19,11 +19,22 @@ Tracks what's done, what's left, and why things were built the way they were. Se
 
 ## Unfinished / open
 
+- **Code review fixes (2026-12-03)**: migrations 017-019 have been run and all four edge functions redeployed (2026-12-04). Still to do:
+  1. In Supabase Dashboard -> Authentication -> Providers -> Email, raise the minimum password length to 8 to match the app (`MIN_PASSWORD_LENGTH`) - otherwise the API itself still accepts 6.
+  2. Rebuild the native app (`npx expo prebuild --clean`, then `npm run android`): `expo-sqlite` was removed.
+  3. Check on an Android device what the web build can't show: the shared action sheet (a row's "..." menu; deleting a recurring expense offers all three choices); wrong PIN 5 times -> 30 s lockout, an existing PIN still unlocks; staying signed in across an app restart (chunked session storage); signing out removes the app lock; the sign-up form scrolls above the keyboard.
+- **Supabase Auth email settings (2026-12-04)**: minimum password length 8, "Require current password when updating" on (the app sends `current_password` with a password change; a recovery-link reset and a Google-only account are exempt server-side), "Prevent use of leaked passwords" switched on but only enforced on the Pro plan - the organization is on Free, so the app's own client-side Have I Been Pwned check is the only one, and it can be bypassed by calling the API directly. Upgrading to Pro would make the server enforce it too.
+- **Gemini needs a billing account before release**: the Gemini API terms (effective 2026-03-23) allow only Paid Services in an app offered to users in the EEA, Switzerland or the UK, and the API is a Paid Service only through a Cloud project with an active billing account. Link one to the `GEMINI_API_KEY` key's project (Google AI Studio -> API keys, "Plan" column; or Projects, "Billing Tier": Tier 1 or above). Data use isn't the issue in the EEA - there the paid-tier data terms (no use for product improvement) apply to the free tier too.
+- **Still open after the 2026-12-03 code review**:
+  - `npm audit` lists 6 advisories in Expo CLI/Metro build tooling, fixable only by downgrading Expo - wait for an upstream release.
+  - The app lock's salted SHA-256 is fast to compute, so a PIN hash copied out of the device's keystore could still be brute-forced offline (a PIN has at most a million values); the attempt limit is what protects it in practice. expo-crypto has no slow KDF (PBKDF2/scrypt) to use instead.
+  - Edge function request validation (`validateRequestBody` in `parse-receipt`/`chat-assistant`) has no automated tests: the single-file-per-function convention leaves nothing importable without starting the server.
+
 - **Issue #56** - inviting someone to a shared category by email doesn't create an account for them if they don't already have one; they currently have to register separately first, then the invite resolves.
 - **Issue #48** - final pre-release testing pass hasn't been done.
 - **Issue #44** - no dedicated home/dashboard screen; Menot (the expense list) is the landing tab today.
-- **Menoluotsi rename needs manual steps after merge**: in Supabase Dashboard -> Authentication -> URL Configuration add `menoluotsi://auth-callback` and `menoluotsi:///reset-password` (keep the old `kuittisovellus://` ones until every device runs the new build); redeploy `send-category-invite` and `chat-assistant`; regenerate and rebuild the native app with `npx expo prebuild --clean` then `npm run android` (a plain `npm run android` reuses an existing `android/` folder with the old package, scheme, icon and fonts) and uninstall the old `com.anonymous.kuittisovellus` app from test devices; register `menoluotsi.fi` and check trademarks (PRH, TMview) before release. Category invites emailed before the rename still link to `kuittisovellus://` and won't open the new app.
-- No component/integration tests exist, only unit tests for pure logic in `src/lib/*`. UI changes are currently verified manually (Playwright on web, or a real device/emulator for native-only behavior).
+- **Menoluotsi rename**: the manual steps are done (redirect URLs, redeploys, native rebuild, old test app removed, trademark check) except registering the `menoluotsi.fi` domain. Category invites emailed before the rename still link to `kuittisovellus://` and won't open the new app.
+- No component/integration tests exist, only unit tests for pure logic in `src/lib/*` and the SQL RLS tests (`npm run test:rls`). UI changes are currently verified manually (Playwright on web, or a real device/emulator for native-only behavior).
 
 ## Known bugs
 
@@ -40,6 +51,12 @@ None currently tracked as open beyond what's listed above. Two real bugs were ca
 - **Edge functions deliberately don't share a common module.** Each one is pasted whole into the Supabase Dashboard; a shared `lib.ts` imported across functions would break that deploy path, so some boilerplate duplication (CORS headers, `jsonResponse`) across `parse-receipt`/`chat-assistant`/`send-category-invite`/`delete-account` is accepted on purpose rather than refactored away.
 
 ## Things not to do
+
+- Don't use `alert()` (React Native's `Alert`) for more than three buttons: on Android it silently keeps only the first three. Use `showActionSheet` (the shared `ActionSheetHost`) for a list of choices, and don't give list rows their own native menu - `RowActionMenu` opens the shared sheet.
+- Don't trust that an update/delete happened because it returned no error: RLS skips rows the caller may not touch without one (another user's expense in a shared category). Select the changed ids and compare, as `updateExpense`/`removeExpenses` do.
+
+- Don't add or change an RLS policy without a check for it in `supabase/tests/rls.test.sql` - including the "other user tries it" case. Policies that only look at `user_id` on UPDATE, or a WITH CHECK that doesn't restrict which columns change, are how migration 017's holes got in.
+- Don't echo an upstream error body (Gemini, Resend, Anthropic, Postgres) from an edge function to the client - log it with `console.error` and return a generic Finnish message.
 
 - Don't add a new tab, or rename/relabel one, in only `app-tabs.tsx` - `app-tabs.web.tsx` is a second, independent implementation and must be updated too, or the tab silently won't exist on web.
 - Don't use `=== null` / `!== null` to check a column that might not exist yet on the live table - Postgrest omits missing columns (`undefined`) rather than nulling them; use a falsy check.

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
@@ -10,7 +10,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing, TabularNumbers } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useWideLayout } from '@/hooks/use-wide-layout';
-import { formatAmount, type ExpenseWithCategory } from '@/lib/expenses';
+import { formatAmount, isoDateToFinnish, type ExpenseWithCategory } from '@/lib/expenses';
 import { receiptPhotoExists } from '@/lib/receipt-storage';
 
 export type ExpenseListItemProps = {
@@ -42,9 +42,12 @@ export function ExpenseListItem({
   const theme = useTheme();
   const wide = useWideLayout() && !compact;
   const [viewingUri, setViewingUri] = useState<string | null>(null);
-  const hasPhoto = !!expense.receipt_photo_uri && receiptPhotoExists(expense.receipt_photo_uri);
+  // A file-system check - once per photo, not on every render of every row.
+  const photoUri = expense.receipt_photo_uri;
+  const hasPhoto = useMemo(() => !!photoUri && receiptPhotoExists(photoUri), [photoUri]);
   // Date first: a long description gets truncated, the date never should.
-  const details = [expense.expense_date, expense.description].filter(Boolean).join(' · ');
+  const date = isoDateToFinnish(expense.expense_date);
+  const details = [date, expense.description].filter(Boolean).join(' · ');
 
   return (
     <ThemedView
@@ -63,7 +66,7 @@ export function ExpenseListItem({
             type="small"
             themeColor="textSecondary"
             style={[styles.dateColumn, TabularNumbers]}>
-            {expense.expense_date}
+            {date}
           </ThemedText>
           <ThemedText type="smallBold" numberOfLines={1} style={styles.categoryColumn}>
             {expense.category?.name ?? '(luokka poistettu)'}
@@ -113,7 +116,8 @@ export function ExpenseListItem({
         {actions}
       </View>
 
-      <PhotoViewerModal uri={viewingUri} onClose={() => setViewingUri(null)} />
+      {/* Mounted only while open, not one idle modal per list row. */}
+      {viewingUri !== null && <PhotoViewerModal uri={viewingUri} onClose={() => setViewingUri(null)} />}
     </ThemedView>
   );
 }

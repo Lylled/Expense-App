@@ -27,7 +27,7 @@ import {
   type ReceiptStorageMode,
   type SavedReceiptPhoto,
 } from '@/lib/receipt-storage';
-import { supabase } from '@/lib/supabase';
+import { clearReceiptPhotoLinks } from '@/lib/expenses';
 import { useTheme } from '@/hooks/use-theme';
 import { usePageColumn } from '@/hooks/use-page-column';
 
@@ -58,28 +58,31 @@ export default function SettingsReceiptsScreen() {
       const current = listReceiptPhotos();
       const expired = expiredReceiptPhotos(current, receiptRetention);
 
-      if (expired.length > 0) {
-        for (const photo of expired) deleteReceiptPhoto(photo.uri);
-        const expiredUris = new Set(expired.map((photo) => photo.uri));
-        supabase
-          .from('expenses')
-          .update({ receipt_photo_uri: null })
-          .in('receipt_photo_uri', [...expiredUris])
-          .then(() => {}, () => {});
-        setPhotos(current.filter((photo) => !expiredUris.has(photo.uri)));
-      } else {
-        setPhotos(current);
+      // Each file on its own: one that can't be deleted stays listed (and
+      // linked) and is retried on the next visit, without stopping the rest.
+      const deletedUris = new Set(
+        expired.filter((photo) => deleteReceiptPhoto(photo.uri)).map((photo) => photo.uri)
+      );
+      if (deletedUris.size > 0) {
+        clearReceiptPhotoLinks([...deletedUris]).then((error) => {
+          if (error) console.warn('clearReceiptPhotoLinks:', error);
+        });
       }
+      setPhotos(current.filter((photo) => !deletedUris.has(photo.uri)));
     }, [receiptRetention])
   );
 
   async function handleDeletePhoto(uri: string) {
-    deleteReceiptPhoto(uri);
+    if (!deleteReceiptPhoto(uri)) {
+      alert('Poistaminen epäonnistui', 'Kuittikuvaa ei voitu poistaa. Yritä uudelleen.');
+      return;
+    }
     setPhotos((current) => current.filter((photo) => photo.uri !== uri));
 
-    // Any expense that pointed to this photo would otherwise show a 📷
+    // Any expense that pointed to this photo would otherwise show a photo
     // button for an image that no longer exists.
-    await supabase.from('expenses').update({ receipt_photo_uri: null }).eq('receipt_photo_uri', uri);
+    const error = await clearReceiptPhotoLinks([uri]);
+    if (error) console.warn('clearReceiptPhotoLinks:', error);
   }
 
   function confirmDeletePhoto(uri: string) {

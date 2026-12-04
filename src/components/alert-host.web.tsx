@@ -2,7 +2,7 @@ import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { BackdropStyle, Spacing } from '@/constants/theme';
 import { dismissAlert, useAlertState, type AlertButton } from '@/lib/alert-store';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -57,10 +57,7 @@ export function AlertHost() {
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
-  },
+  backdrop: BackdropStyle,
   centerWrapWithEvents: {
     flex: 1,
     alignItems: 'center',

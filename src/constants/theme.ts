@@ -151,3 +151,13 @@ export const PillButtonStyle = {
 export const PillButtonDisabledStyle = {
   opacity: 0.5,
 } as const;
+
+// The dimmed layer behind every modal sheet and dialog - one value for both
+// color schemes, since it only darkens whatever is underneath.
+export const BackdropColor = 'rgba(0, 0, 0, 0.4)';
+
+// The backdrop as an overlay covering the whole screen.
+export const BackdropStyle = {
+  ...StyleSheet.absoluteFill,
+  backgroundColor: BackdropColor,
+} as const;

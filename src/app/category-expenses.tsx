@@ -16,18 +16,25 @@ import { ThemedView } from '@/components/themed-view';
 import { IconButton } from '@/components/icon-button';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
+import { useDisplayNames, useOwnerNames } from '@/hooks/use-owner-names';
 import { useWideLayout } from '@/hooks/use-wide-layout';
+import { showActionSheet } from '@/lib/action-sheet-store';
 import { alert } from '@/lib/alert';
 import {
   decorateWithOwnerNames,
   fetchCategories,
-  foreignOwnerIds,
   groupByParent,
   pickableCategories,
+  fetchSubcategoryIds,
+  type Category,
 } from '@/lib/categories';
-import { formatAmount, todayAsIsoDate, type ExpenseWithCategory } from '@/lib/expenses';
-import { fetchDisplayNames } from '@/lib/profile';
-import { supabase } from '@/lib/supabase';
+import {
+  fetchPastExpensesInCategories,
+  formatAmount,
+  moveExpenses,
+  removeExpenses,
+  type ExpenseWithCategory,
+} from '@/lib/expenses';
 
 type SelectionMode = 'move' | 'delete' | null;
 
@@ -51,10 +58,12 @@ export default function CategoryExpensesScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
 
-  const [contributorNames, setContributorNames] = useState<Map<string, string>>(new Map());
   const [adderFilter, setAdderFilter] = useState('all');
 
-  const [moveTargets, setMoveTargets] = useState<ReturnType<typeof groupByParent>>([]);
+  // Every category an expense could be moved to (archived ones excluded -
+  // that would just re-add active spending to something meant to be done
+  // with), named with their owners like everywhere else.
+  const [movableCategories, setMovableCategories] = useState<Category[]>([]);
   const [selectionMode, setSelectionMode] = useState<SelectionMode>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
@@ -63,38 +72,27 @@ export default function CategoryExpensesScreen() {
     setErrorMessage('');
 
     // A parent category's expenses include its subcategories' expenses too.
-    const { data: children, error: childrenError } = await supabase
-      .from('categories')
-      .select('id')
-      .eq('parent_id', categoryId);
-
+    const { data: childIds, error: childrenError } = await fetchSubcategoryIds(categoryId);
     if (childrenError) {
-      setErrorMessage(childrenError.message);
+      setErrorMessage(childrenError);
       setIsLoading(false);
       return;
     }
 
-    const categoryIds = [categoryId, ...(children ?? []).map((child) => child.id)];
+    const categoryIds = [categoryId, ...childIds];
 
     // Like the Menot list, a recurring expense's not-yet-happened
     // occurrences (materialized ahead of time so Koosteet can show them
     // once that future month comes into view) are left out here too.
-    const { data, error } = await supabase
-      .from('expenses')
-      .select('*, category:categories(name)')
-      .in('category_id', categoryIds)
-      .lte('expense_date', todayAsIsoDate())
-      .order('expense_date', { ascending: false })
-      .order('created_at', { ascending: false });
+    const { data, error } = await fetchPastExpensesInCategories(categoryIds);
 
     if (error) {
-      setErrorMessage(error.message);
+      setErrorMessage(error);
       setIsLoading(false);
       return;
     }
 
-    setExpenses(data ?? []);
-    setContributorNames(await fetchDisplayNames((data ?? []).map((expense) => expense.user_id)));
+    setExpenses(data);
     setIsLoading(false);
   }, [categoryId]);
 
@@ -104,16 +102,19 @@ export default function CategoryExpensesScreen() {
   }, [fetchExpenses]);
 
   useEffect(() => {
-    if (!session) return;
-    fetchCategories().then(async ({ data }) => {
-      // An archived category isn't offered as a move target either - that
-      // would just be re-adding active spending to something meant to be
-      // done with.
-      const pickable = pickableCategories(data);
-      const ownerNames = await fetchDisplayNames(foreignOwnerIds(pickable, session.user.id));
-      setMoveTargets(groupByParent(decorateWithOwnerNames(pickable, session.user.id, ownerNames)));
-    });
-  }, [session]);
+    fetchCategories().then(({ data }) => setMovableCategories(pickableCategories(data)));
+  }, []);
+  const ownerNames = useOwnerNames(movableCategories, session?.user.id);
+  const moveTargets = useMemo(
+    () =>
+      groupByParent(
+        session ? decorateWithOwnerNames(movableCategories, session.user.id, ownerNames) : movableCategories
+      ),
+    [movableCategories, session, ownerNames]
+  );
+
+  // Who added each expense - shown on rows and in the adder filter.
+  const contributorNames = useDisplayNames(expenses.map((expense) => expense.user_id));
 
   function startSelecting(mode: SelectionMode) {
     setSelectionMode(mode);
@@ -136,28 +137,27 @@ export default function CategoryExpensesScreen() {
 
   function toggleSelectAll() {
     setSelectedIds((current) =>
-      current.size === visibleExpenses.length
+      current.size === selectableExpenses.length
         ? new Set()
-        : new Set(visibleExpenses.map((expense) => expense.id))
+        : new Set(selectableExpenses.map((expense) => expense.id))
     );
   }
 
   function openActionsMenu() {
-    alert(categoryName, undefined, [
-      { text: 'Valitse siirrettävät kulut', onPress: () => startSelecting('move') },
-      { text: 'Valitse poistettavat kulut', onPress: () => startSelecting('delete') },
-      { text: 'Peruuta', style: 'cancel' },
-    ]);
+    showActionSheet({
+      title: categoryName ?? 'Luokka',
+      actions: [
+        { label: 'Valitse siirrettävät kulut', onPress: () => startSelecting('move') },
+        { label: 'Valitse poistettavat kulut', onPress: () => startSelecting('delete') },
+      ],
+    });
   }
 
   async function moveSelectedTo(targetCategoryId: string) {
     const ids = Array.from(selectedIds);
-    const { error } = await supabase
-      .from('expenses')
-      .update({ category_id: targetCategoryId })
-      .in('id', ids);
+    const error = await moveExpenses(ids, targetCategoryId);
     if (error) {
-      setErrorMessage(error.message);
+      setErrorMessage(error);
       return;
     }
     cancelSelecting();
@@ -179,9 +179,9 @@ export default function CategoryExpensesScreen() {
 
   async function deleteSelected() {
     const ids = Array.from(selectedIds);
-    const { error } = await supabase.from('expenses').delete().in('id', ids);
+    const error = await removeExpenses(ids);
     if (error) {
-      setErrorMessage(error.message);
+      setErrorMessage(error);
       return;
     }
     cancelSelecting();
@@ -215,6 +215,11 @@ export default function CategoryExpensesScreen() {
   const visibleExpenses = expenses.filter(
     (expense) => adderFilter === 'all' || expense.user_id === adderFilter
   );
+
+  // Only the caller's own expenses can be moved or deleted (RLS) - another
+  // user's in a shared category get no checkbox, and "Valitse kaikki"
+  // leaves them out.
+  const selectableExpenses = visibleExpenses.filter((expense) => expense.user_id === session?.user.id);
 
   const total = visibleExpenses.reduce((sum, expense) => sum + expense.amount, 0);
 
@@ -250,7 +255,7 @@ export default function CategoryExpensesScreen() {
               </ThemedText>
               <Pressable accessibilityRole="button" onPress={toggleSelectAll}>
                 <ThemedText type="linkPrimary">
-                  {selectedIds.size === visibleExpenses.length ? 'Tyhjennä valinta' : 'Valitse kaikki'}
+                  {selectedIds.size === selectableExpenses.length ? 'Tyhjennä valinta' : 'Valitse kaikki'}
                 </ThemedText>
               </Pressable>
               <Pressable accessibilityRole="button" onPress={cancelSelecting}>
@@ -310,7 +315,8 @@ export default function CategoryExpensesScreen() {
                     : contributorNames.get(item.user_id) || 'Toinen käyttäjä'
                 }
                 actions={
-                  selectionMode && (
+                  selectionMode &&
+                  item.user_id === session?.user.id && (
                     <Checkbox
                       checked={selectedIds.has(item.id)}
                       onToggle={() => toggleSelected(item.id)}
