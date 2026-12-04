@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
     height: 6,
     borderRadius: 3,
     marginTop: 9,
-    backgroundColor: Brand.markSecondary,
+    backgroundColor: Brand.onSpruceMuted,
   },
   highlightText: {
     flex: 1,

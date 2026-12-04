@@ -48,7 +48,7 @@ Light / dark. Values come from the approved mockup; the builder may nudge a valu
 
 Chart palette (for `chat/chart-view.tsx`, replacing its hardcoded six colors): six muted, distinguishable hues harmonized with the palette, spruce first, then sage, amber, slate blue, clay and plum. Exact values are the builder's call, checked for contrast against both `surface` colors.
 
-Brand constants (not themed): spruce `#1F4D3F` (icon/splash background), mark light `#DCE7E0`, mark secondary `#8FB8A2`.
+Brand constants (not themed): spruce `#1F4D3F` (icon/splash background) and mark light `#DCE7E0`. The logo is two-colour: the whole mark (rim, handles and euro) in one colour on its background - revised on 2026-12-04 from a version with a second, sage-green euro.
 
 ## Typography
 
