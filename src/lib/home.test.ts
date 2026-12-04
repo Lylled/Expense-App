@@ -6,6 +6,7 @@ import {
   greetingFor,
   homeFetchRange,
   monthExpenses,
+  shortDateWithWeekday,
   topCategories,
   upcomingRecurring,
   type HomeExpense,
@@ -213,5 +214,12 @@ describe('greetingFor', () => {
     [23, 'Hyvää iltaa'],
   ])('at %i o\'clock says %s', (hour, greeting) => {
     expect(greetingFor(hour)).toBe(greeting);
+  });
+});
+
+describe('shortDateWithWeekday', () => {
+  it('writes a Finnish weekday and day.month.', () => {
+    expect(shortDateWithWeekday('2026-12-15')).toBe('ti 15.12.');
+    expect(shortDateWithWeekday('2027-01-03')).toBe('su 3.1.');
   });
 });

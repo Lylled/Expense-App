@@ -12,6 +12,7 @@ type MaterialSymbol = NonNullable<Extract<SymbolViewProps['name'], object>['andr
 const ICONS = {
   add: { ios: 'plus', material: 'add' },
   arrowBack: { ios: 'arrow.left', material: 'arrow_back' },
+  camera: { ios: 'camera', material: 'photo_camera' },
   check: { ios: 'checkmark', material: 'check' },
   checkCircle: { ios: 'checkmark.circle', material: 'check_circle' },
   chevronDown: { ios: 'chevron.down', material: 'expand_more' },
@@ -21,12 +22,17 @@ const ICONS = {
   delete: { ios: 'trash', material: 'delete' },
   download: { ios: 'square.and.arrow.down', material: 'download' },
   edit: { ios: 'pencil', material: 'edit' },
+  event: { ios: 'calendar', material: 'event' },
   group: { ios: 'person.2', material: 'group' },
+  mail: { ios: 'envelope', material: 'mail' },
   more: { ios: 'ellipsis', material: 'more_horiz' },
   personAdd: { ios: 'person.badge.plus', material: 'person_add' },
   receipt: { ios: 'doc.text', material: 'receipt_long' },
   repeat: { ios: 'repeat', material: 'repeat' },
+  send: { ios: 'paperplane', material: 'send' },
   settings: { ios: 'gearshape', material: 'settings' },
+  upload: { ios: 'square.and.arrow.up', material: 'upload' },
+  warning: { ios: 'exclamationmark.triangle', material: 'warning' },
 } as const satisfies Record<string, { ios: SFSymbol; material: MaterialSymbol }>;
 
 export type IconName = keyof typeof ICONS;

@@ -167,3 +167,11 @@ export function greetingFor(hour: number): string {
   if (hour >= 14 && hour <= 17) return 'Hyvää iltapäivää';
   return 'Hyvää iltaa';
 }
+
+const WEEKDAYS = ['su', 'ma', 'ti', 'ke', 'to', 'pe', 'la'];
+
+/** "ti 15.12." - a near date in running text, where the year is obvious. */
+export function shortDateWithWeekday(iso: string): string {
+  const date = fromIso(iso);
+  return `${WEEKDAYS[date.getDay()]} ${date.getDate()}.${date.getMonth() + 1}.`;
+}

@@ -61,6 +61,10 @@ it.each(['light', 'dark'] as const)('starts the %s chart palette with primary', 
   expect(ChartPalette[scheme][0]).toBe(Colors[scheme].primary);
 });
 
+it('keeps light text readable on a raised spruce button', () => {
+  expect(contrastRatio(Brand.markLight, Brand.spruceRaised)).toBeGreaterThanOrEqual(4.5);
+});
+
 it.each(['markLight', 'onSpruceMuted'] as const)(
   'keeps %s text readable on the spruce brand panel',
   (key) => {
