@@ -38,6 +38,32 @@ A Finnish-language expense-tracking app ("meno" = expense, "luotsi" = pilot; for
 - The project maintains a **zero-ESLint-warning standard** - fix a newly introduced warning rather than accepting it, including React Compiler's `react-hooks/*` rules (e.g. don't mutate a `let` declared in render scope; build a derived array with `.reduce`/`.map` instead).
 - Anything that writes data on the AI assistant's behalf follows a **propose-then-confirm** pattern: a tool only validates and echoes its input back (never calls `.insert()`/`.upsert()` itself), the app renders a confirm/cancel card, and only the user's own tap performs the real write through the same `src/lib` helper (`addExpense`, `setBudget`) every other screen already uses. Don't shortcut this for a "convenience" write path - it's the actual security control, not just UX.
 
+## Skills to use
+
+The owner expects the relevant skills to be used, not just general knowledge - invoke them with the Skill tool at the start of the matching work, and say which ones you used when reporting back. For a large or multi-part task, first list the skills you plan to use for each part and wait for the owner's go-ahead.
+
+- **Code review / audit**: `rampstack-skills:code-review-web` and `security-review` (or `claude-security:claude-security` for a full security scan).
+- **Bug fix**: `superpowers:systematic-debugging` to find the cause, then `superpowers:test-driven-development` - a failing test before the fix.
+- **New feature**: `superpowers:brainstorming` before designing it, `superpowers:writing-plans` for anything multi-step.
+- **Migration, RLS policy or other Postgres work**: `supabase:supabase-postgres-best-practices` (and `supabase:supabase` for Supabase specifics) - plus a check in `supabase/tests/rls.test.sql`.
+- **UI change**: `frontend-design:frontend-design`; `mobile-taste-skill:mobile-design-review` for the native app; `rampstack-skills:accessibility-audit` when a screen's controls or text change.
+- **Tests**: `rampstack-skills:qa-testing` / `rampstack-skills:test-case-authoring` when planning what to cover.
+- **Before calling work done**: `superpowers:verification-before-completion`; before opening a PR, `superpowers:requesting-code-review`.
+
+### Elephant-Goldfish Model (EGM)
+
+Google's EGM plugin reviews documents with "goldfish" reviewers - fresh subagents that never saw the conversation, so they catch assumptions the author (the "elephant") no longer notices. Its skills can only be started by the owner (`disable-model-invocation`; the Skill tool refuses them), so when one fits, **stop and suggest the exact command** for the owner to run rather than doing the work without it:
+
+- A design doc, spec or plan was written or changed (e.g. `docs/superpowers/specs/`, `docs/superpowers/plans/`): `/egm:egm-review <path>` before implementing it.
+- A larger feature that needs design decisions (a new table, a shared-data flow, anything touching RLS or an edge function's contract): `/egm:egm-brainstorm`, then `/egm:egm-draft`, then `/egm:egm-review` - instead of `superpowers:brainstorming` for that feature.
+- A small fix or refactor where a second, context-free look is worth it: `/egm:egm-lite`.
+- Checking whether docs (`CLAUDE.md`, `PROGRESS.md`, specs) still match the code: `/egm:egm-drift-report <folder>`.
+- Not `/egm:egm-bootstrap` unless the owner asks - it writes a README contract into every directory.
+
+Once the owner has started an EGM command, follow its instructions, including reading the other EGM skills' `SKILL.md` files it hands off to.
+
+EGM artifact directory: docs/egm
+
 ## Build & test commands
 
 - `npm run typecheck` - `tsc --noEmit`
