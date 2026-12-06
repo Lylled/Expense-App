@@ -51,6 +51,9 @@ export default function ExpensesScreen() {
   // The form is open when this is set: 'new', or the expense being edited.
   const [form, setForm] = useState<'new' | ExpenseWithCategory | null>(null);
   const [formError, setFormError] = useState('');
+  // While a save is in flight the form's button is busy, so a second tap
+  // can't send the same change again.
+  const [isSaving, setIsSaving] = useState(false);
   const handledEditParam = useRef<string | null>(null);
   const editingExpense = form !== null && form !== 'new' ? form : null;
 
@@ -145,6 +148,15 @@ export default function ExpensesScreen() {
     setForm(expense);
   }
 
+  async function whileSaving(work: () => Promise<void>) {
+    setIsSaving(true);
+    try {
+      await work();
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
   async function applyEditThisOnly(values: ExpenseFormValues, id: string) {
     const error = await updateExpense(id, values);
     if (error) {
@@ -156,14 +168,20 @@ export default function ExpensesScreen() {
   }
 
   async function applyEditThisAndFuture(values: ExpenseFormValues, id: string, seriesId: string) {
-    const error = await splitRecurringSeries(seriesId, id, {
+    const failure = await splitRecurringSeries(seriesId, id, {
       categoryId: values.category_id,
       amount: values.amount,
       description: values.description,
       startDate: values.expense_date,
     });
-    if (error) {
-      setFormError(error);
+    if (failure?.alreadyMoved) {
+      closeForm();
+      await fetchExpenses();
+      setErrorMessage('Tämä meno oli jo muutettu. Lista on päivitetty – tarkista muutos.');
+      return;
+    }
+    if (failure) {
+      setFormError(failure.message);
       return;
     }
 
@@ -172,30 +190,34 @@ export default function ExpensesScreen() {
   }
 
   async function handleSubmit(values: ExpenseFormValues, recurrence: RecurringFrequency | null) {
+    if (isSaving) return;
     setFormError('');
     if (!session) return;
+    const userId = session.user.id;
 
     if (!editingExpense) {
-      const error = recurrence
-        ? await createRecurringExpense({
-            userId: session.user.id,
-            categoryId: values.category_id,
-            amount: values.amount,
-            description: values.description,
-            frequency: recurrence,
-            startDate: values.expense_date,
-          })
-        : await addExpense(session.user.id, values.category_id, values.amount, {
-            description: values.description,
-            expenseDate: values.expense_date,
-          });
+      await whileSaving(async () => {
+        const error = recurrence
+          ? await createRecurringExpense({
+              userId,
+              categoryId: values.category_id,
+              amount: values.amount,
+              description: values.description,
+              frequency: recurrence,
+              startDate: values.expense_date,
+            })
+          : await addExpense(userId, values.category_id, values.amount, {
+              description: values.description,
+              expenseDate: values.expense_date,
+            });
 
-      if (error) {
-        setFormError(error);
-        return;
-      }
-      closeForm();
-      fetchExpenses();
+        if (error) {
+          setFormError(error);
+          return;
+        }
+        closeForm();
+        fetchExpenses();
+      });
       return;
     }
 
@@ -203,13 +225,13 @@ export default function ExpensesScreen() {
     const seriesId = editingExpense.recurring_expense_id;
     if (seriesId) {
       askRecurringEditScope(
-        () => applyEditThisOnly(values, id),
-        () => applyEditThisAndFuture(values, id, seriesId)
+        () => whileSaving(() => applyEditThisOnly(values, id)),
+        () => whileSaving(() => applyEditThisAndFuture(values, id, seriesId))
       );
       return;
     }
 
-    await applyEditThisOnly(values, id);
+    await whileSaving(() => applyEditThisOnly(values, id));
   }
 
   async function runDelete(id: string, remove: () => Promise<string | null>) {
@@ -308,6 +330,7 @@ export default function ExpensesScreen() {
           ownerNames={ownerNames}
           userId={session.user.id}
           saveError={formError}
+          isSaving={isSaving}
           onSubmit={handleSubmit}
           onClose={closeForm}
         />

@@ -401,6 +401,119 @@ select tests.expect_count('the edited occurrence moves to the new series with th
 reset role;
 
 -- ---------------------------------------------------------------------------
+-- 6. Splitting a recurring series, hardened (021)
+-- ---------------------------------------------------------------------------
+create function tests.expect_error(label text, stmt text, code text) returns void language plpgsql as $f$
+begin
+  begin
+    execute stmt;
+  exception when others then
+    if sqlstate = code then
+      raise notice 'ok: %', label;
+    else
+      perform tests.fail(label, format('expected %s, got %s: %s', code, sqlstate, sqlerrm));
+    end if;
+    return;
+  end;
+  perform tests.fail(label, format('expected error %s, statement succeeded', code));
+end;
+$f$;
+grant execute on function tests.expect_error(text, text, text) to authenticated;
+
+-- Mallory: a weekly series with an end date, and a monthly rent due on the
+-- 31st whose February occurrence is clamped to the 28th.
+insert into public.recurring_expenses
+  (id, user_id, category_id, amount, frequency, start_date, end_date, last_generated_date)
+select v.id, tests.id('mallory'), c.id, 1, v.freq::text, v.start_date, v.end_date, v.last_date
+from public.categories c,
+  (values ('f0000000-0000-0000-0000-000000000010'::uuid, 'weekly', current_date, current_date + 70, current_date + 14),
+          ('f0000000-0000-0000-0000-000000000020'::uuid, 'monthly', '2026-01-31'::date, null::date, '2026-03-31'::date),
+          ('f0000000-0000-0000-0000-000000000030'::uuid, 'monthly', '2026-01-31'::date, null::date, '2026-03-31'::date))
+    as v(id, freq, start_date, end_date, last_date)
+where c.user_id = tests.id('mallory') and c.name = 'Ruoka';
+insert into public.expenses (id, user_id, category_id, amount, expense_date, recurring_expense_id)
+select v.id, tests.id('mallory'), r.category_id, 1, v.d, r.id
+from public.recurring_expenses r join
+  (values ('f0000000-0000-0000-0000-000000000011'::uuid, current_date, 'f0000000-0000-0000-0000-000000000010'::uuid),
+          ('f0000000-0000-0000-0000-000000000012'::uuid, current_date + 7, 'f0000000-0000-0000-0000-000000000010'::uuid),
+          ('f0000000-0000-0000-0000-000000000013'::uuid, current_date + 14, 'f0000000-0000-0000-0000-000000000010'::uuid),
+          ('f0000000-0000-0000-0000-000000000021'::uuid, '2026-01-31'::date, 'f0000000-0000-0000-0000-000000000020'::uuid),
+          ('f0000000-0000-0000-0000-000000000022'::uuid, '2026-02-28'::date, 'f0000000-0000-0000-0000-000000000020'::uuid),
+          ('f0000000-0000-0000-0000-000000000023'::uuid, '2026-03-31'::date, 'f0000000-0000-0000-0000-000000000020'::uuid),
+          ('f0000000-0000-0000-0000-000000000031'::uuid, '2026-01-31'::date, 'f0000000-0000-0000-0000-000000000030'::uuid),
+          ('f0000000-0000-0000-0000-000000000032'::uuid, '2026-02-28'::date, 'f0000000-0000-0000-0000-000000000030'::uuid))
+    as v(id, d, series_id) on r.id = v.series_id;
+
+-- Alice: a series in KOTI, which Bob can see as a member of the share.
+insert into public.recurring_expenses (id, user_id, category_id, amount, start_date, last_generated_date)
+select 'f0000000-0000-0000-0000-000000000040', tests.id('alice'), id, 7, current_date, current_date
+from public.categories where user_id = tests.id('alice') and name = 'KOTI';
+insert into public.expenses (id, user_id, category_id, amount, expense_date, recurring_expense_id)
+select 'f0000000-0000-0000-0000-000000000041', tests.id('alice'), category_id, 7, current_date, id
+from public.recurring_expenses where id = 'f0000000-0000-0000-0000-000000000040';
+
+select tests.login('bob');
+set role authenticated;
+select tests.expect_count('bob sees alice''s shared series',
+  $$select 1 from recurring_expenses where id = 'f0000000-0000-0000-0000-000000000040'$$, 1);
+select tests.expect_denied('but cannot split it',
+  $$select split_recurring_series('f0000000-0000-0000-0000-000000000040',
+    'f0000000-0000-0000-0000-000000000041', category_id, 1, null, current_date)
+    from recurring_expenses where id = 'f0000000-0000-0000-0000-000000000040'$$);
+reset role;
+
+select tests.login('mallory');
+set role authenticated;
+select tests.expect_error('an occurrence of another series is not found (P0002)',
+  $$select split_recurring_series('f0000000-0000-0000-0000-000000000010',
+    'f0000000-0000-0000-0000-000000000022', category_id, 1, null, current_date)
+    from recurring_expenses where id = 'f0000000-0000-0000-0000-000000000010'$$, 'P0002');
+
+-- Moving the edited occurrence to a new date: the old series is still cut
+-- at the occurrence's original date.
+select split_recurring_series('f0000000-0000-0000-0000-000000000010',
+  'f0000000-0000-0000-0000-000000000012', category_id, 3, 'siirretty', current_date + 9)
+from recurring_expenses where id = 'f0000000-0000-0000-0000-000000000010';
+select tests.expect_count('the old series is cut at the original date',
+  $$select 1 from recurring_expenses where id = 'f0000000-0000-0000-0000-000000000010' and end_date = current_date + 7$$, 1);
+select tests.expect_count('its later occurrence is deleted',
+  $$select 1 from expenses where id = 'f0000000-0000-0000-0000-000000000013'$$, 0);
+select tests.expect_count('the new series inherits the frequency and end date and starts on the new date',
+  $$select 1 from recurring_expenses r join expenses e on e.recurring_expense_id = r.id
+    where e.id = 'f0000000-0000-0000-0000-000000000012' and r.frequency = 'weekly'
+      and r.end_date = current_date + 70 and r.start_date = current_date + 9
+      and r.last_generated_date = current_date + 9 and e.expense_date = current_date + 9$$, 1);
+select tests.expect_count('the new series holds the edited occurrence only',
+  $$select 1 from expenses e join expenses edited on edited.recurring_expense_id = e.recurring_expense_id
+    where edited.id = 'f0000000-0000-0000-0000-000000000012'$$, 1);
+select tests.expect_error('splitting the same occurrence again finds nothing to split (P0002)',
+  $$select split_recurring_series('f0000000-0000-0000-0000-000000000010',
+    'f0000000-0000-0000-0000-000000000012', category_id, 3, 'siirretty', current_date + 9)
+    from recurring_expenses where id = 'f0000000-0000-0000-0000-000000000010'$$, 'P0002');
+select tests.expect_count('and creates no second new series',
+  $$select 1 from recurring_expenses where user_id = tests.id('mallory') and description = 'siirretty'$$, 1);
+
+-- The clamped 28.02 rent edited "this and future" with its date unchanged:
+-- the new series keeps the 31st as its day of the month.
+select split_recurring_series('f0000000-0000-0000-0000-000000000020',
+  'f0000000-0000-0000-0000-000000000022', category_id, 900, 'vuokra', '2026-02-28')
+from recurring_expenses where id = 'f0000000-0000-0000-0000-000000000020';
+select tests.expect_count('an unchanged date keeps the original day of the month as the anchor',
+  $$select 1 from recurring_expenses r join expenses e on e.recurring_expense_id = r.id
+    where e.id = 'f0000000-0000-0000-0000-000000000022' and r.start_date = '2026-02-28'
+      and r.anchor_date = '2026-01-31'$$, 1);
+
+-- Moved to another day, the new date is the new anchor.
+select split_recurring_series('f0000000-0000-0000-0000-000000000030',
+  'f0000000-0000-0000-0000-000000000032', category_id, 900, 'vuokra', '2026-02-15')
+from recurring_expenses where id = 'f0000000-0000-0000-0000-000000000030';
+select tests.expect_count('a moved date has no separate anchor',
+  $$select 1 from recurring_expenses r join expenses e on e.recurring_expense_id = r.id
+    where e.id = 'f0000000-0000-0000-0000-000000000032' and r.start_date = '2026-02-15'
+      and r.anchor_date is null$$, 1);
+reset role;
+
+-- ---------------------------------------------------------------------------
 do $$
 declare failed bigint;
 begin

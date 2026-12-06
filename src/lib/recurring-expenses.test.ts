@@ -1,4 +1,4 @@
-import { dueOccurrenceDates, occurrenceDate } from '@/lib/recurring-expenses';
+import { dueOccurrenceDates, occurrenceDate, splitFailure } from '@/lib/recurring-expenses';
 
 describe('occurrenceDate', () => {
   it('is the start date itself for occurrence 0', () => {
@@ -63,6 +63,18 @@ describe('dueOccurrenceDates', () => {
     expect(dueOccurrenceDates({ ...series, end_date: '2026-03-31' }, '2026-12-31')).toEqual(['2026-02-28']);
   });
 
+  it('keeps the original day of the month after a split at a clamped occurrence', () => {
+    // Rent due on the 31st, its 28.02 occurrence edited "this and future":
+    // the new series starts on 28.02 but is anchored to 31.01.
+    const split = {
+      ...series,
+      start_date: '2026-02-28',
+      last_generated_date: '2026-02-28',
+      anchor_date: '2026-01-31',
+    };
+    expect(dueOccurrenceDates(split, '2026-05-31')).toEqual(['2026-03-31', '2026-04-30', '2026-05-31']);
+  });
+
   it('is empty when nothing new is due', () => {
     expect(dueOccurrenceDates({ ...series, last_generated_date: '2026-04-30' }, '2026-04-30')).toEqual([]);
   });
@@ -83,5 +95,21 @@ describe('dueOccurrenceDates', () => {
         '2026-03-30'
       )
     ).toEqual(['2026-03-16', '2026-03-23', '2026-03-30']);
+  });
+});
+
+describe('splitFailure', () => {
+  it('recognizes an occurrence that is no longer in the series as already moved', () => {
+    // A retry after a lost response, or a list older than a split made
+    // elsewhere: the split already happened.
+    expect(splitFailure({ code: 'P0002', message: 'Muokattavaa menoa ei löytynyt.' })).toEqual({
+      message: 'Muokattavaa menoa ei löytynyt.',
+      alreadyMoved: true,
+    });
+  });
+
+  it('treats any other error as a plain failure', () => {
+    expect(splitFailure({ code: '42501', message: 'Toistuvaa kulua ei löytynyt.' }).alreadyMoved).toBe(false);
+    expect(splitFailure({ message: 'Failed to fetch' }).alreadyMoved).toBe(false);
   });
 });

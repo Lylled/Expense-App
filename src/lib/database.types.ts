@@ -206,6 +206,7 @@ export type Database = {
           end_date: string | null;
           last_generated_date: string;
           created_at: string;
+          anchor_date: string | null;
         };
         Insert: {
           id?: string;
@@ -218,6 +219,7 @@ export type Database = {
           end_date?: string | null;
           last_generated_date: string;
           created_at?: string;
+          anchor_date?: string | null;
         };
         Update: {
           id?: string;
@@ -230,6 +232,7 @@ export type Database = {
           end_date?: string | null;
           last_generated_date?: string;
           created_at?: string;
+          anchor_date?: string | null;
         };
         Relationships: [
           {

@@ -48,6 +48,8 @@ type ExpenseFormModalProps = {
   userId: string;
   // An error from saving, shown under the fields.
   saveError: string;
+  // A save in flight: the button shows it and takes no second tap.
+  isSaving?: boolean;
   onSubmit: (values: ExpenseFormValues, recurrence: RecurringFrequency | null) => void;
   onClose: () => void;
 };
@@ -61,6 +63,7 @@ export function ExpenseFormModal({
   ownerNames,
   userId,
   saveError,
+  isSaving = false,
   onSubmit,
   onClose,
 }: ExpenseFormModalProps) {
@@ -185,7 +188,12 @@ export function ExpenseFormModal({
               <StatusMessage message={message} style={styles.centerText} />
 
               <View style={styles.actions}>
-                <Button label={expense ? 'Tallenna muutokset' : 'Lisää meno'} size="compact" onPress={handleSubmit} />
+                <Button
+                  label={expense ? 'Tallenna muutokset' : 'Lisää meno'}
+                  size="compact"
+                  onPress={handleSubmit}
+                  loading={isSaving}
+                />
                 <Pressable accessibilityRole="button" onPress={onClose}>
                   <ThemedText type="small">Peruuta</ThemedText>
                 </Pressable>

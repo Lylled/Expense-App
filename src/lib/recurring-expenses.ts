@@ -60,18 +60,24 @@ function periodsSince(startIso: string, isoDate: string, frequency: RecurringFre
   return frequency === 'monthly' ? months : Math.floor(months / 12);
 }
 
-type SeriesSchedule = Pick<RecurringExpense, 'start_date' | 'last_generated_date' | 'end_date' | 'frequency'>;
+type SeriesSchedule = Pick<RecurringExpense, 'start_date' | 'last_generated_date' | 'end_date' | 'frequency'> &
+  Partial<Pick<RecurringExpense, 'anchor_date'>>;
 
 /** Every occurrence of `series` after its last_generated_date, up to and
- * including `horizonIso`, and before its end_date (exclusive), if any. */
+ * including `horizonIso`, and before its end_date (exclusive), if any.
+ * Counted from anchor_date when the series has one (a split that kept the
+ * old schedule's day of the month, migration 021), else from start_date.
+ * A falsy check, not `!== null`: before 021 is run the column is simply
+ * missing from the row. */
 export function dueOccurrenceDates(series: SeriesSchedule, horizonIso: string): string[] {
+  const anchor = series.anchor_date || series.start_date;
   const dates: string[] = [];
-  let n = periodsSince(series.start_date, series.last_generated_date, series.frequency) + 1;
-  let next = occurrenceDate(series.start_date, series.frequency, n);
+  let n = periodsSince(anchor, series.last_generated_date, series.frequency) + 1;
+  let next = occurrenceDate(anchor, series.frequency, n);
   while (next <= horizonIso && (!series.end_date || next < series.end_date)) {
     dates.push(next);
     n += 1;
-    next = occurrenceDate(series.start_date, series.frequency, n);
+    next = occurrenceDate(anchor, series.frequency, n);
   }
   return dates;
 }
@@ -216,6 +222,18 @@ export type RecurringEditFields = {
   startDate: string;
 };
 
+export type SplitFailure = {
+  message: string;
+  /** The occurrence is no longer in the series: the split already happened
+   * (a retry after its response was lost, or a list older than a split
+   * made on another device). Refresh rather than report a failure. */
+  alreadyMoved: boolean;
+};
+
+export function splitFailure(error: { code?: string; message: string }): SplitFailure {
+  return { message: error.message, alreadyMoved: error.code === 'P0002' };
+}
+
 /** "Tämä ja tulevat": ends the old series at the edited occurrence's
  * original date, removes the old series' already-materialized occurrences
  * from that date on (they run up to two years ahead - left in place, the
@@ -223,13 +241,13 @@ export type RecurringEditFields = {
  * from `fields.startDate` with the new values (inheriting the old series'
  * frequency and end date), and moves the edited occurrence onto it with
  * those values. All of that is one database transaction
- * (split_recurring_series, migration 020): a lost connection can no longer
- * leave the series half split. */
+ * (split_recurring_series, migrations 020-021): a lost connection can no
+ * longer leave the series half split. */
 export async function splitRecurringSeries(
   seriesId: string,
   editedExpenseId: string,
   fields: RecurringEditFields
-): Promise<string | null> {
+): Promise<SplitFailure | null> {
   const { data: newSeriesId, error } = await supabase.rpc('split_recurring_series', {
     p_series_id: seriesId,
     p_edited_expense_id: editedExpenseId,
@@ -238,7 +256,7 @@ export async function splitRecurringSeries(
     p_description: fields.description,
     p_start_date: fields.startDate,
   });
-  if (error) return error.message;
+  if (error) return splitFailure(error);
 
   // Non-fatal, same reasoning as createRecurringExpense - the split itself
   // already succeeded, and syncRecurringExpenses retries this on the next
