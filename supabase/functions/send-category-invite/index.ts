@@ -14,7 +14,8 @@
 // Secrets) from https://resend.com/api-keys; SUPABASE_URL and
 // SUPABASE_SERVICE_ROLE_KEY are provided automatically. "Verify JWT" is left
 // on (the default), so only a signed-in caller can reach this code.
-// Needs migration 017 (last_emailed_at column, email_has_account()).
+// Needs migrations 017 (last_emailed_at column, email_has_account()) and 020
+// (increment_invite_email_usage()).
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -35,6 +36,21 @@ function jsonResponse(body: unknown, status: number) {
 // could call the function in a loop and use it to flood any address with
 // mail sent in the app's name.
 const RESEND_COOLDOWN_MS = 10 * 60 * 1000;
+// How many invite emails one user can have sent per day, across all their
+// invites - the cooldown above is per invite, so without this an inviter
+// could still invite many addresses and have each one emailed (020).
+const DAILY_INVITE_EMAIL_LIMIT = Number(Deno.env.get('INVITE_DAILY_EMAIL_LIMIT') ?? '20');
+
+// "Today" in Finland, not UTC, so the daily cap rolls over at Finnish
+// midnight. en-CA formats a date as YYYY-MM-DD.
+function todayIsoDate(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Helsinki',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
 
 function escapeHtml(value: string): string {
   return value
@@ -88,6 +104,22 @@ Deno.serve(async (req) => {
   }
   if (invite.last_emailed_at && Date.now() - Date.parse(invite.last_emailed_at) < RESEND_COOLDOWN_MS) {
     return jsonResponse({ error: 'Kutsu on juuri lähetetty. Odota hetki ennen kuin lähetät sen uudelleen.' }, 429);
+  }
+
+  // Counted before sending, so parallel calls can't all slip under the cap.
+  const { data: emailsToday, error: usageError } = await admin.rpc('increment_invite_email_usage', {
+    p_user_id: callerData.user.id,
+    p_day: todayIsoDate(),
+  });
+  if (usageError) {
+    console.error('send-category-invite: increment_invite_email_usage failed', usageError);
+    return jsonResponse({ error: 'Kutsun lähetys epäonnistui.' }, 500);
+  }
+  if (emailsToday > DAILY_INVITE_EMAIL_LIMIT) {
+    return jsonResponse(
+      { error: 'Olet lähettänyt tänään jo niin monta kutsua kuin päivässä voi. Yritä huomenna uudelleen.' },
+      429
+    );
   }
 
   const { data: category } = await admin
