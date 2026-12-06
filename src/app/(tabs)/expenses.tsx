@@ -176,26 +176,15 @@ export default function ExpensesScreen() {
     fetchExpenses();
   }
 
-  async function applyEditThisAndFuture(
-    values: ExpenseFormValues,
-    id: string,
-    seriesId: string,
-    userId: string
-  ) {
-    const { newSeriesId, error } = await splitRecurringSeries(seriesId, userId, id, values.expense_date, {
+  async function applyEditThisAndFuture(values: ExpenseFormValues, id: string, seriesId: string) {
+    const error = await splitRecurringSeries(seriesId, id, {
       categoryId: values.category_id,
       amount: values.amount,
       description: values.description,
+      startDate: values.expense_date,
     });
-
-    if (error || !newSeriesId) {
-      setFormError(error ?? 'Toistuvan kulun muokkaus epäonnistui.');
-      return;
-    }
-
-    const updateError = await updateExpense(id, { ...values, recurring_expense_id: newSeriesId });
-    if (updateError) {
-      setFormError(updateError);
+    if (error) {
+      setFormError(error);
       return;
     }
 
@@ -241,7 +230,7 @@ export default function ExpensesScreen() {
           { label: 'Vain tälle', onPress: () => applyEditThisOnly(values, id) },
           {
             label: 'Tälle ja tuleville',
-            onPress: () => applyEditThisAndFuture(values, id, seriesId, session.user.id),
+            onPress: () => applyEditThisAndFuture(values, id, seriesId),
           },
         ],
       });

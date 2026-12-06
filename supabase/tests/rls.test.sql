@@ -306,6 +306,101 @@ select tests.expect_count('dave has no access while the re-sent invite is pendin
 reset role;
 
 -- ---------------------------------------------------------------------------
+-- 5. Final review hardening (020)
+-- ---------------------------------------------------------------------------
+
+-- Signed-out callers reach no data and none of the helper functions: every
+-- policy is now for `authenticated` only, and EXECUTE is revoked from anon.
+grant usage on schema tests to anon;
+grant insert on tests.failures to anon;
+grant execute on all functions in schema tests to anon;
+select set_config('request.jwt.claims', '', false);
+set role anon;
+select tests.expect_count('anon sees no expenses', $$select 1 from expenses$$, 0);
+select tests.expect_count('anon sees no categories', $$select 1 from categories$$, 0);
+select tests.expect_denied('anon cannot call has_category_access',
+  $$select has_category_access('c0000000-0000-0000-0000-00000000005e')$$);
+select tests.expect_denied('anon cannot call can_view_category_name',
+  $$select can_view_category_name('c0000000-0000-0000-0000-00000000005e')$$);
+reset role;
+
+-- The sign-up triggers' functions are no longer callable over the API...
+select tests.login('mallory');
+set role authenticated;
+select tests.expect_denied('app users cannot call handle_new_user',
+  $$select handle_new_user()$$);
+select tests.expect_denied('app users cannot call seed_default_categories',
+  $$select seed_default_categories()$$);
+reset role;
+
+-- ...yet still run as triggers for a role that has no EXECUTE on them (the
+-- fixtures above sign up as a superuser, which would pass either way).
+grant insert on auth.users to service_role;
+set role service_role;
+insert into auth.users (id, email) values ('f2000000-0000-0000-0000-000000000001', 'uusi@example.com');
+reset role;
+revoke insert on auth.users from service_role;
+select tests.expect_count('sign-up still creates the profile and default categories',
+  $$select 1 from profiles p where p.id = 'f2000000-0000-0000-0000-000000000001'
+    and exists (select 1 from categories c where c.user_id = p.id)$$, 1);
+
+-- Invite email cap: counted by send-category-invite (service role) only.
+set role service_role;
+select tests.expect_count('increment_invite_email_usage counts per user and day',
+  $$select 1 from (select increment_invite_email_usage(tests.id('alice'), current_date) as n) x where n = 1$$, 1);
+reset role;
+select tests.login('alice');
+set role authenticated;
+select tests.expect_denied('app users cannot bump the invite email counter',
+  $$select increment_invite_email_usage(tests.id('alice'), current_date)$$);
+select tests.expect_denied('app users cannot reset the invite email counter',
+  $$update invite_email_usage set email_count = 0$$);
+select tests.expect_denied('app users cannot read the invite email counter',
+  $$select * from invite_email_usage$$);
+reset role;
+
+-- "Tämä ja tulevat": split_recurring_series does the whole split in one
+-- transaction. Mallory's series (fixtures) gets three occurrences.
+insert into public.expenses (id, user_id, category_id, amount, expense_date, recurring_expense_id)
+select v.id, tests.id('mallory'), r.category_id, 1, v.d, r.id
+from public.recurring_expenses r,
+  (values ('f0000000-0000-0000-0000-000000000003'::uuid, current_date),
+          ('f0000000-0000-0000-0000-000000000004'::uuid, current_date + 30),
+          ('f0000000-0000-0000-0000-000000000005'::uuid, current_date + 60)) as v(id, d)
+where r.id = 'f0000000-0000-0000-0000-000000000002';
+
+select tests.login('alice');
+set role authenticated;
+select tests.expect_denied('alice cannot split mallory''s recurring series',
+  $$select split_recurring_series('f0000000-0000-0000-0000-000000000002',
+    'f0000000-0000-0000-0000-000000000004', 'c0000000-0000-0000-0000-00000000005e', 2, null, current_date + 30)$$);
+reset role;
+
+select tests.login('mallory');
+set role authenticated;
+-- A split whose new series is refused (alice's private category) undoes
+-- everything before it, too: the old series is not cut short.
+select tests.expect_denied('mallory cannot split her series into alice''s category',
+  $$select split_recurring_series('f0000000-0000-0000-0000-000000000002',
+    'f0000000-0000-0000-0000-000000000004', 'c0000000-0000-0000-0000-00000000005e', 2, null, current_date + 30)$$);
+select tests.expect_count('so her series and its occurrences are untouched',
+  $$select 1 from recurring_expenses r where r.id = 'f0000000-0000-0000-0000-000000000002' and r.end_date is null
+    and (select count(*) from expenses e where e.recurring_expense_id = r.id) = 3$$, 1);
+
+select split_recurring_series('f0000000-0000-0000-0000-000000000002',
+  'f0000000-0000-0000-0000-000000000004',
+  (select id from categories where user_id = tests.id('mallory') and name = 'Ruoka'), 5, 'uusi', current_date + 30);
+select tests.expect_count('the old series ends at the edited occurrence',
+  $$select 1 from recurring_expenses where id = 'f0000000-0000-0000-0000-000000000002' and end_date = current_date + 30$$, 1);
+select tests.expect_count('the old series keeps its earlier occurrence only',
+  $$select 1 from expenses where recurring_expense_id = 'f0000000-0000-0000-0000-000000000002'$$, 1);
+select tests.expect_count('the edited occurrence moves to the new series with the new values',
+  $$select 1 from expenses e join recurring_expenses r on r.id = e.recurring_expense_id
+    where e.id = 'f0000000-0000-0000-0000-000000000004' and e.amount = 5 and e.description = 'uusi'
+      and r.amount = 5 and r.start_date = current_date + 30 and r.user_id = tests.id('mallory')$$, 1);
+reset role;
+
+-- ---------------------------------------------------------------------------
 do $$
 declare failed bigint;
 begin

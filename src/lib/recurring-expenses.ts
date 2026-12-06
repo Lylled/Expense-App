@@ -211,79 +211,41 @@ export type RecurringEditFields = {
   categoryId: string;
   amount: number;
   description: string | null;
+  /** The edited occurrence's (possibly changed) date - the new series
+   * starts on it. */
+  startDate: string;
 };
 
 /** "Tämä ja tulevat": ends the old series at the edited occurrence's
  * original date, removes the old series' already-materialized occurrences
  * from that date on (they run up to two years ahead - left in place, the
- * new series' own occurrences would double them), and starts a fresh series
- * from `newStartDate` with the new values, inheriting the old series'
- * frequency and end date. Returns the new series' id, to retag the edited
- * occurrence's own expense row (`editedExpenseId`, kept) onto it. */
+ * new series' own occurrences would double them), starts a fresh series
+ * from `fields.startDate` with the new values (inheriting the old series'
+ * frequency and end date), and moves the edited occurrence onto it with
+ * those values. All of that is one database transaction
+ * (split_recurring_series, migration 020): a lost connection can no longer
+ * leave the series half split. */
 export async function splitRecurringSeries(
   seriesId: string,
-  userId: string,
   editedExpenseId: string,
-  newStartDate: string,
   fields: RecurringEditFields
-): Promise<{ newSeriesId: string | null; error: string | null }> {
-  const { data: oldSeries, error: fetchError } = await supabase
-    .from('recurring_expenses')
-    .select('*')
-    .eq('id', seriesId)
-    .single();
-
-  if (fetchError || !oldSeries) {
-    return { newSeriesId: null, error: fetchError?.message ?? 'Toistuvaa kulua ei löytynyt.' };
-  }
-
-  const { data: editedExpense, error: editedError } = await supabase
-    .from('expenses')
-    .select('expense_date')
-    .eq('id', editedExpenseId)
-    .single();
-  if (editedError || !editedExpense) {
-    return { newSeriesId: null, error: editedError?.message ?? 'Muokattavaa menoa ei löytynyt.' };
-  }
-  const cutDate = editedExpense.expense_date;
-
-  const { error: closeError } = await supabase
-    .from('recurring_expenses')
-    .update({ end_date: cutDate })
-    .eq('id', seriesId);
-  if (closeError) return { newSeriesId: null, error: closeError.message };
-
-  const { error: pruneError } = await supabase
-    .from('expenses')
-    .delete()
-    .eq('recurring_expense_id', seriesId)
-    .gte('expense_date', cutDate)
-    .neq('id', editedExpenseId);
-  if (pruneError) return { newSeriesId: null, error: pruneError.message };
-
-  const { data: newSeries, error: insertError } = await supabase
-    .from('recurring_expenses')
-    .insert({
-      user_id: userId,
-      category_id: fields.categoryId,
-      amount: fields.amount,
-      description: fields.description,
-      frequency: oldSeries.frequency,
-      start_date: newStartDate,
-      end_date: oldSeries.end_date,
-      last_generated_date: newStartDate,
-    })
-    .select('*')
-    .single();
-
-  if (insertError || !newSeries) {
-    return { newSeriesId: null, error: insertError?.message ?? 'Toistuvan kulun jakaminen epäonnistui.' };
-  }
+): Promise<string | null> {
+  const { data: newSeriesId, error } = await supabase.rpc('split_recurring_series', {
+    p_series_id: seriesId,
+    p_edited_expense_id: editedExpenseId,
+    p_category_id: fields.categoryId,
+    p_amount: fields.amount,
+    p_description: fields.description,
+    p_start_date: fields.startDate,
+  });
+  if (error) return error.message;
 
   // Non-fatal, same reasoning as createRecurringExpense - the split itself
-  // (closing the old series, creating the new one) already succeeded.
-  await materializeUpcomingOccurrences(newSeries);
-  return { newSeriesId: newSeries.id, error: null };
+  // already succeeded, and syncRecurringExpenses retries this on the next
+  // Menot open.
+  const { data: newSeries } = await supabase.from('recurring_expenses').select('*').eq('id', newSeriesId).single();
+  if (newSeries) await materializeUpcomingOccurrences(newSeries);
+  return null;
 }
 
 /** "Tämä ja tulevat" (poisto): stops the series at `fromDate` (inclusive)
