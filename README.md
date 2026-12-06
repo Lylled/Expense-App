@@ -1,98 +1,168 @@
 # Menoluotsi
 
-Mobiilisovellus kuittikuvien perusteella tapahtuvaan kulutusseurantaan. Käyttäjä kuvaa kuitin, sovellus lukee kuitista tekstin ja ehdottaa jatkossa luokkia aiempien merkintöjen perusteella, ja käyttäjä voi korjata ehdotukset.
+Suomenkielinen kulutusseurantasovellus Androidille ja selaimeen. Käyttäjä kirjaa menonsa käsin tai kuvaa kuitin, jolloin tekoäly lukee kuitista kaupan, päivämäärän ja tuoterivit ja ehdottaa jokaiselle riville luokkaa käyttäjän aiempien valintojen perusteella. Kulutusta voi seurata luokittain, budjetoida ja kysyä tekoälyavustaja Karilta.
 
-**Projekti on kesken.** Tämä README kuvaa tilanteen sellaisena kuin se nyt on, ei lopullista visiota.
+Sovellus tunnettiin aiemmin nimellä Kuittikamu (nimenvaihto issuessa #45).
 
-## Idea
+## Ominaisuudet
 
-- Kuvaa kuitti → sovellus tunnistaa kaupan, päivämäärän ja ostetut tuotteet hintoineen
-- Jokaiselle kuitin tuoteriville ehdotetaan luokkaa aiempien tallennusten perusteella; käyttäjä voi korjata ehdotuksen
-- Luokat ovat hierarkkisia, esim. `KOTI` → Ruoka, Hygienia, Sisustus
-- Viikko- ja kuukausitason sekä pidemmän aikavälin yhteenvedot kokonaiskulutuksesta ja luokittain
+- **Etusivu**: kuukauden tilanne yhdellä silmäyksellä (budjetista jäljellä tai kuukauden kulutus, vertailu edellisen kuukauden samoihin päiviin), pikapainikkeet kuitin kuvaamiseen ja menon lisäämiseen, huomioitavat asiat (luokkabudjetti yli 90 % käytetty, avoimet jakokutsut), kuukauden suurimmat luokat, seuraavan 14 päivän toistuvat menot, uusimmat menot ja kysymyskenttä Karille.
+- **Menot**: lisäys, muokkaus ja poisto; lista latautuu 50 menon erissä vieritettäessä ja päivittyy alas vetämällä. Toistuvat menot (päivittäin, viikoittain, kuukausittain, vuosittain), joiden muokkaus koskee joko yhtä kertaa tai tätä ja tulevia.
+- **Kuitin kuvaaminen**: kuva kamerasta tai galleriasta lähetetään Edge Functionin kautta Googlen Gemini-mallille, joka palauttaa kaupan, päivämäärän ja tuoterivit hintoineen. Jokaisen rivin nimen, hinnan ja luokan voi tarkistaa ja korjata ennen tallennusta, ja jokainen rivi tallentuu menoksi omaan luokkaansa.
+- **Luokat**: kaksitasoiset luokat (pääluokka → alaluokka, esim. `KOTI` → Ruoka), uudelle käyttäjälle valmiit esimerkkiluokat. Menohistorian siirto luokasta toiseen, arkistointi kahdella tavalla (koko historia piiloon, tai piiloon vain tietystä päivästä alkaen) ja luokan jakaminen toiselle käyttäjälle sähköpostikutsulla.
+- **Koosteet**: kulutus viikolta, kuukaudelta, vuodelta, mukautetulta jaksolta tai koko ajalta, vertailu edelliseen jaksoon, luokkaerittely johon voi porautua, suurimmat menot, budjettivertailu ja CSV-vienti valitulta aikaväliltä.
+- **Budjetit**: kuukausittainen tai koko ajan kattava kertasumma (esim. remontille) koko taloudelle tai yksittäiselle luokalle.
+- **Assistentti Kari**: tekoälyavustaja (Anthropic Claude), joka neuvoo sovelluksen käytössä, vastaa kysymyksiin käyttäjän omasta kulutuksesta, piirtää tarvittaessa pylväs-, viiva- tai piirakkakaavion ja voi *ehdottaa* menon lisäämistä tai budjetin asettamista. Kari ei koskaan kirjoita tietokantaan itse: muutos tallentuu vasta, kun käyttäjä vahvistaa sen.
+- **Tili ja kirjautuminen**: rekisteröityminen sähköpostivahvistuksella, kirjautuminen sähköpostilla tai Googlella, salasanan palautus, salasanan vaihto, vuotaneiden salasanojen tarkistus (Have I Been Pwned) ja tilin pysyvä poisto kaikkine tietoineen.
+- **Asetukset**: profiili (näyttönimi), teema (vaalea, tumma tai järjestelmän mukaan), kuittikuvien tallennus (ei tallenneta, sovelluksen muisti tai laitteen muisti) ja säilytysaika, sovelluslukko PIN-koodilla ja/tai biometrialla (vain Android), palaute sekä Tietoja- ja Tietoturva-sivut. Natiivisovelluksessa Asetukset avautuu Etusivun ratasta painamalla, webissä sivun yläpalkista.
+- **Web-versio**: sama sovellus toimii selaimessa verkkosivuston tapaisella ulkoasulla: yläpalkin tekstinavigaatio, leveällä näytöllä Menot taulukkona, Luokat ja Koosteet kahdessa sarakkeessa sekä kirjautumissivut jaettuina brändipaneelin kanssa.
+- **Saavutettavuus**: nimetyt kentät, ruudunlukijalle ilmoitettavat virhe- ja tilaviestit, 44 pt:n kosketusalueet, WCAG AA -kontrastit (testattu) ja webissä maamerkit ja sivuotsikot.
 
 ## Tekninen toteutus
 
-- **Alusta:** Expo / React Native, TypeScript, Expo Router -reititys. Kohdealustana tällä hetkellä Android (iOS/web eivät vielä testattuja osiltaan, jotka käyttävät natiivimoduuleja)
-- **Taustapalvelu:** [Supabase](https://supabase.com) — PostgreSQL-tietokanta, autentikointi, Row Level Security -säännöt per käyttäjä sekä Edge Functions palvelinpuolen logiikkaan
-- **Kuitin kuvaaminen:** tavallinen kamerakuva (`expo-image-picker`) — ei erillistä rajausta/suoristusta, koska tekoälypohjainen jäsennys lukee kuvan sellaisenaan eikä tarvitse niitä (ks. seuraava kohta). Aiemmin käytössä ollut natiivi dokumenttiskanneri (`react-native-document-scanner-plugin`) poistettiin: sen reunantunnistus oli hidas ja epäluotettava varsinkin vaaleaa taustaa vasten, eikä sen tekemä rajaus/suoristus tuonut enää hyötyä
-- **Kuitin jäsennys (tekoäly):** kuva lähetetään Supabase Edge Functionin (`supabase/functions/parse-receipt`) kautta Googlen Gemini-näkömallille, joka lukee kuvan kokonaisuutena ja palauttaa jäsennetyn tuloksen (kauppa, päivämäärä, tuotteet hintoineen) — tarkempi kuin aiempi laitteella tehty tekstintunnistus + itse rakennettu rivinyhdistelylogiikka, joka sekoitti helposti vierekkäisten rivien hinnat jos kuva oli vähänkin vino. API-avain pysyy Edge Functionin puolella, ei koskaan mobiilisovelluksessa
+- **Sovellus**: Expo SDK 57, React Native 0.86, React 19, TypeScript (strict). Reititys `expo-router`illa (`src/app`); välilehdet on toteutettu erikseen natiiviin (`src/components/app-tabs.tsx`) ja webiin (`src/components/app-tabs.web.tsx` + `site-header.web.tsx`). React Compiler on käytössä.
+- **Taustapalvelu**: [Supabase](https://supabase.com), ei omaa palvelinta. PostgreSQL-tietokanta, autentikointi (sähköposti/salasana ja Google OAuth, PKCE) ja Edge Functions. **Row Level Security on varsinainen pääsynhallinta**: jokaisella taululla on RLS-säännöt, ja jaettujen luokkien oikeudet tarkistaa tietokannan `has_category_access()`-funktio.
+- **Edge Functions** (`supabase/functions/`, Deno): jokainen on yksi itsenäinen tiedosto, joka voidaan liittää suoraan Supabasen dashboardiin.
+  - `parse-receipt`: kuitin luku Gemini-näkömallilla, käyttäjäkohtainen päiväraja.
+  - `chat-assistant`: Kari (Anthropic Claude). Käyttää kutsujan omaa istuntoa, joten RLS rajaa sen näkemät tiedot samoin kuin sovelluksessa. Käyttäjäkohtainen päiväraja viesteille.
+  - `send-category-invite`: luokan jakokutsun sähköposti (Resend). Ainoa funktio, joka perustellusta syystä käyttää service role -avainta; rajoitettu 20 sähköpostiin käyttäjää kohden päivässä.
+  - `delete-account`: käyttäjän tilin ja kaikkien tietojen poisto.
+- **API-avaimet** (Gemini, Anthropic, Resend) ovat vain Edge Functionien salaisuuksina eivätkä koskaan päädy sovellukseen.
+- **Kuittikuvia ei ladata pilveen**: ne joko jätetään tallentamatta tai tallennetaan laitteelle.
+- **Tietokantamuutokset** ovat numeroituja SQL-tiedostoja (`supabase/sql/001`–`021`), ja tietokannan tyypit (`src/lib/database.types.ts`) ylläpidetään käsin samassa muodossa kuin Supabasen generoimat.
 
-## Tilanne nyt
+### Hakemistorakenne
 
-**Toteutettu:**
-- Rekisteröityminen, kirjautuminen ja uloskirjautuminen (Supabase Auth)
-- Hierarkkisten luokkien ja alaluokkien luonti, muokkaus ja poisto, esimerkkiluokilla valmiiksi täytettynä uudelle käyttäjälle
-- Manuaalinen menon lisäys, muokkaus ja poisto; luokan valinta pudotusvalikolla (pääluokka → alaluokka)
-- Kuitin skannaus ja tekoälypohjainen jäsennys (kauppa, päivämäärä, tuotteet, hinnat), jokaisen rivin nimen/hinnan korjaaminen ja luokan valinta ennen tallennusta, ja jäsennetyn kuitin jokaisen rivin tallentaminen menoksi omaan luokkaansa
-- Kulutuskoosteet (Koosteet-välilehti): viikko/kuukausi/vuosi/mukautettu/koko aika, vertailu edelliseen jaksoon, luokkaerittely jota voi porautua (pääluokka → alaluokka), ja sama kooste skoopattuna mihin tahansa yksittäiseen luokkaan
-- Budjetit koko taloudelle ja/tai millä tahansa (pää- tai ala)luokalle, joko kuukausittaisena summana tai koko ajan kattavana kertasummana (esim. remontin kaltaiselle projektille, jonka kulutus vaihtelee paljon kuukaudesta toiseen suunnitellusti) — omassa Budjetit-näkymässään (lista + lisäys/muokkaus/poisto), jonne pääsee Koosteet-näkymän budjettikortista. Koosteissa näkyy budjetin käyttöaste, ja kuukausibudjetille myös kuinka suuri osa kuukaudesta on kulunut
-- Asetukset-välilehti: uloskirjautuminen, salasanan vaihto, tilin pysyvä poisto (Edge Function, kaskadoi kaikki käyttäjän datan), teeman valinta (vaalea/tumma/järjestelmä), ja valinta minne kuitin kuva tallennetaan kuvauksen jälkeen (ei tallenneta / sovelluksen muisti / puhelimen muisti) — "sovelluksen muisti" -valinnalla kuvan voi myös katsoa jälkikäteen menolistassa
+```
+src/app/          näkymät ja reitit: (auth) kirjautuminen, (tabs) viisi välilehteä, muut modaaleina/sivuina
+src/components/   käyttöliittymäkomponentit
+src/lib/          sovelluslogiikka ja kaikki Supabase-kutsut, yksikkötestit (*.test.ts)
+src/hooks/        istunto (use-auth), teema ym.
+src/constants/    teeman värit, välistykset ja fontit (theme.ts)
+supabase/sql/     tietokantamigraatiot numerojärjestyksessä
+supabase/functions/  Edge Functions
+supabase/tests/   RLS-testit
+scripts/          testidatan generointi, RLS-testien ajo, brändikuvien generointi
+docs/             suunnitteludokumentit ja brändi-intro
+```
 
-**Seuraavaksi** (tarkempi backlog [GitHub-issueissa](../../issues)):
-- Kulutuksen Excel/CSV-export
-- Jaettu talous toisen käyttäjän kanssa, ja muu backlogissa listattu
-
-## Tiedossa olevat rajoitukset
-
-- Kuitin kuvaaminen vaatii verkkoyhteyden (tekoälykutsu), eikä toimi täysin offline kuten aiempi laitteella tehty tekstintunnistus.
-- Tekoälyjäsennys voi silti mennä harvoin pieleen esim. hyvin huonolaatuisella tai rypistyneellä kuitilla — siksi jokaisen rivin nimen, hinnan ja luokan voi tarkistaa ja korjata ennen tallennusta.
-- Natiivi Jetpack Compose -pudotusvalikko (Android) osoittautui epäluotettavaksi kosketukselle, kun ruudulla on monta samanlaista valikkoa yhtä aikaa (esim. yksi per kuitin rivi) — tällaisissa näkymissä käytetään sen sijaan tavallista React Nativen omaa Modal-ikkunaa, jossa on myös hakukenttä (ks. `src/components/category-search-picker.tsx`).
-- Kuitin kuvan voi tallentaa puhelimen omaan galleriaan (Asetukset → Kuittikuvat → "Puhelimen muisti"), mutta sitä kuvaa ei voi katsoa jälkikäteen sovelluksesta - galleriaan tallennetulla kuvalla ei ole pysyvää viitettä, jonka sovellus voisi lukea takaisin. "Sovelluksen muisti" -vaihtoehto sen sijaan linkittää kuvan tallennettuun menoon, ja sen voi avata menolistassa 📷-painikkeesta.
+Tarkemmat arkkitehtuuri- ja koodauskäytännöt ovat tiedostossa `CLAUDE.md`, ja kehityksen tila ja suunnitteluratkaisujen perustelut tiedostossa `PROGRESS.md`.
 
 ## Kehitysympäristön pystytys
 
 ### Vaatimukset
 
 - Node.js 20 LTS tai uudempi
-- Android Studio + Android SDK (sovellus käyttää natiivimoduuleja, **ei toimi Expo Go -sovelluksessa** — tarvitaan oma dev-client-build)
-- JDK 17 Gradle-buildia varten — Android Studion mukana tuleva uusin JDK (esim. 21+) ei tällä hetkellä toimi tämän projektin natiivibuildien kanssa
-- Ilmainen [Supabase](https://supabase.com)-projekti
+- Android-kehitykseen Android Studio, Android SDK ja **JDK 17** (Android Studion mukana tuleva uudempi JDK ei toimi tämän projektin natiivibuildin kanssa). Sovellus käyttää natiivimoduuleja, joten se **ei toimi Expo Go -sovelluksessa**, vaan tarvitaan oma dev client -build.
+- Supabase-projekti (ilmainen taso riittää kehitykseen)
+- RLS-testeihin paikallinen PostgreSQL-palvelin (`initdb`, `pg_ctl`)
 
-### Asennus
+### 1. Asennus
 
 ```bash
 git clone <repo-url>
+```
+
+```bash
 cd Expense-App
+```
+
+```bash
 npm install
 ```
 
-Luo projektin juureen `.env.local`-tiedosto (ei committoida gittiin):
+Kopioi `.env.example` nimelle `.env.local` (ei committoida) ja täytä arvot Supabasen dashboardista (**Settings → API**):
 
 ```
 EXPO_PUBLIC_SUPABASE_URL=...
 EXPO_PUBLIC_SUPABASE_ANON_KEY=...
 ```
 
-Arvot löytyvät Supabasen dashboardista (**Settings → API**). Käytä **Publishable key** -arvoa — ei koskaan Secret/service_role-avainta, joka ei saa päätyä mobiilisovellukseen.
+Käytä **Publishable/anon**-avainta, ei koskaan Secret- tai service_role-avainta.
 
-Aja `supabase/sql/`-kansion tiedostot Supabasen **SQL Editorissa** numerojärjestyksessä — ne luovat `categories`-, `expenses`- ja `budgets`-taulut, niiden tietoturvasäännöt (RLS) sekä oletusluokkien automaattisen luonnin uusille käyttäjille.
+### 2. Tietokanta
 
-Kuitinlukua varten tarvitaan lisäksi `parse-receipt`-niminen Edge Function:
+Aja `supabase/sql/`-kansion tiedostot Supabasen **SQL Editorissa** numerojärjestyksessä (001–021). Ne luovat taulut, RLS-säännöt, oletusluokkien automaattisen luonnin uusille käyttäjille sekä käyttörajoihin tarvittavat taulut ja funktiot.
 
-1. Hae ilmainen Gemini API -avain osoitteesta [aistudio.google.com/apikey](https://aistudio.google.com/apikey)
-2. Luo Supabasen dashboardissa **Edge Functions → Deploy a new function**, nimeä se `parse-receipt` ja liitä sisällöksi tiedoston `supabase/functions/parse-receipt/index.ts` koodi (tai käytä Supabase CLI:tä: `supabase functions deploy parse-receipt`)
-3. Lisää funktiolle salaisuus **Edge Functions → Secrets**: `GEMINI_API_KEY` = hankittu avain
+### 3. Autentikointi
 
-Tilin poistoa (Asetukset-välilehti) varten tarvitaan toinen Edge Function, `delete-account`:
+Supabasen dashboardissa (**Authentication**):
 
-1. Luo Supabasen dashboardissa **Edge Functions → Deploy a new function**, nimeä se `delete-account` ja liitä sisällöksi tiedoston `supabase/functions/delete-account/index.ts` koodi
-2. Ei vaadi erillistä salaisuutta — `SUPABASE_URL` ja `SUPABASE_SERVICE_ROLE_KEY` ovat valmiina jokaisen Edge Functionin käytössä
+- **Providers → Email**: sähköpostivahvistus päälle, salasanan vähimmäispituudeksi 8 (sama kuin sovelluksessa) ja "Require current password when updating" päälle.
+- **URL Configuration → Redirect URLs**: lisää `menoluotsi://**` (salasanan palautus- ja Google-kirjautumislinkit) sekä web-version osoite, esim. `http://localhost:8081/**`.
+- **Providers → Google** (valinnainen): Google Cloudin OAuth-asiakkaan tunnus ja salaisuus.
 
-### Ajaminen
+### 4. Edge Functions
 
-Ensimmäinen kerta (ja aina kun natiivipuolen riippuvuudet muuttuvat) vaatii täyden natiivibuildin:
+Luo jokainen funktio dashboardissa (**Edge Functions → Deploy a new function**, nimeksi kansion nimi, sisällöksi `index.ts`) tai Supabase CLI:llä (`supabase functions deploy <nimi>`). Salaisuudet lisätään kohdassa **Edge Functions → Secrets**. `SUPABASE_URL`, `SUPABASE_ANON_KEY` ja `SUPABASE_SERVICE_ROLE_KEY` ovat valmiina kaikille funktioille.
+
+| Funktio | Tarvittava salaisuus | Valinnaiset asetukset |
+| --- | --- | --- |
+| `parse-receipt` | `GEMINI_API_KEY` ([aistudio.google.com/apikey](https://aistudio.google.com/apikey)) | `GEMINI_MODEL`, `RECEIPT_DAILY_SCAN_LIMIT` (oletus 50) |
+| `chat-assistant` | `ANTHROPIC_API_KEY` ([console.anthropic.com](https://console.anthropic.com/settings/keys)) | `CLAUDE_MODEL`, `CHAT_DAILY_MESSAGE_LIMIT` (oletus 60) |
+| `send-category-invite` | `RESEND_API_KEY` ([resend.com/api-keys](https://resend.com/api-keys)) | `INVITE_DAILY_EMAIL_LIMIT` (oletus 20) |
+| `delete-account` | ei tarvita | – |
+
+Jokaisen funktion tiedoston alussa on tarkempi kuvaus siitä, mitä se tekee ja mitä migraatioita se edellyttää.
+
+### 5. Ajaminen
+
+Android, ensimmäisellä kerralla ja aina kun natiiviriippuvuudet muuttuvat (kestää useita minuutteja):
 
 ```bash
-npx expo run:android
+npm run android
 ```
 
-Tämä kääntää koko natiivin Android-projektin ja kestää useita minuutteja. Sen jälkeen pelkät JS/TS-muutokset latautuvat nopeasti:
+Sen jälkeen pelkät JS/TS-muutokset latautuvat nopeasti dev clientiin:
 
 ```bash
 npx expo start --dev-client
 ```
 
-### Testidatan generointi
+Web-versio:
 
-`scripts/seed-test-data.mjs` lisää olemassa olevalle (jo kirjautuneelle) tunnukselle realistisia testimenoja — kuukausittaiset laskut ja ostokset usealta kuukaudelta, sekä remontin kaltaisen projektin kulut hajautettuna eri kategorioihin, jotta koosteita ja budjetteja on mielekästä kokeilla. Ks. tiedoston alun kommentti ajamisesta ja ympäristömuuttujista (`SEED_EMAIL`, `SEED_PASSWORD`, valinnaiset `SEED_MONTHS_BACK` jne.).
+```bash
+npm run web
+```
+
+### Tarkistukset ja testit
+
+```bash
+npm run typecheck
+```
+
+```bash
+npm run lint
+```
+
+```bash
+npm test
+```
+
+```bash
+npm run test:rls
+```
+
+- `typecheck` ajaa TypeScriptin tyyppitarkistuksen, `lint` ESLintin (tavoitteena nolla varoitusta).
+- `test` ajaa yksikkötestit (`src/lib/*.test.ts`): sovelluslogiikka, numeroiden ja päivämäärien muotoilu, CSV-vienti sekä teeman värikontrastit ja se, ettei värejä kirjoiteta koodiin suoraan.
+- `test:rls` ajaa kaikki migraatiot väliaikaiseen paikalliseen PostgreSQL-kantaan ja tarkistaa eri käyttäjinä, mitä RLS-säännöt sallivat (`supabase/tests/rls.test.sql`).
+
+Älä aja `npm run reset-project` -komentoa: se palauttaa projektin tyhjäksi Expo-pohjaksi.
+
+### Testidata
+
+`scripts/seed-test-data.mjs` lisää olemassa olevalle tunnukselle realistisia testimenoja usealta kuukaudelta (kuukausittaiset laskut, ostokset ja remontin kaltaisen projektin kulut), jotta koosteita ja budjetteja on mielekästä kokeilla. Ajo-ohjeet ja ympäristömuuttujat (`SEED_EMAIL`, `SEED_PASSWORD`, valinnaiset `SEED_MONTHS_BACK`, `SEED_RENOVATION_COUNT`, `SEED_RENOVATION_MONTHS`) ovat tiedoston alussa.
+
+## Tiedossa olevat rajoitukset
+
+- **Kuitin lukeminen vaatii verkkoyhteyden**, ja tekoäly voi lukea hyvin huonolaatuisen tai rypistyneen kuitin väärin. Siksi jokainen rivi tarkistetaan ennen tallennusta.
+- **Laitteen muistiin tallennettua kuittikuvaa ei voi avata sovelluksesta jälkikäteen**, koska galleriakuvaan ei jää pysyvää viitettä. "Sovelluksen muisti" -valinnalla kuva linkittyy menoon ja aukeaa menolistasta.
+- **Sovelluslukko on vain Android-sovelluksessa**; web-versiossa se on piilotettu, koska tarvittavat moduulit eivät toimi selaimessa.
+- **Web-versiota ei ole julkaistu**, vaan se on toistaiseksi demokäytössä. Siksi salasanan palautuslinkki avaa aina sovelluksen (`menoluotsi://`), ja palautukseen tarvitaan puhelimeen asennettu sovellus.
+- **Luokan jakokutsujen sähköpostit menevät toistaiseksi vain Resend-tilin omistajalle**: lähettäjänä on Resendin testiosoite, kunnes sovellukselle rekisteröidään oma verkkotunnus. Kutsun linkit avaavat myös vain asennetun sovelluksen.
+- **Vuotaneiden salasanojen tarkistus tehdään sovelluksessa**, ei Supabasen palvelimella (palvelinpuolen tarkistus vaatii Supabasen maksullisen tason).
+- **Gemini API vaatii maksutilin ennen julkaisua**: EU/ETA-alueen käyttäjille tarjottavassa sovelluksessa saa käyttää vain Geminin maksullista palvelua.
+- **iOS:ää ei ole testattu.**
+- **Testit kattavat vain sovelluslogiikan ja RLS-säännöt**; komponentti- ja integraatiotestejä ei ole, joten käyttöliittymä tarkistetaan käsin (web Playwrightilla, natiivi laitteella tai emulaattorilla).
+
+Avoimet kehitysideat ja bugit ovat [GitHub-issueissa](../../issues).
