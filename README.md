@@ -158,7 +158,7 @@ npm run test:rls
 - **Kuitin lukeminen vaatii verkkoyhteyden**, ja tekoäly voi lukea hyvin huonolaatuisen tai rypistyneen kuitin väärin. Siksi jokainen rivi tarkistetaan ennen tallennusta.
 - **Laitteen muistiin tallennettua kuittikuvaa ei voi avata sovelluksesta jälkikäteen**, koska galleriakuvaan ei jää pysyvää viitettä. "Sovelluksen muisti" -valinnalla kuva linkittyy menoon ja aukeaa menolistasta.
 - **Sovelluslukko on vain Android-sovelluksessa**; web-versiossa se on piilotettu, koska tarvittavat moduulit eivät toimi selaimessa.
-- **Salasanan palautuslinkki avaa sovelluksen** (`menoluotsi://`), joten web-versiota käyttävä tarvitsee palautukseen puhelimeen asennetun sovelluksen.
+- **Web-versiota ei ole julkaistu**, vaan se on toistaiseksi demokäytössä. Siksi salasanan palautuslinkki avaa aina sovelluksen (`menoluotsi://`), ja palautukseen tarvitaan puhelimeen asennettu sovellus.
 - **Luokan jakokutsujen sähköpostit menevät toistaiseksi vain Resend-tilin omistajalle**: lähettäjänä on Resendin testiosoite, kunnes sovellukselle rekisteröidään oma verkkotunnus. Kutsun linkit avaavat myös vain asennetun sovelluksen.
 - **Vuotaneiden salasanojen tarkistus tehdään sovelluksessa**, ei Supabasen palvelimella (palvelinpuolen tarkistus vaatii Supabasen maksullisen tason).
 - **Gemini API vaatii maksutilin ennen julkaisua**: EU/ETA-alueen käyttäjille tarjottavassa sovelluksessa saa käyttää vain Geminin maksullista palvelua.
