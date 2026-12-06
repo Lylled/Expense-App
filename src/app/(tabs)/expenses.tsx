@@ -4,28 +4,26 @@ import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { askRecurringEditScope, confirmDeleteExpense } from '@/components/expenses/recurring-prompts';
 import { RowActionMenu } from '@/components/row-action-menu';
 import { ExpenseListItem, ExpenseTableHeader } from '@/components/expense-list-item';
 import { expenseListStyles as sharedStyles } from '@/components/expense-list.styles';
+import { ListSkeleton } from '@/components/list-skeleton';
+import { StatusMessage } from '@/components/status-message';
+import { ThemedRefreshControl } from '@/components/themed-refresh-control';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { ExpenseFormModal, type ExpenseFormValues } from '@/components/expense-form-modal';
 import { Spacing } from '@/constants/theme';
 import { useDisplayNames, useOwnerNames } from '@/hooks/use-owner-names';
 import { useAuth } from '@/hooks/use-auth';
+import { useExpensePages } from '@/hooks/use-expense-pages';
+import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useWideLayout } from '@/hooks/use-wide-layout';
-import { showActionSheet } from '@/lib/action-sheet-store';
-import { alert } from '@/lib/alert';
-import {
-  fetchCategories,
-  type Category,
-} from '@/lib/categories';
+import { fetchCategories, type Category } from '@/lib/categories';
 import {
   addExpense,
-  EXPENSE_PAGE_SIZE,
   fetchExpenseById,
-  fetchExpensePage,
-  mergeExpensePage,
   removeExpenses,
   updateExpense,
   type ExpenseWithCategory,
@@ -44,12 +42,8 @@ export default function ExpensesScreen() {
   const wide = useWideLayout();
   const params = useLocalSearchParams<{ editId?: string; add?: string }>();
 
-  const [expenses, setExpenses] = useState<ExpenseWithCategory[]>([]);
-  const [hasMore, setHasMore] = useState(true);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
-  // How many expenses are on screen, so a refresh after an edit reloads all
-  // of them instead of snapping the list back to its first page.
-  const loadedCountRef = useRef(0);
+  const pages = useExpensePages();
+  const { expenses, isLoadingMore, reload: reloadPages } = pages;
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
@@ -57,17 +51,25 @@ export default function ExpensesScreen() {
   // The form is open when this is set: 'new', or the expense being edited.
   const [form, setForm] = useState<'new' | ExpenseWithCategory | null>(null);
   const [formError, setFormError] = useState('');
-  const [handledEditParam, setHandledEditParam] = useState<string | null>(null);
+  // While a save is in flight the form's button is busy, so a second tap
+  // can't send the same change again.
+  const [isSaving, setIsSaving] = useState(false);
+  const handledEditParam = useRef<string | null>(null);
   const editingExpense = form !== null && form !== 'new' ? form : null;
+
+  // Materializes due recurring occurrences first, so they're in the list.
+  const loadAll = useCallback(() => {
+    const refreshList = async () => setErrorMessage((await reloadPages()) ?? '');
+    const refresh = session ? syncRecurringExpenses(session.user.id).then(refreshList) : refreshList();
+    return Promise.all([refresh, fetchCategoriesList()]);
+  }, [session, reloadPages]);
+  const pullToRefresh = usePullToRefresh(loadAll);
 
   useFocusEffect(
     useCallback(() => {
       setIsLoading(true);
-      const refresh = session
-        ? syncRecurringExpenses(session.user.id).then(fetchExpenses)
-        : fetchExpenses();
-      Promise.all([refresh, fetchCategoriesList()]).finally(() => setIsLoading(false));
-    }, [session])
+      loadAll().finally(() => setIsLoading(false));
+    }, [loadAll])
   );
 
   // Arriving from Koosteet's "Suurimmat menot" (a click there opens this
@@ -76,10 +78,9 @@ export default function ExpensesScreen() {
   // on its own then. handledEditParam makes this fire once per param value,
   // even if the user then cancels out of editing.
   useEffect(() => {
-    if (!params.editId || params.editId === handledEditParam || isLoading) return;
+    if (!params.editId || params.editId === handledEditParam.current || isLoading) return;
     const editId = params.editId;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setHandledEditParam(editId);
+    handledEditParam.current = editId;
     // Only the caller's own expense opens for editing - Koosteet's biggest
     // expenses can include someone else's in a shared category, which only
     // its adder can change.
@@ -92,7 +93,7 @@ export default function ExpensesScreen() {
     fetchExpenseById(editId).then((target) => {
       if (target && target.user_id === userId) startEditingExpense(target);
     });
-  }, [params.editId, expenses, handledEditParam, isLoading, session]);
+  }, [params.editId, expenses, isLoading, session]);
 
   // Arriving from Etusivu's "Lisää meno": open the add form once per visit.
   // The param is cleared right away, so returning to Menot later (or
@@ -104,32 +105,13 @@ export default function ExpensesScreen() {
   }, [params.add]);
 
   async function fetchExpenses() {
-    const count = Math.max(loadedCountRef.current, EXPENSE_PAGE_SIZE);
-    const { data, error } = await fetchExpensePage(0, count);
-    if (error) {
-      setErrorMessage(error);
-      return;
-    }
-    loadedCountRef.current = data.length;
-    setErrorMessage('');
-    setExpenses(data);
-    setHasMore(data.length === count);
+    setErrorMessage((await reloadPages()) ?? '');
   }
 
-  // The next page, when the list is scrolled near its end.
   async function loadMore() {
-    if (!hasMore || isLoadingMore || isLoading) return;
-    setIsLoadingMore(true);
-    const { data, error } = await fetchExpensePage(expenses.length);
-    setIsLoadingMore(false);
-    if (error) {
-      setErrorMessage(error);
-      return;
-    }
-    const merged = mergeExpensePage(expenses, data, EXPENSE_PAGE_SIZE);
-    loadedCountRef.current = merged.expenses.length;
-    setExpenses(merged.expenses);
-    setHasMore(merged.hasMore);
+    if (isLoading) return;
+    const error = await pages.loadMore();
+    if (error) setErrorMessage(error);
   }
 
   function fetchCategoriesList() {
@@ -166,6 +148,15 @@ export default function ExpensesScreen() {
     setForm(expense);
   }
 
+  async function whileSaving(work: () => Promise<void>) {
+    setIsSaving(true);
+    try {
+      await work();
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
   async function applyEditThisOnly(values: ExpenseFormValues, id: string) {
     const error = await updateExpense(id, values);
     if (error) {
@@ -176,26 +167,21 @@ export default function ExpensesScreen() {
     fetchExpenses();
   }
 
-  async function applyEditThisAndFuture(
-    values: ExpenseFormValues,
-    id: string,
-    seriesId: string,
-    userId: string
-  ) {
-    const { newSeriesId, error } = await splitRecurringSeries(seriesId, userId, id, values.expense_date, {
+  async function applyEditThisAndFuture(values: ExpenseFormValues, id: string, seriesId: string) {
+    const failure = await splitRecurringSeries(seriesId, id, {
       categoryId: values.category_id,
       amount: values.amount,
       description: values.description,
+      startDate: values.expense_date,
     });
-
-    if (error || !newSeriesId) {
-      setFormError(error ?? 'Toistuvan kulun muokkaus epäonnistui.');
+    if (failure?.alreadyMoved) {
+      closeForm();
+      await fetchExpenses();
+      setErrorMessage('Tämä meno oli jo muutettu. Lista on päivitetty – tarkista muutos.');
       return;
     }
-
-    const updateError = await updateExpense(id, { ...values, recurring_expense_id: newSeriesId });
-    if (updateError) {
-      setFormError(updateError);
+    if (failure) {
+      setFormError(failure.message);
       return;
     }
 
@@ -204,55 +190,52 @@ export default function ExpensesScreen() {
   }
 
   async function handleSubmit(values: ExpenseFormValues, recurrence: RecurringFrequency | null) {
+    if (isSaving) return;
     setFormError('');
     if (!session) return;
+    const userId = session.user.id;
 
     if (!editingExpense) {
-      const error = recurrence
-        ? await createRecurringExpense({
-            userId: session.user.id,
-            categoryId: values.category_id,
-            amount: values.amount,
-            description: values.description,
-            frequency: recurrence,
-            startDate: values.expense_date,
-          })
-        : await addExpense(session.user.id, values.category_id, values.amount, {
-            description: values.description,
-            expenseDate: values.expense_date,
-          });
+      await whileSaving(async () => {
+        const error = recurrence
+          ? await createRecurringExpense({
+              userId,
+              categoryId: values.category_id,
+              amount: values.amount,
+              description: values.description,
+              frequency: recurrence,
+              startDate: values.expense_date,
+            })
+          : await addExpense(userId, values.category_id, values.amount, {
+              description: values.description,
+              expenseDate: values.expense_date,
+            });
 
-      if (error) {
-        setFormError(error);
-        return;
-      }
-      closeForm();
-      fetchExpenses();
+        if (error) {
+          setFormError(error);
+          return;
+        }
+        closeForm();
+        fetchExpenses();
+      });
       return;
     }
 
     const id = editingExpense.id;
     const seriesId = editingExpense.recurring_expense_id;
     if (seriesId) {
-      showActionSheet({
-        title: 'Toistuva meno',
-        message: 'Tehdäänkö muutos vain tälle kerralle vai tälle ja kaikille tuleville esiintymille?',
-        actions: [
-          { label: 'Vain tälle', onPress: () => applyEditThisOnly(values, id) },
-          {
-            label: 'Tälle ja tuleville',
-            onPress: () => applyEditThisAndFuture(values, id, seriesId, session.user.id),
-          },
-        ],
-      });
+      askRecurringEditScope(
+        () => whileSaving(() => applyEditThisOnly(values, id)),
+        () => whileSaving(() => applyEditThisAndFuture(values, id, seriesId))
+      );
       return;
     }
 
-    await applyEditThisOnly(values, id);
+    await whileSaving(() => applyEditThisOnly(values, id));
   }
 
-  async function deleteJustThisExpense(id: string) {
-    const error = await removeExpenses([id]);
+  async function runDelete(id: string, remove: () => Promise<string | null>) {
+    const error = await remove();
     if (error) {
       setErrorMessage(error);
       return;
@@ -261,55 +244,13 @@ export default function ExpensesScreen() {
     fetchExpenses();
   }
 
-  async function deleteExpenseFromDate(seriesId: string, fromDate: string, id: string) {
-    const error = await deleteRecurringFromDate(seriesId, fromDate);
-    if (error) {
-      setErrorMessage(error);
-      return;
-    }
-    if (editingExpense?.id === id) closeForm();
-    fetchExpenses();
-  }
-
-  async function deleteExpenseSeries(seriesId: string, id: string) {
-    const error = await deleteRecurringSeries(seriesId);
-    if (error) {
-      setErrorMessage(error);
-      return;
-    }
-    if (editingExpense?.id === id) closeForm();
-    fetchExpenses();
-  }
-
-  function confirmDeleteExpense(expense: ExpenseWithCategory) {
-    if (expense.recurring_expense_id) {
-      const seriesId = expense.recurring_expense_id;
-      // Four choices: more than Android's native Alert can show (it keeps
-      // only the first three buttons), hence the action sheet.
-      showActionSheet({
-        title: 'Poista toistuva meno',
-        message: 'Mitkä esiintymät poistetaan?',
-        actions: [
-          { label: 'Vain tämä', destructive: true, onPress: () => deleteJustThisExpense(expense.id) },
-          {
-            label: 'Tämä ja tulevat',
-            destructive: true,
-            onPress: () => deleteExpenseFromDate(seriesId, expense.expense_date, expense.id),
-          },
-          {
-            label: 'Kaikki esiintymät',
-            destructive: true,
-            onPress: () => deleteExpenseSeries(seriesId, expense.id),
-          },
-        ],
-      });
-      return;
-    }
-
-    alert('Poista meno', 'Haluatko varmasti poistaa tämän menon?', [
-      { text: 'Peruuta', style: 'cancel' },
-      { text: 'Poista', style: 'destructive', onPress: () => deleteJustThisExpense(expense.id) },
-    ]);
+  function handleDelete(expense: ExpenseWithCategory) {
+    const { id } = expense;
+    confirmDeleteExpense(expense, {
+      justThis: () => runDelete(id, () => removeExpenses([id])),
+      thisAndFuture: (seriesId) => runDelete(id, () => deleteRecurringFromDate(seriesId, expense.expense_date)),
+      wholeSeries: (seriesId) => runDelete(id, () => deleteRecurringSeries(seriesId)),
+    });
   }
 
   return (
@@ -330,19 +271,18 @@ export default function ExpensesScreen() {
             </View>
           </View>
 
-          {errorMessage !== '' && (
-            <ThemedText type="small" style={sharedStyles.centerText} accessibilityLiveRegion="polite">
-              {errorMessage}
-            </ThemedText>
-          )}
+          <StatusMessage message={errorMessage} style={sharedStyles.centerText} />
         </View>
 
         {isLoading ? (
-          <ActivityIndicator />
+          <View style={sharedStyles.listContent}>
+            <ListSkeleton />
+          </View>
         ) : (
           <FlatList
             data={expenses}
             keyExtractor={(item) => item.id}
+            refreshControl={<ThemedRefreshControl {...pullToRefresh} />}
             contentContainerStyle={sharedStyles.listContent}
             onEndReached={loadMore}
             onEndReachedThreshold={0.5}
@@ -373,7 +313,7 @@ export default function ExpensesScreen() {
                     <RowActionMenu
                       label={item.category?.name ?? 'Meno'}
                       onEdit={() => startEditingExpense(item)}
-                      onDelete={() => confirmDeleteExpense(item)}
+                      onDelete={() => handleDelete(item)}
                     />
                   ) : null
                 }
@@ -390,6 +330,7 @@ export default function ExpensesScreen() {
           ownerNames={ownerNames}
           userId={session.user.id}
           saveError={formError}
+          isSaving={isSaving}
           onSubmit={handleSubmit}
           onClose={closeForm}
         />

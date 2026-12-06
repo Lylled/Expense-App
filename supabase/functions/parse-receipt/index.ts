@@ -29,6 +29,21 @@ const GEMINI_MODEL = Deno.env.get('GEMINI_MODEL') ?? 'gemini-flash-lite-latest';
 // Far above a household's real use, low enough to cap a runaway client -
 // override with a RECEIPT_DAILY_SCAN_LIMIT secret if needed.
 const DAILY_SCAN_LIMIT = Number(Deno.env.get('RECEIPT_DAILY_SCAN_LIMIT') ?? '50');
+// How long to wait for Gemini before giving up - a hung request would
+// otherwise hold the user on the scanning screen until the platform's own
+// limit cuts the function off with no usable error.
+const GEMINI_TIMEOUT_MS = 60_000;
+
+// "Today" in Finland, not UTC: the daily cap rolls over at Finnish midnight
+// rather than two or three hours later. en-CA formats a date as YYYY-MM-DD.
+function todayIsoDate(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Helsinki',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
 
 const BASE_PROMPT = `Olet kuitintunnistusavustaja. Saat kuvan suomalaisesta kauppakuitista. Lue kuva tarkasti ja poimi siitä tiedot alla kuvatun skeeman mukaisesti.
 
@@ -208,7 +223,7 @@ Deno.serve(async (req) => {
   // Counted only once the request is known to be valid, so a malformed one
   // doesn't use up the user's scans. One atomic insert-or-bump (018).
   const { data: scansToday, error: usageError } = await userClient.rpc('increment_receipt_scan_usage', {
-    p_day: new Date().toISOString().slice(0, 10),
+    p_day: todayIsoDate(),
   });
   if (usageError) {
     console.error('parse-receipt: increment_receipt_scan_usage failed', usageError);
@@ -228,32 +243,41 @@ Deno.serve(async (req) => {
 
   // The key goes in a header, not the `?key=` query parameter: URLs end up
   // in proxy and platform request logs, headers don't.
-  const geminiResponse = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: prompt },
-              {
-                inline_data: {
-                  mime_type: body.mimeType ?? 'image/jpeg',
-                  data: body.imageBase64,
+  // A network failure or timeout still gets a JSON body with CORS headers -
+  // an uncaught throw would reach the web build as an opaque CORS error.
+  let geminiResponse: Response;
+  try {
+    geminiResponse = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                { text: prompt },
+                {
+                  inline_data: {
+                    mime_type: body.mimeType ?? 'image/jpeg',
+                    data: body.imageBase64,
+                  },
                 },
-              },
-            ],
+              ],
+            },
+          ],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseSchema: RESPONSE_SCHEMA,
           },
-        ],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema: RESPONSE_SCHEMA,
-        },
-      }),
-    }
-  );
+        }),
+        signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+      }
+    );
+  } catch (err) {
+    console.error('parse-receipt: Gemini request failed', err);
+    return jsonResponse({ error: 'Kuitin lukeminen epäonnistui. Yritä hetken päästä uudelleen.' }, 502);
+  }
 
   if (!geminiResponse.ok) {
     // Logged for the developer, not echoed to the client: Gemini's error
@@ -262,8 +286,13 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: 'Kuitin lukeminen epäonnistui. Yritä hetken päästä uudelleen.' }, 502);
   }
 
-  const geminiResult = await geminiResponse.json();
-  const text = geminiResult.candidates?.[0]?.content?.parts?.[0]?.text;
+  let text: string | undefined;
+  try {
+    const geminiResult = await geminiResponse.json();
+    text = geminiResult.candidates?.[0]?.content?.parts?.[0]?.text;
+  } catch (err) {
+    console.error('parse-receipt: Gemini response unreadable', err);
+  }
   if (!text) {
     return jsonResponse({ error: 'Gemini ei palauttanut vastausta.' }, 502);
   }

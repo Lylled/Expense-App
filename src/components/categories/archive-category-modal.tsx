@@ -4,6 +4,7 @@ import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/button';
 import { sheetStyles } from '@/components/categories/sheet.styles';
 import { DatePickerModal } from '@/components/date-picker-modal';
+import { StatusMessage } from '@/components/status-message';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
@@ -71,7 +72,7 @@ export function ArchiveCategoryModal({ category, onClose, onArchived }: ArchiveC
             />
           </View>
 
-          {message !== '' && <ThemedText type="small">{message}</ThemedText>}
+          <StatusMessage message={message} />
 
           <Pressable accessibilityRole="button" onPress={onClose} style={sheetStyles.closeButton}>
             <ThemedText type="smallBold">Peruuta</ThemedText>

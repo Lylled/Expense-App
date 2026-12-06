@@ -12,11 +12,13 @@ import {
 } from '@/components/home/home-cards';
 import { MonthStatusBlock } from '@/components/home/month-status';
 import { IconButton } from '@/components/icon-button';
+import { ThemedRefreshControl } from '@/components/themed-refresh-control';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Brand, FontFamily, PageGutter, PageMaxWidth, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useHomeData } from '@/hooks/use-home-data';
+import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useWideLayout } from '@/hooks/use-wide-layout';
 import { greetingFor } from '@/lib/home';
 import { finnishMonthName } from '@/lib/period';
@@ -40,6 +42,7 @@ export default function HomeScreen() {
   const wide = useWideLayout();
   const { session } = useAuth();
   const data = useHomeData();
+  const pullToRefresh = usePullToRefresh(data.refresh);
 
   const greeting = data.displayName
     ? `${greetingFor(new Date().getHours())}, ${data.displayName}`
@@ -109,7 +112,9 @@ export default function HomeScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <ScrollView contentContainerStyle={[styles.pageWidth, styles.narrowScroll]}>
+        <ScrollView
+          contentContainerStyle={[styles.pageWidth, styles.narrowScroll]}
+          refreshControl={<ThemedRefreshControl {...pullToRefresh} />}>
           <View style={styles.headerRow}>
             <ThemedText type="subtitle" style={styles.flex}>
               {greeting}

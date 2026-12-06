@@ -41,3 +41,27 @@ export function parentForPage(pathname: string): SiteLink {
   const section = SITE_SECTIONS.find((s) => s.key === siteSectionFor(pathname))!;
   return { label: section.label, href: section.href };
 }
+
+// Browser tab titles for the web build ("Menot – Menoluotsi"), so tabs,
+// history and screen readers can tell the pages apart.
+const PAGE_TITLES: Record<string, string> = {
+  '/login': 'Kirjaudu sisään',
+  '/register': 'Rekisteröidy',
+  '/forgot-password': 'Unohtunut salasana',
+  '/reset-password': 'Uusi salasana',
+  '/receipt-scan': 'Skannaa kuitti',
+  '/category-expenses': 'Luokan menot',
+  '/budgets': 'Budjetit',
+  '/feedback': 'Anna palautetta',
+  '/settings-profile': 'Profiili',
+  '/settings-theme': 'Teema',
+  '/settings-receipts': 'Kuittikuvat',
+  '/settings-security': 'Lukitus',
+  '/settings-about': 'Tietoja',
+  '/settings-security-info': 'Tietoturva',
+};
+
+export function pageTitleFor(pathname: string): string {
+  const name = PAGE_TITLES[pathname] ?? SITE_SECTIONS.find((s) => s.href === pathname)?.label;
+  return name ? `${name} – Menoluotsi` : 'Menoluotsi';
+}

@@ -1,4 +1,5 @@
 import { isExpenseVisibleForArchiving, type Category, type CategoryWithChildren } from '@/lib/categories';
+import { countDaysInRange, type Comparison } from '@/lib/period';
 
 export type SummaryExpense = {
   category_id: string;
@@ -116,4 +117,69 @@ export function expensesInScope<T extends SummaryExpense>(
 ): T[] {
   const ids = idsForScope(grouped, scopeCategoryId);
   return ids ? expenses.filter((expense) => ids.has(expense.category_id)) : expenses;
+}
+
+export type PeriodSummary<T> = {
+  scopedExpenses: T[];
+  /** Everything in the period (in scope). */
+  total: number;
+  /** Only the compared days - while the period is in progress, not its
+   * upcoming recurring expenses (already materialized ahead) either. */
+  comparableTotal: number;
+  previousTotal: number;
+  breakdown: BreakdownRow[];
+  topExpenses: T[];
+  /** Per day so far, for a period in progress - not spread over days that
+   * haven't happened yet. Null when there's nothing to compare. */
+  averagePerDay: number | null;
+  /** Change against the previous period, or null without one (or when it
+   * had no spending to compare against). */
+  comparisonPercentage: number | null;
+};
+
+/** Koosteet's numbers for one period and scope. `categories` is every
+ * category ever fetched, archived or not - needed to know which expenses
+ * an archived category still drops even for a period that's otherwise
+ * visible. */
+export function summarizePeriod<T extends ArchivableExpense>({
+  categories,
+  grouped,
+  expenses,
+  previousExpenses,
+  scopeCategoryId,
+  comparison,
+}: {
+  categories: Category[];
+  grouped: CategoryWithChildren[];
+  expenses: T[];
+  previousExpenses: ArchivableExpense[];
+  scopeCategoryId: string | null;
+  comparison: Comparison | null;
+}): PeriodSummary<T> {
+  const categoriesById = new Map(categories.map((category) => [category.id, category]));
+  const visibleExpenses = filterArchivedExpenses(expenses, categoriesById);
+  const visiblePreviousExpenses = filterArchivedExpenses(previousExpenses, categoriesById);
+  const scopedExpenses = expensesInScope(grouped, visibleExpenses, scopeCategoryId);
+  const total = scopedExpenses.reduce((sum, expense) => sum + expense.amount, 0);
+  const comparableTotal = comparison
+    ? scopedExpenses
+        .filter(
+          (expense) =>
+            expense.expense_date >= comparison.current.startIso && expense.expense_date <= comparison.current.endIso
+        )
+        .reduce((sum, expense) => sum + expense.amount, 0)
+    : total;
+  const previousTotal = totalForScope(grouped, visiblePreviousExpenses, scopeCategoryId);
+
+  return {
+    scopedExpenses,
+    total,
+    comparableTotal,
+    previousTotal,
+    breakdown: buildBreakdown(grouped, visibleExpenses, scopeCategoryId),
+    topExpenses: [...scopedExpenses].sort((a, b) => b.amount - a.amount).slice(0, 5),
+    averagePerDay: comparison ? comparableTotal / countDaysInRange(comparison.current) : null,
+    comparisonPercentage:
+      comparison && previousTotal > 0 ? ((comparableTotal - previousTotal) / previousTotal) * 100 : null,
+  };
 }

@@ -19,7 +19,7 @@ describe('budgetProgressTone', () => {
 describe('describeBudgetError', () => {
   it('explains a duplicate scope and period', () => {
     expect(describeBudgetError({ code: '23505', message: 'duplicate key value' })).toBe(
-      'Tälle luokalle ja jaksolle on jo budjetti - muokkaa sitä.'
+      'Tälle luokalle ja jaksolle on jo budjetti – muokkaa sitä.'
     );
   });
 

@@ -1,12 +1,8 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { categoryDropdownStyles as triggerStyles } from '@/components/category-dropdown.styles';
-import {
-  findSelectedName,
-  flattenCategories,
-  type CategoryDropdownProps,
-} from '@/components/category-dropdown.shared';
+import { findSelectedName, flattenCategories, type CategoryDropdownProps } from '@/components/category-dropdown.shared';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Icon } from '@/components/icon';
@@ -73,9 +69,7 @@ export function CategorySearchPicker({
         // further in - a budget (or a receipt line) can apply to the whole
         // parent category rather than forcing a specific subcategory.
         { kind: 'option', id: openParent.id, label: `Koko ${openParent.name}` },
-        ...openParent.children.map(
-          (child): Row => ({ kind: 'option', id: child.id, label: child.name })
-        ),
+        ...openParent.children.map((child): Row => ({ kind: 'option', id: child.id, label: child.name })),
       ];
     }
 
@@ -120,68 +114,73 @@ export function CategorySearchPicker({
       <Pressable
         accessibilityRole="button"
         onPress={() => setIsOpen(true)}
-        style={[
-          triggerStyles.trigger,
-          { backgroundColor: theme.inputBackground, borderColor: theme.border },
-        ]}>
+        style={[triggerStyles.trigger, { backgroundColor: theme.inputBackground, borderColor: theme.border }]}>
         <ThemedText type="small">{label}</ThemedText>
         <Icon name="chevronDown" color="textTertiary" />
       </Pressable>
 
       <Modal visible={isOpen} animationType="slide" transparent onRequestClose={handleClose}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Sulje"
-          style={styles.backdrop}
-          onPress={handleClose}/>
-        <ThemedView type="surface" style={styles.sheet}>
-          <ThemedText type="smallBold">Valitse luokka</ThemedText>
-          <TextInput
-            style={[TextFieldStyle, inputColors(theme)]}
-            placeholder="Etsi luokka…"
-            placeholderTextColor={theme.textTertiary}
-            value={query}
-            onChangeText={setQuery}
-            autoFocus
+        <KeyboardAvoidingView style={styles.keyboardAvoiding} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Sulje"
+            style={styles.backdrop}
+            onPress={handleClose}
           />
-          <FlatList
-            data={rows}
-            keyExtractor={(row) => (row.kind === 'back' ? 'back' : row.id)}
-            style={styles.list}
-            ListEmptyComponent={
-              <ThemedText type="small" themeColor="textSecondary">
-                Ei tuloksia.
-              </ThemedText>
-            }
-            renderItem={({ item: row }) => (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => handleRowPress(row)}
-                style={[styles.optionRow, { borderBottomColor: theme.border }]}>
-                {row.kind === 'back' ? (
-                  <View style={styles.backRow}>
-                    <Icon name="arrowBack" size={18} />
-                    <ThemedText type="small">Takaisin</ThemedText>
-                  </View>
-                ) : (
-                  <ThemedText type="small">{row.label}</ThemedText>
-                )}
-                {row.kind === 'parent' && row.hasChildren && (
-                  <Icon name="chevronRight" size={18} color="textSecondary" />
-                )}
-              </Pressable>
-            )}
-          />
-          <Pressable accessibilityRole="button" onPress={handleClose} style={styles.closeButton}>
-            <ThemedText type="smallBold">Sulje</ThemedText>
-          </Pressable>
-        </ThemedView>
+          <ThemedView type="surface" style={styles.sheet}>
+            <ThemedText type="smallBold">Valitse luokka</ThemedText>
+            <TextInput
+              accessibilityLabel="Etsi luokka"
+              style={[TextFieldStyle, inputColors(theme)]}
+              placeholder="Etsi luokka…"
+              placeholderTextColor={theme.textTertiary}
+              value={query}
+              onChangeText={setQuery}
+              autoFocus
+            />
+            <FlatList
+              data={rows}
+              keyExtractor={(row) => (row.kind === 'back' ? 'back' : row.id)}
+              style={styles.list}
+              keyboardShouldPersistTaps="handled"
+              ListEmptyComponent={
+                <ThemedText type="small" themeColor="textSecondary">
+                  Ei tuloksia.
+                </ThemedText>
+              }
+              renderItem={({ item: row }) => (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => handleRowPress(row)}
+                  style={[styles.optionRow, { borderBottomColor: theme.border }]}>
+                  {row.kind === 'back' ? (
+                    <View style={styles.backRow}>
+                      <Icon name="arrowBack" size={18} />
+                      <ThemedText type="small">Takaisin</ThemedText>
+                    </View>
+                  ) : (
+                    <ThemedText type="small">{row.label}</ThemedText>
+                  )}
+                  {row.kind === 'parent' && row.hasChildren && (
+                    <Icon name="chevronRight" size={18} color="textSecondary" />
+                  )}
+                </Pressable>
+              )}
+            />
+            <Pressable accessibilityRole="button" onPress={handleClose} style={styles.closeButton}>
+              <ThemedText type="smallBold">Sulje</ThemedText>
+            </Pressable>
+          </ThemedView>
+        </KeyboardAvoidingView>
       </Modal>
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  keyboardAvoiding: {
+    flex: 1,
+  },
   backdrop: {
     flex: 1,
     backgroundColor: BackdropColor,

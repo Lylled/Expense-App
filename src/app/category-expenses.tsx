@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -10,13 +10,17 @@ import { findSelectedName } from '@/components/category-dropdown.shared';
 import { CategorySearchPicker } from '@/components/category-search-picker';
 import { ExpenseListItem, ExpenseTableHeader } from '@/components/expense-list-item';
 import { expenseListStyles as sharedStyles } from '@/components/expense-list.styles';
+import { ListSkeleton } from '@/components/list-skeleton';
 import { PageBack } from '@/components/page-back';
+import { StatusMessage } from '@/components/status-message';
+import { ThemedRefreshControl } from '@/components/themed-refresh-control';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { IconButton } from '@/components/icon-button';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useDisplayNames, useOwnerNames } from '@/hooks/use-owner-names';
+import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useWideLayout } from '@/hooks/use-wide-layout';
 import { showActionSheet } from '@/lib/action-sheet-store';
 import { alert } from '@/lib/alert';
@@ -37,6 +41,18 @@ import {
 } from '@/lib/expenses';
 
 type SelectionMode = 'move' | 'delete' | null;
+
+type CategoryExpensesResult = { data: ExpenseWithCategory[]; error: string | null };
+
+// A parent category's expenses include its subcategories' expenses too.
+// Like the Menot list, a recurring expense's not-yet-happened occurrences
+// (materialized ahead of time so Koosteet can show them once that future
+// month comes into view) are left out here too.
+async function loadCategoryExpenses(categoryId: string): Promise<CategoryExpensesResult> {
+  const { data: childIds, error: childrenError } = await fetchSubcategoryIds(categoryId);
+  if (childrenError) return { data: [], error: childrenError };
+  return fetchPastExpensesInCategories([categoryId, ...childIds]);
+}
 
 function pluralizeKulua(count: number): string {
   return count === 1 ? 'valittu kulu' : 'valittua kulua';
@@ -67,39 +83,22 @@ export default function CategoryExpensesScreen() {
   const [selectionMode, setSelectionMode] = useState<SelectionMode>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-  const fetchExpenses = useCallback(async () => {
-    setIsLoading(true);
-    setErrorMessage('');
-
-    // A parent category's expenses include its subcategories' expenses too.
-    const { data: childIds, error: childrenError } = await fetchSubcategoryIds(categoryId);
-    if (childrenError) {
-      setErrorMessage(childrenError);
-      setIsLoading(false);
-      return;
-    }
-
-    const categoryIds = [categoryId, ...childIds];
-
-    // Like the Menot list, a recurring expense's not-yet-happened
-    // occurrences (materialized ahead of time so Koosteet can show them
-    // once that future month comes into view) are left out here too.
-    const { data, error } = await fetchPastExpensesInCategories(categoryIds);
-
-    if (error) {
-      setErrorMessage(error);
-      setIsLoading(false);
-      return;
-    }
-
-    setExpenses(data);
+  const applyExpenses = useCallback(({ data, error }: CategoryExpensesResult) => {
+    setErrorMessage(error ?? '');
+    if (!error) setExpenses(data);
     setIsLoading(false);
-  }, [categoryId]);
+  }, []);
+
+  // Refetches without the full-screen spinner when the list is already
+  // showing (after an edit, or pull-to-refresh).
+  const fetchExpenses = useCallback(async () => {
+    applyExpenses(await loadCategoryExpenses(categoryId));
+  }, [categoryId, applyExpenses]);
+  const pullToRefresh = usePullToRefresh(fetchExpenses);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchExpenses();
-  }, [fetchExpenses]);
+    loadCategoryExpenses(categoryId).then(applyExpenses);
+  }, [categoryId, applyExpenses]);
 
   useEffect(() => {
     fetchCategories().then(({ data }) => setMovableCategories(pickableCategories(data)));
@@ -283,19 +282,18 @@ export default function CategoryExpensesScreen() {
             />
           )}
 
-          {errorMessage !== '' && (
-            <ThemedText type="small" style={sharedStyles.centerText}>
-              {errorMessage}
-            </ThemedText>
-          )}
+          <StatusMessage message={errorMessage} style={sharedStyles.centerText} />
         </View>
 
         {isLoading ? (
-          <ActivityIndicator />
+          <View style={sharedStyles.listContent}>
+            <ListSkeleton />
+          </View>
         ) : (
           <FlatList
             data={visibleExpenses}
             keyExtractor={(item) => item.id}
+            refreshControl={<ThemedRefreshControl {...pullToRefresh} />}
             contentContainerStyle={sharedStyles.listContent}
             ListHeaderComponent={wide && visibleExpenses.length > 0 ? ExpenseTableHeader : null}
             ListEmptyComponent={

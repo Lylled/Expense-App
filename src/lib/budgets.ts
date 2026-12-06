@@ -48,7 +48,7 @@ export async function setBudget(
 /** Turns the unique-index violation (one budget per scope and period,
  * migration 005) into a message to act on. */
 export function describeBudgetError(error: { code?: string; message: string }): string {
-  if (error.code === '23505') return 'Tälle luokalle ja jaksolle on jo budjetti - muokkaa sitä.';
+  if (error.code === '23505') return 'Tälle luokalle ja jaksolle on jo budjetti – muokkaa sitä.';
   return error.message;
 }
 
@@ -67,7 +67,7 @@ export async function updateBudget(
     .eq('id', budgetId)
     .select('id');
   if (error) return describeBudgetError(error);
-  return data.length === 0 ? 'Budjettia ei löytynyt - se on ehkä poistettu.' : null;
+  return data.length === 0 ? 'Budjettia ei löytynyt – se on ehkä poistettu.' : null;
 }
 
 export async function removeBudget(

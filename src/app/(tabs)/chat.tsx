@@ -1,11 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
+  Text,
   TextInput,
   View,
 } from 'react-native';
@@ -14,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/button';
 import { ActionConfirmCard } from '@/components/chat/action-confirm-card';
 import { ChartView } from '@/components/chat/chart-view';
+import { StatusMessage } from '@/components/status-message';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import {
@@ -64,7 +67,7 @@ export default function ChatScreen() {
 
   const [messages, setMessages] = useState<DisplayMessage[]>([WELCOME_MESSAGE]);
   const params = useLocalSearchParams<{ q?: string }>();
-  const [inputText, setInputText] = useState('');
+  const [inputText, setInputText] = useState(params.q ?? '');
   const [isSending, setIsSending] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [categories, setCategories] = useState<Category[]>([]);
@@ -72,11 +75,15 @@ export default function ChatScreen() {
   // Arriving from Etusivu's "Kysy Karilta": the question waits in the input
   // for the user to send - each message is a paid model call, so nothing is
   // sent on their behalf. Cleared from the URL so it isn't put back later.
+  // Filled in during render when the param changes (React's pattern for
+  // state that follows a prop), cleared from the URL in the effect.
+  const [lastQuestionParam, setLastQuestionParam] = useState(params.q);
+  if (params.q !== lastQuestionParam) {
+    setLastQuestionParam(params.q);
+    if (params.q) setInputText(params.q);
+  }
   useEffect(() => {
-    if (!params.q) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setInputText(params.q);
-    router.setParams({ q: undefined });
+    if (params.q) router.setParams({ q: undefined });
   }, [params.q]);
 
   // Loaded once, purely to turn a categoryId back into a readable name
@@ -97,6 +104,10 @@ export default function ChatScreen() {
     if (!category || !session) return 'tuntematon luokka';
     return categoryDisplayName(category, session.user.id, ownerNames);
   }
+
+  const lastMessage = messages[messages.length - 1];
+  const latestReply =
+    messages.length > 1 && lastMessage.role === 'assistant' ? `Kari: ${lastMessage.content}` : '';
 
   function startNewConversation() {
     setMessages([WELCOME_MESSAGE]);
@@ -128,6 +139,10 @@ export default function ChatScreen() {
       setErrorMessage(error ?? 'Assistenttiin ei saatu yhteyttä.');
       return;
     }
+    // Screen readers aren't moved to the new bubble, so read the reply out.
+    // Native announces directly; react-native-web's announce is a no-op, so
+    // the web build has a hidden live region below instead.
+    if (Platform.OS !== 'web') AccessibilityInfo.announceForAccessibility(`Kari: ${data.reply}`);
     setMessages((current) => [
       ...current,
       {
@@ -189,6 +204,12 @@ export default function ChatScreen() {
             )}
           </View>
 
+          {Platform.OS === 'web' && (
+            <Text style={styles.visuallyHidden} accessibilityLiveRegion="polite">
+              {latestReply}
+            </Text>
+          )}
+
           <ScrollView
             ref={scrollRef}
             style={styles.messageList}
@@ -236,14 +257,11 @@ export default function ChatScreen() {
             )}
           </ScrollView>
 
-          {!!errorMessage && (
-            <ThemedText type="small" style={styles.error}>
-              {errorMessage}
-            </ThemedText>
-          )}
+          <StatusMessage message={errorMessage} style={styles.error} />
 
           <View style={styles.inputRow}>
             <TextInput
+              accessibilityLabel="Viesti Karille"
               style={[TextFieldStyle, inputColors(theme), styles.input]}
               value={inputText}
               onChangeText={setInputText}
@@ -267,6 +285,13 @@ export default function ChatScreen() {
 }
 
 const styles = StyleSheet.create({
+  visuallyHidden: {
+    position: 'absolute',
+    left: -10000,
+    width: 1,
+    height: 1,
+    overflow: 'hidden',
+  },
   container: { flex: 1 },
   titleRow: {
     flexDirection: 'row',

@@ -1,29 +1,21 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button } from '@/components/button';
-import { findSelectedName, flattenCategories } from '@/components/category-dropdown.shared';
-import { CategorySearchPicker } from '@/components/category-search-picker';
-import { Checkbox } from '@/components/checkbox';
+import { flattenCategories } from '@/components/category-dropdown.shared';
 import { PageBack } from '@/components/page-back';
+import { ReceiptPicker } from '@/components/receipt/receipt-picker';
+import { ReceiptReview } from '@/components/receipt/receipt-review';
+import { hasCategoryId, useReviewItems } from '@/components/receipt/use-review-items';
+import { StatusMessage } from '@/components/status-message';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { ReceiptItemCard } from '@/components/receipt-item-card';
-import { MaxContentWidth, Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useOwnerNames } from '@/hooks/use-owner-names';
 import { useAuth } from '@/hooks/use-auth';
 import { readPersistedChoice } from '@/hooks/use-persisted-choice';
-import { useTheme } from '@/hooks/use-theme';
 import { usePageColumn } from '@/hooks/use-page-column';
 import { useWideLayout } from '@/hooks/use-wide-layout';
 import {
@@ -33,39 +25,16 @@ import {
   pickableCategories,
   type Category,
 } from '@/lib/categories';
-import {
-  addExpenses,
-  formatAmountInput,
-  parseAmountInput,
-  parseFinnishDate,
-  todayAsFinnishDate,
-} from '@/lib/expenses';
+import { addExpenses, formatAmountInput, parseAmountInput, parseFinnishDate, todayAsFinnishDate } from '@/lib/expenses';
 import {
   deleteReceiptPhoto,
   RECEIPT_STORAGE_MODES,
   RECEIPT_STORAGE_STORAGE_KEY,
   saveReceiptPhoto,
 } from '@/lib/receipt-storage';
-import {
-  fetchRecentExpenseHistory,
-  pickReceiptImage,
-  recognizeReceipt,
-  type HistoryEntry,
-} from '@/lib/receipt-scan';
+import { fetchRecentExpenseHistory, pickReceiptImage, recognizeReceipt, type HistoryEntry } from '@/lib/receipt-scan';
 
 type Status = 'idle' | 'scanning' | 'recognizing' | 'reviewing' | 'saving' | 'error';
-
-type ReviewItem = {
-  key: string;
-  name: string;
-  priceText: string;
-  categoryId: string | null;
-  checked: boolean;
-};
-
-function hasCategoryId(item: ReviewItem): item is ReviewItem & { categoryId: string } {
-  return item.categoryId !== null;
-}
 
 export default function ReceiptScanScreen() {
   const pageColumn = usePageColumn({ includesGutter: true });
@@ -74,15 +43,14 @@ export default function ReceiptScanScreen() {
   const wide = useWideLayout();
   const centerText = wide ? undefined : styles.centerText;
   const { session } = useAuth();
-  const theme = useTheme();
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [storeName, setStoreName] = useState<string | null>(null);
   const [dateText, setDateText] = useState(todayAsFinnishDate());
-  const [items, setItems] = useState<ReviewItem[]>([]);
-  const [editingKeys, setEditingKeys] = useState<ReadonlySet<string>>(new Set());
+  const review = useReviewItems();
+  const { items } = review;
   const [status, setStatus] = useState<Status>('idle');
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -90,15 +58,13 @@ export default function ReceiptScanScreen() {
     // Recent purchases, newest first - sent along with the scan so the AI
     // can suggest "same product -> same category as last time", weighed
     // above guessing from category names alone.
-    Promise.all([fetchCategories(), fetchRecentExpenseHistory()]).then(
-      ([categoriesResult, historyResult]) => {
-        if (categoriesResult.error) setErrorMessage(categoriesResult.error);
-        else setCategories(categoriesResult.data);
+    Promise.all([fetchCategories(), fetchRecentExpenseHistory()]).then(([categoriesResult, historyResult]) => {
+      if (categoriesResult.error) setErrorMessage(categoriesResult.error);
+      else setCategories(categoriesResult.data);
 
-        if (historyResult.error) setErrorMessage(historyResult.error);
-        else setHistory(historyResult.data);
-      }
-    );
+      if (historyResult.error) setErrorMessage(historyResult.error);
+      else setHistory(historyResult.data);
+    });
   }, []);
 
   const ownerNames = useOwnerNames(categories, session?.user.id);
@@ -153,15 +119,13 @@ export default function ReceiptScanScreen() {
 
     setStoreName(data.storeName);
     setDateText(data.date ?? todayAsFinnishDate());
-    setItems(
+    review.reset(
       data.items.map((item, index) => ({
         key: String(index),
         name: item.name,
         priceText: item.price === null ? '' : formatAmountInput(item.price),
         categoryId:
-          item.suggestedCategoryId && validCategoryIds.has(item.suggestedCategoryId)
-            ? item.suggestedCategoryId
-            : null,
+          item.suggestedCategoryId && validCategoryIds.has(item.suggestedCategoryId) ? item.suggestedCategoryId : null,
         checked: true,
       }))
     );
@@ -172,59 +136,9 @@ export default function ReceiptScanScreen() {
     setPhotoUri(null);
     setStoreName(null);
     setDateText(todayAsFinnishDate());
-    setItems([]);
-    setEditingKeys(new Set());
+    review.reset();
     setErrorMessage('');
     setStatus('idle');
-  }
-
-  // Assigns one category to every currently checked row at once - the
-  // common case is that a whole receipt belongs to a single category.
-  // For a mixed receipt: check the rows for category A, assign it, then
-  // adjust which rows are checked to the rest and assign a different one.
-  // Re-running this on an already-categorized row (checked again on its
-  // own) simply overwrites it, which doubles as "fix a wrong category".
-  // "checked" only drives this bulk assignment, nothing else - whether a
-  // row ends up saved depends only on whether it has a category (below),
-  // so leaving some rows unchecked after an assignment round never drops
-  // them from the save.
-  function assignCategoryToChecked(categoryId: string) {
-    setItems((current) => current.map((item) => (item.checked ? { ...item, categoryId } : item)));
-  }
-
-  function removeItem(key: string) {
-    setItems((current) => current.filter((item) => item.key !== key));
-  }
-
-  function setItemName(key: string, name: string) {
-    setItems((current) => current.map((item) => (item.key === key ? { ...item, name } : item)));
-  }
-
-  function setItemPriceText(key: string, priceText: string) {
-    setItems((current) => current.map((item) => (item.key === key ? { ...item, priceText } : item)));
-  }
-
-  function toggleItemChecked(key: string) {
-    setItems((current) =>
-      current.map((item) => (item.key === key ? { ...item, checked: !item.checked } : item))
-    );
-  }
-
-  const allChecked = items.length > 0 && items.every((item) => item.checked);
-  const checkedCount = items.filter((item) => item.checked).length;
-
-  function toggleAllChecked() {
-    const nextChecked = !allChecked;
-    setItems((current) => current.map((item) => ({ ...item, checked: nextChecked })));
-  }
-
-  function toggleEditing(key: string) {
-    setEditingKeys((current) => {
-      const next = new Set(current);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
   }
 
   async function handleSave() {
@@ -248,7 +162,7 @@ export default function ReceiptScanScreen() {
 
     const amounts = items.map((item) => parseAmountInput(item.priceText));
     if (amounts.some((amount) => amount === null)) {
-      setErrorMessage('Jonkin rivin summa ei kelpaa - tarkista rivien summat.');
+      setErrorMessage('Jonkin rivin summa ei kelpaa – tarkista rivien summat.');
       return;
     }
 
@@ -261,8 +175,7 @@ export default function ReceiptScanScreen() {
     // user then abandoned. The setting is read from storage here rather than
     // from a hook's state, which could still hold its default.
     const storageMode = await readPersistedChoice(RECEIPT_STORAGE_STORAGE_KEY, RECEIPT_STORAGE_MODES, 'none');
-    const receiptPhotoUri =
-      storageMode === 'app' ? await saveReceiptPhoto('app', photoUri).catch(() => null) : null;
+    const receiptPhotoUri = storageMode === 'app' ? await saveReceiptPhoto('app', photoUri).catch(() => null) : null;
 
     const error = await addExpenses(
       items.map((item, index) => ({
@@ -288,133 +201,55 @@ export default function ReceiptScanScreen() {
     router.back();
   }
 
-
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={[styles.safeArea, wide && styles.alignStart, pageColumn]}>
         <PageBack title={Platform.OS === 'web' ? 'Lataa kuitin kuva' : 'Kuvaa kuitti'} />
 
         {!photoUri && (
-          <>
-            <ThemedText type="subtitle">
-              {Platform.OS === 'web' ? 'Lataa kuitin kuva' : 'Kuvaa kuitti'}
-            </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary" style={centerText}>
-              {Platform.OS === 'web'
-                ? 'Lataa kuva kuitista niin, että koko kuitti näkyy kuvassa. Tekoäly lukee kuvan sellaisenaan, joten kuvaa ei tarvitse rajata tai suoristaa erikseen.'
-                : 'Ota kuva kuitista tai valitse jo olemassa oleva kuva niin, että koko kuitti näkyy kuvassa. Tekoäly lukee kuvan sellaisenaan, joten kuvaa ei tarvitse rajata tai suoristaa erikseen.'}
-            </ThemedText>
-
-            <View style={[styles.pickButtonsRow, wide && styles.alignStart]}>
-              {Platform.OS !== 'web' && (
-                <Button
-                  label="Ota kuva"
-                  variant="secondary"
-                  size="compact"
-                  onPress={() => handlePickImage('camera')}
-                  disabled={status === 'scanning'}
-                />
-              )}
-              <Button
-                label={Platform.OS === 'web' ? 'Lataa kuva kuitista' : 'Valitse kuvista'}
-                variant="secondary"
-                size="compact"
-                onPress={() => handlePickImage('library')}
-                disabled={status === 'scanning'}
-              />
-            </View>
-
-            {status === 'scanning' && <ActivityIndicator />}
-            {status === 'error' && (
-              <ThemedText style={centerText}>Virhe: {errorMessage}</ThemedText>
-            )}
-          </>
+          <ReceiptPicker
+            wide={wide}
+            isPicking={status === 'scanning'}
+            errorMessage={status === 'error' ? errorMessage : null}
+            centerText={centerText}
+            onPick={handlePickImage}
+          />
         )}
 
         {photoUri && (
-          <ScrollView contentContainerStyle={styles.resultScroll}>
-            <Image source={{ uri: photoUri }} style={styles.preview} contentFit="contain" />
+          // The rows' name and price fields stay above the keyboard.
+          <KeyboardAvoidingView style={styles.keyboardAvoiding} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+            <ScrollView contentContainerStyle={styles.resultScroll} keyboardShouldPersistTaps="handled">
+              <Image source={{ uri: photoUri }} style={styles.preview} contentFit="contain" />
 
-            {status === 'recognizing' && (
-              <>
-                <ActivityIndicator />
-                <ThemedText type="small" themeColor="textSecondary" style={centerText}>
-                  Tekoäly lukee kuittia…
-                </ThemedText>
-              </>
-            )}
-            {status === 'error' && (
-              <ThemedText style={centerText}>Virhe: {errorMessage}</ThemedText>
-            )}
-
-            {(status === 'reviewing' || status === 'saving') && (
-              <>
-                {storeName !== null && storeName !== '' && (
-                  <ThemedText type="smallBold">{storeName}</ThemedText>
-                )}
-
-                <TextInput
-                  style={[TextFieldStyle, inputColors(theme)]}
-                  placeholder="pp.kk.vvvv"
-                  placeholderTextColor={theme.textTertiary}
-                  value={dateText}
-                  onChangeText={setDateText}
-                />
-
-                {items.length === 0 ? (
+              {status === 'recognizing' && (
+                <>
+                  <ActivityIndicator />
                   <ThemedText type="small" themeColor="textSecondary" style={centerText}>
-                    Tuotteita ei tunnistettu kuitilta.
+                    Tekoäly lukee kuittia…
                   </ThemedText>
-                ) : (
-                  <>
-                    <Checkbox
-                      checked={allChecked}
-                      onToggle={toggleAllChecked}
-                      accessibilityLabel="Valitse kaikki"
-                      label="Valitse kaikki"
-                    />
+                </>
+              )}
+              {status === 'error' && (
+                <StatusMessage type="default" message={`Virhe: ${errorMessage}`} style={centerText} />
+              )}
 
-                    <CategorySearchPicker
-                      categories={displayGrouped}
-                      selectedCategoryId={null}
-                      onSelect={assignCategoryToChecked}
-                      triggerLabel={`Aseta luokka valituille (${checkedCount}/${items.length})`}
-                    />
-
-                    {items.map((item) => {
-                      const categoryName = item.categoryId
-                        ? (findSelectedName(displayGrouped, item.categoryId) ?? 'Luokka poistettu')
-                        : 'Ei luokkaa';
-                      return (
-                        <ReceiptItemCard
-                          key={item.key}
-                          name={item.name}
-                          priceText={item.priceText}
-                          categoryName={categoryName}
-                          checked={item.checked}
-                          isEditing={editingKeys.has(item.key)}
-                          onToggleChecked={() => toggleItemChecked(item.key)}
-                          onToggleEditing={() => toggleEditing(item.key)}
-                          onChangeName={(name) => setItemName(item.key, name)}
-                          onChangePriceText={(priceText) => setItemPriceText(item.key, priceText)}
-                          onRemove={() => removeItem(item.key)}
-                        />
-                      );
-                    })}
-                  </>
-                )}
-
-                {errorMessage !== '' && (
-                  <ThemedText type="small" style={centerText}>
-                    {errorMessage}
-                  </ThemedText>
-                )}
-
-                <Button label="Tallenna menot" onPress={handleSave} loading={status === 'saving'} />
-                <Button label="Valitse toinen kuva" variant="secondary" onPress={handleReset} />
-              </>
-            )}
-          </ScrollView>
+              {(status === 'reviewing' || status === 'saving') && (
+                <ReceiptReview
+                  storeName={storeName}
+                  dateText={dateText}
+                  onChangeDate={setDateText}
+                  review={review}
+                  categories={displayGrouped}
+                  errorMessage={errorMessage}
+                  isSaving={status === 'saving'}
+                  centerText={centerText}
+                  onSave={handleSave}
+                  onReset={handleReset}
+                />
+              )}
+            </ScrollView>
+          </KeyboardAvoidingView>
         )}
       </SafeAreaView>
     </ThemedView>
@@ -442,11 +277,9 @@ const styles = StyleSheet.create({
   centerText: {
     textAlign: 'center',
   },
-  pickButtonsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: Spacing.three,
+  keyboardAvoiding: {
+    flex: 1,
+    alignSelf: 'stretch',
   },
   resultScroll: {
     gap: Spacing.three,

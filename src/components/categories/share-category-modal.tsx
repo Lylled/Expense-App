@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { sheetStyles } from '@/components/categories/sheet.styles';
+import { StatusMessage } from '@/components/status-message';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
@@ -49,17 +50,20 @@ export function ShareCategoryModal({
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
 
-  const loadInvites = useCallback(async () => {
-    if (!category) return;
-    const { data, error } = await fetchInvitesForCategory(category.id);
+  function applyInvites({ data, error }: Awaited<ReturnType<typeof fetchInvitesForCategory>>) {
     if (error) setMessage(error);
     else setInvites(data);
-  }, [category]);
+  }
+
+  async function loadInvites() {
+    if (!category) return;
+    applyInvites(await fetchInvitesForCategory(category.id));
+  }
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadInvites();
-  }, [loadInvites]);
+    if (!category) return;
+    fetchInvitesForCategory(category.id).then(applyInvites);
+  }, [category]);
 
   async function sendInvite() {
     if (!category) return;
@@ -124,6 +128,7 @@ export function ShareCategoryModal({
             data={invites}
             keyExtractor={(invite) => invite.id}
             style={styles.list}
+            keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
               <ThemedText type="small" themeColor="textSecondary">
                 Ei vielä jaettu kenellekään.
@@ -146,6 +151,7 @@ export function ShareCategoryModal({
 
           <View style={sheetStyles.addRow}>
             <TextInput
+              accessibilityLabel="Sähköposti"
               style={[TextFieldStyle, inputColors(theme), sheetStyles.input]}
               placeholder="Sähköposti"
               placeholderTextColor={theme.textTertiary}
@@ -158,7 +164,7 @@ export function ShareCategoryModal({
             <Button label="Kutsu" size="compact" onPress={sendInvite} />
           </View>
 
-          {message !== '' && <ThemedText type="small">{message}</ThemedText>}
+          <StatusMessage message={message} />
 
           <Pressable accessibilityRole="button" onPress={onClose} style={sheetStyles.closeButton}>
             <ThemedText type="smallBold">Sulje</ThemedText>

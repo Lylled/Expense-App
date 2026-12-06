@@ -4,6 +4,7 @@ import {
   expensesInScope,
   filterArchivedExpenses,
   parentScopeId,
+  summarizePeriod,
   totalForScope,
   type ArchivableExpense,
   type SummaryExpense,
@@ -170,5 +171,71 @@ describe('filterArchivedExpenses', () => {
     const result = filterArchivedExpenses(archivableExpenses, categoriesById);
     expect(result.map((e) => e.category_id)).toContain('from-date-before');
     expect(result.map((e) => e.category_id)).not.toContain('from-date-after');
+  });
+});
+
+describe('summarizePeriod', () => {
+  const dated: ArchivableExpense[] = [
+    { category_id: 'ruoka', amount: 40, expense_date: '2026-12-02' },
+    { category_id: 'ruoka', amount: 25, expense_date: '2026-12-05' },
+    // An upcoming recurring occurrence, already materialized.
+    { category_id: 'sisustus', amount: 100, expense_date: '2026-12-20' },
+    { category_id: 'harrastukset', amount: 15, expense_date: '2026-12-03' },
+  ];
+  const previous: ArchivableExpense[] = [
+    { category_id: 'ruoka', amount: 50, expense_date: '2026-11-02' },
+    { category_id: 'harrastukset', amount: 30, expense_date: '2026-11-04' },
+  ];
+  const inProgress = {
+    current: { startIso: '2026-12-01', endIso: '2026-12-06' },
+    previous: { startIso: '2026-11-01', endIso: '2026-11-06' },
+    partial: true,
+  };
+  const categories = [koti, ...koti.children, vapaaAika, ...vapaaAika.children];
+
+  it('compares only the days so far of a period in progress', () => {
+    const summary = summarizePeriod({
+      categories,
+      grouped,
+      expenses: dated,
+      previousExpenses: previous,
+      scopeCategoryId: null,
+      comparison: inProgress,
+    });
+    expect(summary.total).toBe(180);
+    expect(summary.comparableTotal).toBe(80);
+    expect(summary.previousTotal).toBe(80);
+    expect(summary.comparisonPercentage).toBe(0);
+    expect(summary.averagePerDay).toBeCloseTo(80 / 6);
+    expect(summary.topExpenses.map((expense) => expense.amount)).toEqual([100, 40, 25, 15]);
+  });
+
+  it('narrows everything to the chosen category', () => {
+    const summary = summarizePeriod({
+      categories,
+      grouped,
+      expenses: dated,
+      previousExpenses: previous,
+      scopeCategoryId: 'koti',
+      comparison: inProgress,
+    });
+    expect(summary.total).toBe(165);
+    expect(summary.comparableTotal).toBe(65);
+    expect(summary.previousTotal).toBe(50);
+    expect(summary.comparisonPercentage).toBeCloseTo(30);
+  });
+
+  it('has no comparison or daily average without a comparison period', () => {
+    const summary = summarizePeriod({
+      categories,
+      grouped,
+      expenses: dated,
+      previousExpenses: [],
+      scopeCategoryId: null,
+      comparison: null,
+    });
+    expect(summary.comparableTotal).toBe(summary.total);
+    expect(summary.averagePerDay).toBeNull();
+    expect(summary.comparisonPercentage).toBeNull();
   });
 });

@@ -9,6 +9,7 @@ import { AuthPasswordField } from '@/components/auth/auth-password-field';
 import { AuthScreen } from '@/components/auth/auth-screen';
 import { AuthTextField } from '@/components/auth/auth-text-field';
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button';
+import { StatusMessage } from '@/components/status-message';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
@@ -134,11 +135,7 @@ export default function RegisterScreen() {
         />
       </AuthForm>
 
-      {errorMessage !== '' && (
-        <ThemedText type="small" style={styles.centerText}>
-          {errorMessage}
-        </ThemedText>
-      )}
+      <StatusMessage message={errorMessage} style={styles.centerText} />
 
       <Button
         label="Rekisteröidy"

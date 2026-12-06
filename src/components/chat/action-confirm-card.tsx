@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { StatusMessage } from '@/components/status-message';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Icon } from '@/components/icon';
@@ -58,7 +59,7 @@ export function ActionConfirmCard({ description, onConfirm }: ActionConfirmCardP
   return (
     <ThemedView type="surface" style={styles.card}>
       <ThemedText type="small">{description}</ThemedText>
-      {!!errorMessage && <ThemedText type="small">{errorMessage}</ThemedText>}
+      <StatusMessage message={errorMessage} />
       <View style={styles.buttonRow}>
         <Button
           label="Vahvista"

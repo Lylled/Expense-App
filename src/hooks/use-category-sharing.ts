@@ -1,3 +1,4 @@
+import type { Session } from '@supabase/supabase-js';
 import { useCallback, useEffect, useState } from 'react';
 
 import { useAuth } from '@/hooks/use-auth';
@@ -22,6 +23,30 @@ export type CategorySharing = {
   reload: () => Promise<void>;
 };
 
+async function loadSharing(session: Session): Promise<Omit<CategorySharing, 'reload'>> {
+  const [{ data: accepted }, { data: pending }] = await Promise.all([
+    fetchMyAcceptedInvites(),
+    fetchMyPendingInvites(),
+  ]);
+  const forMe = invitesAddressedTo(pending, session.user.email);
+  const memberIds = accepted
+    .filter((invite) => invite.inviter_id === session.user.id)
+    .map((invite) => invite.invited_user_id)
+    .filter((id): id is string => id !== null);
+
+  const [memberNames, inviterNames] = await Promise.all([
+    fetchDisplayNames(memberIds),
+    fetchDisplayNames(forMe.map((invite) => invite.inviter_id)),
+  ]);
+
+  return {
+    sharedCategoryIds: new Set(accepted.map((invite) => invite.category_id)),
+    pendingInvitesForMe: forMe,
+    inviterNames,
+    sharedWith: sharedWithByCategory(accepted, session.user.id, memberNames),
+  };
+}
+
 /** Luokat's view of category sharing, from the caller's invites (sent and
  * received). Loads on mount; call reload() after anything changes them. */
 export function useCategorySharing(): CategorySharing {
@@ -35,33 +60,13 @@ export function useCategorySharing(): CategorySharing {
 
   const reload = useCallback(async () => {
     if (!session) return;
-    const [{ data: accepted }, { data: pending }] = await Promise.all([
-      fetchMyAcceptedInvites(),
-      fetchMyPendingInvites(),
-    ]);
-    const forMe = invitesAddressedTo(pending, session.user.email);
-    const memberIds = accepted
-      .filter((invite) => invite.inviter_id === session.user.id)
-      .map((invite) => invite.invited_user_id)
-      .filter((id): id is string => id !== null);
-
-    const [memberNames, inviterNames] = await Promise.all([
-      fetchDisplayNames(memberIds),
-      fetchDisplayNames(forMe.map((invite) => invite.inviter_id)),
-    ]);
-
-    setState({
-      sharedCategoryIds: new Set(accepted.map((invite) => invite.category_id)),
-      pendingInvitesForMe: forMe,
-      inviterNames,
-      sharedWith: sharedWithByCategory(accepted, session.user.id, memberNames),
-    });
+    setState(await loadSharing(session));
   }, [session]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    reload();
-  }, [reload]);
+    if (!session) return;
+    loadSharing(session).then(setState);
+  }, [session]);
 
   return { ...state, reload };
 }

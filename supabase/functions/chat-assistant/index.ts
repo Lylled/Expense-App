@@ -48,6 +48,9 @@ const MAX_TOOL_ITERATIONS = 8;
 // The largest value the numeric(10, 2) amount columns can hold - a proposal
 // above it could never be saved.
 const MAX_AMOUNT = 99_999_999.99;
+// The most expense rows one get_expenses call returns - bounds the tokens a
+// single tool call can pull in.
+const MAX_EXPENSE_ROWS = 500;
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -67,14 +70,24 @@ function jsonResponse(body: unknown, status: number) {
 // simple enough not to need one).
 // ---------------------------------------------------------------------------
 
-function toIsoDate(date: Date): string {
-  return date.toISOString().slice(0, 10);
+// "Today" in Finland, not UTC: toISOString() would still say yesterday
+// between midnight and 02:00/03:00 Finnish time, so "tänään" and the daily
+// message cap would roll over hours late.
+const APP_TIME_ZONE = 'Europe/Helsinki';
+
+function todayIsoDate(): string {
+  // en-CA formats a date as YYYY-MM-DD.
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: APP_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
 }
 
-function monthsAgoIsoDate(months: number): string {
-  const date = new Date();
-  date.setMonth(date.getMonth() - months);
-  return toIsoDate(date);
+function monthsAgoIsoDate(todayIso: string, months: number): string {
+  const [year, month, day] = todayIso.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1 - months, day)).toISOString().slice(0, 10);
 }
 
 const ISO_DATE = z
@@ -109,7 +122,7 @@ function validateRequestBody(body: RequestBody): string | null {
     return 'messages-kenttä puuttuu tai on tyhjä.';
   }
   if (body.messages.length > MAX_MESSAGES) {
-    return 'Keskustelu on liian pitkä - aloita uusi keskustelu.';
+    return 'Keskustelu on liian pitkä – aloita uusi keskustelu.';
   }
   if (!body.messages.every(isChatMessage)) {
     return 'messages-kenttä on virheellinen.';
@@ -130,11 +143,13 @@ function validateRequestBody(body: RequestBody): string | null {
 const STATIC_SYSTEM_PROMPT = `Olet Kari, Menoluotsi-sovelluksen tekoälyavustaja. Menoluotsi on suomenkielinen kulutuksenseurantasovellus. Jos käyttäjä kysyy nimeäsi, vastaa "Kari". Vastaa aina suomeksi, lyhyesti ja ystävällisesti.
 
 SOVELLUKSEN OMINAISUUDET (käytä näitä selittäessäsi käyttäjälle miten sovellusta käytetään):
-- "Menot"-välilehti: menojen lisäys (summa, luokka, kuvaus, päivämäärä) ja menojen listaus. Meno voidaan lisätä myös skannaamalla kuitti kameralla - sovellus lukee kuitin tiedot automaattisesti.
+- Sovelluksessa on viisi välilehteä: Etusivu, Menot, Luokat, Koosteet ja Assistentti (sinä). Verkkoversiossa samat osiot ovat sivun yläpalkissa.
+- "Etusivu"-välilehti: kuukauden tilanne (kulutus, vertailu edelliseen kuukauteen ja kotitalouden budjetti), tulossa olevat toistuvat menot, viimeisimmät menot ja pikakysymys sinulle.
+- "Menot"-välilehti: menojen lisäys (summa, luokka, kuvaus, päivämäärä, halutessa toistuvana viikoittain, kuukausittain tai vuosittain) ja menojen listaus. Meno voidaan lisätä myös skannaamalla kuitti kameralla - sovellus lukee kuitin tiedot automaattisesti.
 - "Luokat"-välilehti: omien luokkien ja alaluokkien hallinta. Luokan voi jakaa toiselle käyttäjälle (esim. puolisolle) sähköpostiosoitteella - jaettuun luokkaan molemmat voivat lisätä menoja. Luokan voi arkistoida, jos sitä ei enää käytetä; arkistoitu luokka ei enää näy valittavissa uusille menoille, mutta vanha historia säilyy.
-- "Koosteet"-välilehti: yhteenveto kuluista eri ajanjaksoilta (kuukausi, vuosi, koko aika) luokittain, ja vertailu asetettuihin budjetteihin.
-- Budjetit: käyttäjä voi asettaa kuukausi- tai koko ajan budjetin koko talouden tasolla tai yksittäiselle luokalle.
-- "Asetukset"-välilehti: profiilin muokkaus, salasanan vaihto/palautus, Google-kirjautuminen, Tietoja-sivu, Tietoturva-sivu ja palautteen antaminen.
+- "Koosteet"-välilehti: yhteenveto kuluista eri ajanjaksoilta (viikko, kuukausi, vuosi, oma aikaväli, koko aika) luokittain, ja vertailu asetettuihin budjetteihin.
+- Budjetit: avataan Koosteista tai Etusivun budjettikortista. Käyttäjä voi asettaa kuukausi- tai koko ajan budjetin koko talouden tasolla tai yksittäiselle luokalle.
+- Asetukset (ei välilehti): puhelimessa Etusivun oikean yläkulman rataskuvakkeesta, verkkoversiossa yläpalkista. Valikossa ovat Profiili (nimi ja tilin poisto), Teema, Kuittikuvat, Lukitus (salasanan vaihto sekä puhelimessa PIN- tai biometrinen lukitus), Anna palautetta ja Tietoja (josta avautuu myös Tietoturva-sivu) sekä Kirjaudu ulos.
 
 KÄYTTÖTARKOITUKSESI:
 1. Vastaa kysymyksiin siitä, miten sovellusta käytetään (yllä olevan perusteella).
@@ -187,7 +202,7 @@ Deno.serve(async (req) => {
   if (userError || !userData.user) {
     return jsonResponse({ error: 'Kirjautumista ei voitu vahvistaa.' }, 401);
   }
-  const today = toIsoDate(new Date());
+  const today = todayIsoDate();
 
   // --- Rate limiting ------------------------------------------------------
   // One atomic "insert or bump" call (migration 016) - a select-then-upsert
@@ -243,29 +258,35 @@ Deno.serve(async (req) => {
     run: async (input) => {
       // Clamped regardless of what's requested: bounds how much data (and
       // therefore how many tokens) one tool call can pull in.
-      const earliestAllowed = monthsAgoIsoDate(24);
+      const earliestAllowed = monthsAgoIsoDate(today, 24);
       const startDate = input.startDate && input.startDate > earliestAllowed ? input.startDate : earliestAllowed;
       const endDate = input.endDate ?? today;
 
+      // One row over the cap tells whether the result was cut short.
       let query = userClient
         .from('expenses')
         .select('amount, description, expense_date, category_id')
         .gte('expense_date', startDate)
         .lte('expense_date', endDate)
         .order('expense_date', { ascending: false })
-        .limit(500);
+        .limit(MAX_EXPENSE_ROWS + 1);
       if (input.categoryId) query = query.eq('category_id', input.categoryId);
 
       const { data, error } = await query;
       if (error) return JSON.stringify({ error: error.message });
-      return JSON.stringify(
-        data.map((row) => ({
+      const truncated = data.length > MAX_EXPENSE_ROWS;
+      return JSON.stringify({
+        expenses: data.slice(0, MAX_EXPENSE_ROWS).map((row) => ({
           amount: row.amount,
           description: row.description,
           date: row.expense_date,
           categoryId: row.category_id,
-        }))
-      );
+        })),
+        truncated,
+        ...(truncated && {
+          note: `Tuloksia oli enemmän kuin ${MAX_EXPENSE_ROWS}, joten vain uusimmat ${MAX_EXPENSE_ROWS} palautettiin. Älä laske näistä summia koko jaksolle: hae lyhyempi aikaväli tai yksi luokka kerrallaan ja laske tulokset yhteen.`,
+        }),
+      });
     },
   });
 

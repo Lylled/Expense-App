@@ -20,6 +20,14 @@ type GateMode = 'checking' | 'locked' | 'unlocked' | 'onboarding';
 // code) shouldn't force a fresh PIN/biometric prompt every time.
 const GRACE_PERIOD_MS = 60_000;
 
+// Re-reads the setting fresh each time (rather than caching it in state)
+// so a change made in Asetukset takes effect on the very next lock check,
+// not just after an app restart.
+async function readLockState(): Promise<Exclude<GateMode, 'checking'>> {
+  if (await isAppLockEnabled()) return 'locked';
+  return (await hasSeenAppLockOnboarding()) ? 'unlocked' : 'onboarding';
+}
+
 // Gates the authenticated app behind a PIN/biometric check - a native-only
 // feature (expo-local-authentication/expo-secure-store have no web
 // implementation), so this is a pass-through on web and while signed out.
@@ -28,7 +36,13 @@ export function AppLockGate({ children }: PropsWithChildren) {
   const shouldGate = !!session && Platform.OS !== 'web';
 
   const [mode, setMode] = useState<GateMode>('checking');
-  const [displayName, setDisplayName] = useState<string | null>(null);
+  // Tagged with the user it was fetched for, so a previous account's name
+  // is never shown after switching accounts.
+  const [profileName, setProfileName] = useState<{ userId: string; name: string | null } | null>(
+    null
+  );
+  const displayName =
+    profileName && profileName.userId === session?.user.id ? profileName.name : null;
   const appState = useRef(AppState.currentState);
   const backgroundedAt = useRef<number | null>(null);
 
@@ -36,12 +50,11 @@ export function AppLockGate({ children }: PropsWithChildren) {
   // fetched once per session rather than kept in sync, since it can't
   // change while the app is locked anyway.
   useEffect(() => {
-    if (!session) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setDisplayName(null);
-      return;
-    }
-    fetchMyProfile(session.user.id).then(({ data }) => setDisplayName(data?.display_name ?? null));
+    if (!session) return;
+    const userId = session.user.id;
+    fetchMyProfile(userId).then(({ data }) =>
+      setProfileName({ userId, name: data?.display_name ?? null })
+    );
   }, [session]);
 
   const tryBiometricUnlock = useCallback(async () => {
@@ -51,31 +64,15 @@ export function AppLockGate({ children }: PropsWithChildren) {
     }
   }, []);
 
-  // Re-reads the setting fresh each time (rather than caching it in state)
-  // so a change made in Asetukset takes effect on the very next lock check,
-  // not just after an app restart.
-  const resolveLockState = useCallback(async () => {
-    const enabled = await isAppLockEnabled();
-    if (enabled) {
-      setMode('locked');
-      tryBiometricUnlock();
-      return;
-    }
-
-    const seenOnboarding = await hasSeenAppLockOnboarding();
-    setMode(seenOnboarding ? 'unlocked' : 'onboarding');
-  }, [tryBiometricUnlock]);
-
+  // Signed out or on web there's nothing to check: the gate is open (see
+  // effectiveMode below) without waiting for anything.
   useEffect(() => {
-    if (!shouldGate) {
-      // Synchronous (no await needed) - signed out or on web, so there's
-      // nothing to check; just mark the gate as resolved-and-unlocked.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setMode('unlocked');
-      return;
-    }
-    resolveLockState();
-  }, [shouldGate, resolveLockState]);
+    if (!shouldGate) return;
+    readLockState().then((next) => {
+      setMode(next);
+      if (next === 'locked') tryBiometricUnlock();
+    });
+  }, [shouldGate, tryBiometricUnlock]);
 
   useEffect(() => {
     if (!shouldGate) return;
@@ -109,9 +106,10 @@ export function AppLockGate({ children }: PropsWithChildren) {
     return () => subscription.remove();
   }, [shouldGate, tryBiometricUnlock]);
 
-  if (mode === 'checking') return null;
-  if (mode === 'unlocked') return <>{children}</>;
-  if (mode === 'onboarding') return <AppLockOnboarding onDone={() => setMode('unlocked')} />;
+  const effectiveMode: GateMode = shouldGate ? mode : 'unlocked';
+  if (effectiveMode === 'checking') return null;
+  if (effectiveMode === 'unlocked') return <>{children}</>;
+  if (effectiveMode === 'onboarding') return <AppLockOnboarding onDone={() => setMode('unlocked')} />;
 
   return (
     <AppLockScreen
@@ -122,7 +120,11 @@ export function AppLockGate({ children }: PropsWithChildren) {
         return result;
       }}
       onRetryBiometrics={tryBiometricUnlock}
-      onSwitchAccount={signOut}
+      onSwitchAccount={() => {
+        // The next account's lock state is checked afresh on sign-in.
+        setMode('checking');
+        signOut();
+      }}
     />
   );
 }

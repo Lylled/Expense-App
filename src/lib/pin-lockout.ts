@@ -36,5 +36,5 @@ export function describeWeakPin(pin: string): string | null {
   const steps = digits.slice(1).map((digit, i) => digit - digits[i]);
   const isRepeated = steps.every((step) => step === 0);
   const isRun = steps.every((step) => step === 1) || steps.every((step) => step === -1);
-  return isRepeated || isRun ? 'PIN-koodi on liian helppo arvata - vältä toistuvia ja peräkkäisiä numeroita.' : null;
+  return isRepeated || isRun ? 'PIN-koodi on liian helppo arvata – vältä toistuvia ja peräkkäisiä numeroita.' : null;
 }

@@ -52,6 +52,7 @@ export function PinSetupForm({ onSave, onCancel, saveLabel = 'Tallenna' }: PinSe
   return (
     <>
       <TextInput
+        accessibilityLabel="Uusi PIN, 4–6 numeroa"
         style={[TextFieldStyle, inputColors(theme)]}
         placeholder="Uusi PIN (4-6 numeroa)"
         placeholderTextColor={theme.textTertiary}
@@ -62,6 +63,7 @@ export function PinSetupForm({ onSave, onCancel, saveLabel = 'Tallenna' }: PinSe
         editable={!isSaving}
       />
       <TextInput
+        accessibilityLabel="Vahvista PIN"
         style={[TextFieldStyle, inputColors(theme)]}
         placeholder="Vahvista PIN"
         placeholderTextColor={theme.textTertiary}

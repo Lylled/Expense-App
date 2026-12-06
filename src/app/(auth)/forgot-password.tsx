@@ -6,6 +6,7 @@ import { Button } from '@/components/button';
 import { AuthForm } from '@/components/auth/auth-form';
 import { AuthScreen } from '@/components/auth/auth-screen';
 import { AuthTextField } from '@/components/auth/auth-text-field';
+import { StatusMessage } from '@/components/status-message';
 import { ThemedText } from '@/components/themed-text';
 import { useAuth } from '@/hooks/use-auth';
 import { translateAuthError } from '@/lib/auth-errors';
@@ -64,11 +65,7 @@ export default function ForgotPasswordScreen() {
         />
       </AuthForm>
 
-      {errorMessage !== '' && (
-        <ThemedText type="small" style={styles.centerText}>
-          {errorMessage}
-        </ThemedText>
-      )}
+      <StatusMessage message={errorMessage} style={styles.centerText} />
 
       <Button
         label="Lähetä palautuslinkki"

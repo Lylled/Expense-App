@@ -52,7 +52,7 @@ describe('describeWeakPin', () => {
   it.each(['0000', '1111', '999999', '1234', '123456', '4321', '987654', '0123'])(
     'rejects an easily guessed PIN: %s',
     (pin) => {
-      expect(describeWeakPin(pin)).toBe('PIN-koodi on liian helppo arvata - vältä toistuvia ja peräkkäisiä numeroita.');
+      expect(describeWeakPin(pin)).toBe('PIN-koodi on liian helppo arvata – vältä toistuvia ja peräkkäisiä numeroita.');
     }
   );
 

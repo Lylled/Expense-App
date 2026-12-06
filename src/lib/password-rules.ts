@@ -24,7 +24,7 @@ export async function checkNewPassword(password: string, confirmation: string): 
 
   const breach = await checkPasswordBreached(password);
   if (breach.status === 'checked' && breach.breached) {
-    return `Tämä salasana on esiintynyt tietovuodoissa (${breach.count} kertaa) - valitse toinen salasana.`;
+    return `Tämä salasana on esiintynyt tietovuodoissa (${breach.count} kertaa) – valitse toinen salasana.`;
   }
   return null;
 }

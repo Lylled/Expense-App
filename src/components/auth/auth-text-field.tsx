@@ -8,6 +8,9 @@ export function AuthTextField(props: TextInputProps) {
   return (
     <TextInput
       placeholderTextColor={theme.textTertiary}
+      // A placeholder disappears once the field has text, and screen
+      // readers don't reliably read it as the field's name.
+      accessibilityLabel={props.placeholder}
       {...props}
       style={[TextFieldStyle, inputColors(theme), props.style]}
     />

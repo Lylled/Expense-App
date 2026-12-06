@@ -193,16 +193,16 @@ describe('describeUnchangedExpenses', () => {
 
   it('explains that nothing changed because the rows were someone else\'s', () => {
     expect(describeUnchangedExpenses('delete', 2, 0)).toBe(
-      'Menoja ei poistettu - voit poistaa vain itse lisäämiäsi menoja.'
+      'Menoja ei poistettu – voit poistaa vain itse lisäämiäsi menoja.'
     );
     expect(describeUnchangedExpenses('update', 1, 0)).toBe(
-      'Menoa ei muutettu - voit muokata vain itse lisäämiäsi menoja.'
+      'Menoa ei muutettu – voit muokata vain itse lisäämiäsi menoja.'
     );
   });
 
   it('says how many changed when only some did', () => {
     expect(describeUnchangedExpenses('move', 5, 3)).toBe(
-      '3/5 menoa siirrettiin - muiden lisäämiä menoja voi siirtää vain niiden lisääjä.'
+      '3/5 menoa siirrettiin – muiden lisäämiä menoja voi siirtää vain niiden lisääjä.'
     );
   });
 });

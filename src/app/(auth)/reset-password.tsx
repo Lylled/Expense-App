@@ -6,6 +6,7 @@ import { Button } from '@/components/button';
 import { AuthForm } from '@/components/auth/auth-form';
 import { AuthPasswordField } from '@/components/auth/auth-password-field';
 import { AuthScreen } from '@/components/auth/auth-screen';
+import { StatusMessage } from '@/components/status-message';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
@@ -23,20 +24,16 @@ export default function ResetPasswordScreen() {
   // one-time code a second time would otherwise just fail.
   const hasExchanged = useRef(false);
 
-  const [status, setStatus] = useState<Status>('checking');
+  const [exchangeStatus, setStatus] = useState<Status>('checking');
+  // A link without a code can't be valid - nothing to exchange.
+  const status: Status = code ? exchangeStatus : 'invalid';
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
-    if (!code || hasExchanged.current) {
-      if (!code) {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setStatus('invalid');
-      }
-      return;
-    }
+    if (!code || hasExchanged.current) return;
     hasExchanged.current = true;
     exchangeRecoveryCode(code).then(({ error }) => {
       setStatus(error ? 'invalid' : 'ready');
@@ -120,11 +117,7 @@ export default function ResetPasswordScreen() {
         />
       </AuthForm>
 
-      {errorMessage !== '' && (
-        <ThemedText type="small" style={styles.centerText}>
-          {errorMessage}
-        </ThemedText>
-      )}
+      <StatusMessage message={errorMessage} style={styles.centerText} />
 
       <Button
         label="Tallenna uusi salasana"

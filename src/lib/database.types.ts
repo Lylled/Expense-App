@@ -206,6 +206,7 @@ export type Database = {
           end_date: string | null;
           last_generated_date: string;
           created_at: string;
+          anchor_date: string | null;
         };
         Insert: {
           id?: string;
@@ -218,6 +219,7 @@ export type Database = {
           end_date?: string | null;
           last_generated_date: string;
           created_at?: string;
+          anchor_date?: string | null;
         };
         Update: {
           id?: string;
@@ -230,6 +232,7 @@ export type Database = {
           end_date?: string | null;
           last_generated_date?: string;
           created_at?: string;
+          anchor_date?: string | null;
         };
         Relationships: [
           {
@@ -245,8 +248,19 @@ export type Database = {
     Views: {
       [_ in never]: never;
     };
+    // Only the functions the app itself calls over the API (020).
     Functions: {
-      [_ in never]: never;
+      split_recurring_series: {
+        Args: {
+          p_series_id: string;
+          p_edited_expense_id: string;
+          p_category_id: string;
+          p_amount: number;
+          p_description: string | null;
+          p_start_date: string;
+        };
+        Returns: string;
+      };
     };
   };
 };

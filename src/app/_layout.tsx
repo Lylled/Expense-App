@@ -8,6 +8,7 @@ import { ActionSheetHost } from '@/components/action-sheet-host';
 import { AlertHost } from '@/components/alert-host';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { AppLockGate } from '@/components/app-lock-gate';
+import { DocumentTitle } from '@/components/document-title';
 import { SiteHeader } from '@/components/site-header';
 import { Colors, FontFamily } from '@/constants/theme';
 import { AuthProvider, useAuth } from '@/hooks/use-auth';
@@ -30,29 +31,33 @@ function RootNavigator() {
   return (
     <View style={styles.root}>
       {signedIn && <SiteHeader />}
-      <Stack screenOptions={{ headerShown: false }}>
-        {/* isPasswordRecovery overrides both guards - exchanging a recovery
+      <DocumentTitle />
+      {/* The page content landmark on web (<main>); no effect on native. */}
+      <View style={styles.root} role="main">
+        <Stack screenOptions={{ headerShown: false }}>
+          {/* isPasswordRecovery overrides both guards - exchanging a recovery
             link's code creates a real session, but the user still needs to
             see the reset-password screen (in the auth stack) before landing
             in the app, not skip straight past it into the tabs. */}
-        <Stack.Protected guard={!signedIn}>
-          <Stack.Screen name="(auth)" />
-        </Stack.Protected>
-        <Stack.Protected guard={signedIn}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="receipt-scan" options={pageOverTabs} />
-          <Stack.Screen name="category-expenses" options={pageOverTabs} />
-          <Stack.Screen name="settings" options={pageOverTabs} />
-          <Stack.Screen name="settings-profile" options={pageOverTabs} />
-          <Stack.Screen name="settings-theme" options={pageOverTabs} />
-          <Stack.Screen name="settings-receipts" options={pageOverTabs} />
-          <Stack.Screen name="settings-security" options={pageOverTabs} />
-          <Stack.Screen name="settings-about" options={pageOverTabs} />
-          <Stack.Screen name="settings-security-info" options={pageOverTabs} />
-          <Stack.Screen name="feedback" options={pageOverTabs} />
-          <Stack.Screen name="budgets" options={pageOverTabs} />
-        </Stack.Protected>
-      </Stack>
+          <Stack.Protected guard={!signedIn}>
+            <Stack.Screen name="(auth)" />
+          </Stack.Protected>
+          <Stack.Protected guard={signedIn}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="receipt-scan" options={pageOverTabs} />
+            <Stack.Screen name="category-expenses" options={pageOverTabs} />
+            <Stack.Screen name="settings" options={pageOverTabs} />
+            <Stack.Screen name="settings-profile" options={pageOverTabs} />
+            <Stack.Screen name="settings-theme" options={pageOverTabs} />
+            <Stack.Screen name="settings-receipts" options={pageOverTabs} />
+            <Stack.Screen name="settings-security" options={pageOverTabs} />
+            <Stack.Screen name="settings-about" options={pageOverTabs} />
+            <Stack.Screen name="settings-security-info" options={pageOverTabs} />
+            <Stack.Screen name="feedback" options={pageOverTabs} />
+            <Stack.Screen name="budgets" options={pageOverTabs} />
+          </Stack.Protected>
+        </Stack>
+      </View>
     </View>
   );
 }

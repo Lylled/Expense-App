@@ -1,30 +1,19 @@
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { StatusMessage } from '@/components/status-message';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
-import { BudgetCard } from '@/components/summary/budget-card';
-import { CategoryBreakdown } from '@/components/summary/category-breakdown';
-import { TopExpenses } from '@/components/summary/top-expenses';
 import { PeriodControls } from '@/components/summary/period-controls';
-import { TotalCard } from '@/components/summary/total-card';
-import {
-  PageGutter,
-  PageMaxWidth,
-  Spacing,
-  } from '@/constants/theme';
+import { SummaryResults } from '@/components/summary/summary-results';
+import { PageGutter, PageMaxWidth, Spacing } from '@/constants/theme';
 import { useOwnerNames } from '@/hooks/use-owner-names';
 import { useWideLayout } from '@/hooks/use-wide-layout';
 import { useAuth } from '@/hooks/use-auth';
-import {
-  budgetPeriodKindFor,
-  fetchBudgets,
-  findBudget,
-  type Budget } from '@/lib/budgets';
+import { budgetPeriodKindFor, fetchBudgets, findBudget, type Budget } from '@/lib/budgets';
 import {
   decorateWithOwnerNames,
   fetchCategories,
@@ -43,7 +32,6 @@ import {
 } from '@/lib/expenses';
 import { saveTextFile } from '@/lib/export-file';
 import {
-  countDaysInRange,
   elapsedPercentage,
   getPeriodRange,
   getComparison,
@@ -51,13 +39,7 @@ import {
   type DateRange,
   type PeriodKind,
 } from '@/lib/period';
-import {
-  buildBreakdown,
-  expensesInScope,
-  filterArchivedExpenses,
-  parentScopeId,
-  totalForScope,
-} from '@/lib/summary';
+import { parentScopeId, summarizePeriod } from '@/lib/summary';
 
 // Sentinel used only to mark "a range exists" for allTime, whose queries skip
 // date filtering entirely rather than reading these bounds.
@@ -169,41 +151,12 @@ export default function SummaryScreen() {
     }, [fetchCategoriesList, fetchBudgetsList])
   );
 
-  const { total, comparableTotal, previousTotal, breakdown, topExpenses, scopedExpenses } = useMemo(() => {
-    // Keyed off the raw (undecorated, unfiltered) categories - every one
-    // ever fetched, archived or not, is needed here to know which expenses
-    // an archived category should still drop even for a period that's
-    // otherwise visible.
-    const categoriesById = new Map(categories.map((category) => [category.id, category]));
-    const visibleExpenses = filterArchivedExpenses(expenses, categoriesById);
-    const visiblePreviousExpenses = filterArchivedExpenses(previousExpenses, categoriesById);
-    const scopedExpenses = expensesInScope(grouped, visibleExpenses, scopeCategoryId);
-    const total = scopedExpenses.reduce((sum, expense) => sum + expense.amount, 0);
-    // Only the days that are compared: while the period is in progress, not
-    // its upcoming recurring expenses (already materialized ahead) either.
-    const comparableTotal = comparison
-      ? scopedExpenses
-          .filter(
-            (expense) =>
-              expense.expense_date >= comparison.current.startIso &&
-              expense.expense_date <= comparison.current.endIso
-          )
-          .reduce((sum, expense) => sum + expense.amount, 0)
-      : total;
-    return {
-      scopedExpenses,
-      total,
-      comparableTotal,
-      previousTotal: totalForScope(grouped, visiblePreviousExpenses, scopeCategoryId),
-      breakdown: buildBreakdown(grouped, visibleExpenses, scopeCategoryId),
-      topExpenses: [...scopedExpenses].sort((a, b) => b.amount - a.amount).slice(0, 5),
-    };
-  }, [grouped, categories, expenses, previousExpenses, scopeCategoryId, comparison]);
-  // Per day so far, for a period in progress - not spread over days that
-  // haven't happened yet.
-  const averagePerDay = comparison ? comparableTotal / countDaysInRange(comparison.current) : null;
-  const comparisonPercentage =
-    comparison && previousTotal > 0 ? ((comparableTotal - previousTotal) / previousTotal) * 100 : null;
+  const summary = useMemo(
+    () =>
+      summarizePeriod({ categories, grouped, expenses, previousExpenses, scopeCategoryId, comparison }),
+    [grouped, categories, expenses, previousExpenses, scopeCategoryId, comparison]
+  );
+  const { scopedExpenses } = summary;
   const scopeName = scopeCategoryId
     ? (displayCategories.find((category) => category.id === scopeCategoryId)?.name ?? 'Luokka poistettu')
     : 'Kaikki';
@@ -281,67 +234,22 @@ export default function SummaryScreen() {
             </ThemedText>
           )}
 
-          {errorMessage !== '' && (
-            <ThemedText type="small" style={styles.centerText}>
-              {errorMessage}
-            </ThemedText>
-          )}
+          <StatusMessage message={errorMessage} style={styles.centerText} />
 
           {range && !isLoading && (
-            <View style={wide ? styles.columns : styles.stack}>
-              <View style={[styles.stack, wide && styles.column]}>
-                {scopeCategoryId && (
-                  <Pressable
-                    onPress={() => setScopeCategoryId(backScopeId)}
-                    accessibilityRole="link"
-                    style={styles.backLink}>
-                    <Icon name="arrowBack" size={18} color="primary" />
-                    <ThemedText type="linkPrimary">{backLabel}</ThemedText>
-                  </Pressable>
-                )}
-
-                <TotalCard
-                  scopeName={scopeName}
-                  total={total}
-                  soFarTotal={comparison?.partial ? comparableTotal : null}
-                  comparisonPercentage={comparisonPercentage}
-                  comparisonIsPartial={!!comparison?.partial}
-                  averagePerDay={averagePerDay}
-                />
-
-                {budgetPeriodKind && (
-                  <BudgetCard
-                    scopeName={scopeName}
-                    budget={budget}
-                    spent={total}
-                    elapsedPercentage={budgetElapsedPercentage}
-                    onPress={() =>
-                      router.push({
-                        pathname: '/budgets',
-                        params: { categoryId: scopeCategoryId ?? '', periodKind: budgetPeriodKind },
-                      })
-                    }
-                  />
-                )}
-
-                {total === 0 && (
-                  <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>
-                    Ei menoja tällä ajalla.
-                  </ThemedText>
-                )}
-              </View>
-              <View style={[styles.stack, wide && styles.column]}>
-                <CategoryBreakdown
-                  rows={breakdown}
-                  scopeCategoryId={scopeCategoryId}
-                  onDrillInto={setScopeCategoryId}
-                />
-                <TopExpenses
-                  expenses={topExpenses}
-                  onOpen={(expense) => router.push({ pathname: '/expenses', params: { editId: expense.id } })}
-                />
-              </View>
-            </View>
+            <SummaryResults
+              wide={wide}
+              summary={summary}
+              comparison={comparison}
+              scopeCategoryId={scopeCategoryId}
+              scopeName={scopeName}
+              backLabel={backLabel}
+              onBack={() => setScopeCategoryId(backScopeId)}
+              onDrillInto={setScopeCategoryId}
+              budgetPeriodKind={budgetPeriodKind}
+              budget={budget}
+              budgetElapsedPercentage={budgetElapsedPercentage}
+            />
           )}
 
           {range && isLoading && <ActivityIndicator />}
@@ -352,20 +260,6 @@ export default function SummaryScreen() {
 }
 
 const styles = StyleSheet.create({
-  // Wide web layout: totals and budget on the left, the category breakdown
-  // and biggest expenses on the right.
-  columns: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Spacing.four,
-  },
-  column: {
-    flex: 1,
-    minWidth: 0,
-  },
-  stack: {
-    gap: Spacing.three,
-  },
   container: {
     flex: 1,
   },
@@ -399,11 +293,5 @@ const styles = StyleSheet.create({
   },
   centerText: {
     textAlign: 'center',
-  },
-  backLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one,
-    alignSelf: 'flex-start',
   },
 });
