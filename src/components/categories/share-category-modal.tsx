@@ -128,6 +128,7 @@ export function ShareCategoryModal({
             data={invites}
             keyExtractor={(invite) => invite.id}
             style={styles.list}
+            keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
               <ThemedText type="small" themeColor="textSecondary">
                 Ei vielä jaettu kenellekään.

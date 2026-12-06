@@ -1,5 +1,14 @@
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { Button } from '@/components/button';
 import { CategorySearchPicker } from '@/components/category-search-picker';
@@ -21,11 +30,7 @@ import {
   todayAsFinnishDate,
   type ExpenseWithCategory,
 } from '@/lib/expenses';
-import {
-  RECURRING_FREQUENCIES,
-  RECURRING_FREQUENCY_LABELS,
-  type RecurringFrequency,
-} from '@/lib/recurring-expenses';
+import { RECURRING_FREQUENCIES, RECURRING_FREQUENCY_LABELS, type RecurringFrequency } from '@/lib/recurring-expenses';
 
 export type ExpenseFormValues = {
   category_id: string;
@@ -94,7 +99,12 @@ export function ExpenseFormModal({
       return;
     }
     onSubmit(
-      { category_id: categoryId, amount: amountValue, description: description.trim() || null, expense_date: isoDate },
+      {
+        category_id: categoryId,
+        amount: amountValue,
+        description: description.trim() || null,
+        expense_date: isoDate,
+      },
       !expense && isRecurring ? frequency : null
     );
   }
@@ -104,72 +114,85 @@ export function ExpenseFormModal({
   return (
     <>
       <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Sulje" style={styles.backdrop} onPress={onClose} />
-        <View style={styles.wrap}>
-          <ThemedView type="surface" style={styles.form}>
-            <ThemedText type="smallBold" style={styles.centerText} accessibilityRole="header">
-              {expense ? 'Muokkaa menoa' : 'Uusi meno'}
-            </ThemedText>
-
-            <TextInput
-              style={[TextFieldStyle, inputColors(theme)]}
-              placeholder="Summa (€)"
-              placeholderTextColor={theme.textTertiary}
-              accessibilityLabel="Summa euroina"
-              keyboardType="decimal-pad"
-              value={amount}
-              onChangeText={setAmount}
-              onSubmitEditing={handleSubmit}
-            />
-            <TextInput
-              style={[TextFieldStyle, inputColors(theme)]}
-              placeholder="Kuvaus (valinnainen)"
-              placeholderTextColor={theme.textTertiary}
-              accessibilityLabel="Kuvaus"
-              value={description}
-              onChangeText={setDescription}
-              onSubmitEditing={handleSubmit}
-            />
-
+        <View style={styles.backdrop} />
+        {/* The form moves up with the keyboard and scrolls when it doesn't
+            fit above it; a tap on the dimmed area around it still closes. */}
+        <KeyboardAvoidingView style={styles.keyboardAvoiding} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <ScrollView contentContainerStyle={styles.wrap} keyboardShouldPersistTaps="handled">
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Päivämäärä: ${dateText}`}
-              onPress={() => setIsDatePickerOpen(true)}>
-              <View style={[TextFieldStyle, inputColors(theme), styles.dateField]}>
-                <ThemedText>{dateText}</ThemedText>
-              </View>
-            </Pressable>
+              accessibilityLabel="Sulje"
+              style={StyleSheet.absoluteFill}
+              onPress={onClose}
+            />
+            <ThemedView type="surface" style={styles.form}>
+              <ThemedText type="smallBold" style={styles.centerText} accessibilityRole="header">
+                {expense ? 'Muokkaa menoa' : 'Uusi meno'}
+              </ThemedText>
 
-            <CategorySearchPicker categories={grouped} selectedCategoryId={categoryId} onSelect={setCategoryId} />
+              <TextInput
+                style={[TextFieldStyle, inputColors(theme)]}
+                placeholder="Summa (€)"
+                placeholderTextColor={theme.textTertiary}
+                accessibilityLabel="Summa euroina"
+                keyboardType="decimal-pad"
+                value={amount}
+                onChangeText={setAmount}
+                onSubmitEditing={handleSubmit}
+              />
+              <TextInput
+                style={[TextFieldStyle, inputColors(theme)]}
+                placeholder="Kuvaus (valinnainen)"
+                placeholderTextColor={theme.textTertiary}
+                accessibilityLabel="Kuvaus"
+                value={description}
+                onChangeText={setDescription}
+                onSubmitEditing={handleSubmit}
+              />
 
-            {!expense && (
-              <>
-                <Checkbox
-                  checked={isRecurring}
-                  onToggle={() => setIsRecurring((current) => !current)}
-                  accessibilityLabel="Toistuva meno"
-                  label="Toistuva meno"
-                />
-                {isRecurring && (
-                  <ChipSelect
-                    options={RECURRING_FREQUENCIES.map((value) => ({ value, label: RECURRING_FREQUENCY_LABELS[value] }))}
-                    selectedValue={frequency}
-                    onSelect={setFrequency}
-                  />
-                )}
-              </>
-            )}
-
-            <StatusMessage message={message} style={styles.centerText} />
-
-            <View style={styles.actions}>
-              <Button label={expense ? 'Tallenna muutokset' : 'Lisää meno'} size="compact" onPress={handleSubmit} />
-              <Pressable accessibilityRole="button" onPress={onClose}>
-                <ThemedText type="small">Peruuta</ThemedText>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Päivämäärä: ${dateText}`}
+                onPress={() => setIsDatePickerOpen(true)}>
+                <View style={[TextFieldStyle, inputColors(theme), styles.dateField]}>
+                  <ThemedText>{dateText}</ThemedText>
+                </View>
               </Pressable>
-            </View>
-          </ThemedView>
-        </View>
+
+              <CategorySearchPicker categories={grouped} selectedCategoryId={categoryId} onSelect={setCategoryId} />
+
+              {!expense && (
+                <>
+                  <Checkbox
+                    checked={isRecurring}
+                    onToggle={() => setIsRecurring((current) => !current)}
+                    accessibilityLabel="Toistuva meno"
+                    label="Toistuva meno"
+                  />
+                  {isRecurring && (
+                    <ChipSelect
+                      options={RECURRING_FREQUENCIES.map((value) => ({
+                        value,
+                        label: RECURRING_FREQUENCY_LABELS[value],
+                      }))}
+                      selectedValue={frequency}
+                      onSelect={setFrequency}
+                    />
+                  )}
+                </>
+              )}
+
+              <StatusMessage message={message} style={styles.centerText} />
+
+              <View style={styles.actions}>
+                <Button label={expense ? 'Tallenna muutokset' : 'Lisää meno'} size="compact" onPress={handleSubmit} />
+                <Pressable accessibilityRole="button" onPress={onClose}>
+                  <ThemedText type="small">Peruuta</ThemedText>
+                </Pressable>
+              </View>
+            </ThemedView>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </Modal>
 
       <DatePickerModal
@@ -184,12 +207,14 @@ export function ExpenseFormModal({
 
 const styles = StyleSheet.create({
   backdrop: BackdropStyle,
-  wrap: {
+  keyboardAvoiding: {
     flex: 1,
+  },
+  wrap: {
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: Spacing.four,
-    pointerEvents: 'box-none',
   },
   form: {
     borderRadius: Spacing.three,

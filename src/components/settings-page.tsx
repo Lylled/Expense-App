@@ -1,5 +1,5 @@
 import type { PropsWithChildren } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PageBack } from '@/components/page-back';
@@ -24,11 +24,15 @@ export function SettingsPage({ title, showBack = true, children }: SettingsPageP
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={[styles.scroll, pageColumn]}>
-          {showBack && <PageBack title={title} />}
-          <ThemedText type="title">{title}</ThemedText>
-          {children}
-        </ScrollView>
+        {/* Fields near the bottom (e.g. account deletion's confirmation)
+            stay above the keyboard. */}
+        <KeyboardAvoidingView style={styles.keyboardAvoiding} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <ScrollView contentContainerStyle={[styles.scroll, pageColumn]} keyboardShouldPersistTaps="handled">
+            {showBack && <PageBack title={title} />}
+            <ThemedText type="title">{title}</ThemedText>
+            {children}
+          </ScrollView>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </ThemedView>
   );
@@ -43,6 +47,9 @@ export const settingsStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  keyboardAvoiding: {
+    flex: 1,
+  },
   container: {
     flex: 1,
   },
