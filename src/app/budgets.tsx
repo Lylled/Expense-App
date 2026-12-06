@@ -6,6 +6,7 @@ import { Button } from '@/components/button';
 import { flattenCategories } from '@/components/category-dropdown.shared';
 import { CategorySearchPicker } from '@/components/category-search-picker';
 import { ChipSelect } from '@/components/chip-select';
+import { StatusMessage } from '@/components/status-message';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { IconButton } from '@/components/icon-button';
@@ -262,6 +263,7 @@ export default function BudgetsScreen() {
         />
 
         <TextInput
+          accessibilityLabel="Budjetin summa euroina"
           style={[TextFieldStyle, inputColors(theme)]}
           placeholder="Summa (€)"
           placeholderTextColor={theme.textTertiary}
@@ -271,7 +273,7 @@ export default function BudgetsScreen() {
           onSubmitEditing={() => !isSaving && handleSubmit()}
         />
 
-        {formMessage !== '' && <ThemedText type="small">{formMessage}</ThemedText>}
+        <StatusMessage message={formMessage} />
 
         <View style={styles.formActions}>
           <Button
@@ -288,11 +290,7 @@ export default function BudgetsScreen() {
         </View>
       </ThemedView>
 
-      {errorMessage !== '' && (
-        <ThemedText type="small" style={styles.centerText}>
-          {errorMessage}
-        </ThemedText>
-      )}
+      <StatusMessage message={errorMessage} style={styles.centerText} />
 
       <View style={settingsStyles.section}>
         <ThemedText type="smallBold">Olemassa olevat budjetit</ThemedText>

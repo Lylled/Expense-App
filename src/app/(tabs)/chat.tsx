@@ -1,11 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
+  Text,
   TextInput,
   View,
 } from 'react-native';
@@ -14,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/button';
 import { ActionConfirmCard } from '@/components/chat/action-confirm-card';
 import { ChartView } from '@/components/chat/chart-view';
+import { StatusMessage } from '@/components/status-message';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import {
@@ -98,6 +101,10 @@ export default function ChatScreen() {
     return categoryDisplayName(category, session.user.id, ownerNames);
   }
 
+  const lastMessage = messages[messages.length - 1];
+  const latestReply =
+    messages.length > 1 && lastMessage.role === 'assistant' ? `Kari: ${lastMessage.content}` : '';
+
   function startNewConversation() {
     setMessages([WELCOME_MESSAGE]);
     setErrorMessage('');
@@ -128,6 +135,10 @@ export default function ChatScreen() {
       setErrorMessage(error ?? 'Assistenttiin ei saatu yhteyttä.');
       return;
     }
+    // Screen readers aren't moved to the new bubble, so read the reply out.
+    // Native announces directly; react-native-web's announce is a no-op, so
+    // the web build has a hidden live region below instead.
+    if (Platform.OS !== 'web') AccessibilityInfo.announceForAccessibility(`Kari: ${data.reply}`);
     setMessages((current) => [
       ...current,
       {
@@ -189,6 +200,12 @@ export default function ChatScreen() {
             )}
           </View>
 
+          {Platform.OS === 'web' && (
+            <Text style={styles.visuallyHidden} accessibilityLiveRegion="polite">
+              {latestReply}
+            </Text>
+          )}
+
           <ScrollView
             ref={scrollRef}
             style={styles.messageList}
@@ -236,14 +253,11 @@ export default function ChatScreen() {
             )}
           </ScrollView>
 
-          {!!errorMessage && (
-            <ThemedText type="small" style={styles.error}>
-              {errorMessage}
-            </ThemedText>
-          )}
+          <StatusMessage message={errorMessage} style={styles.error} />
 
           <View style={styles.inputRow}>
             <TextInput
+              accessibilityLabel="Viesti Karille"
               style={[TextFieldStyle, inputColors(theme), styles.input]}
               value={inputText}
               onChangeText={setInputText}
@@ -267,6 +281,13 @@ export default function ChatScreen() {
 }
 
 const styles = StyleSheet.create({
+  visuallyHidden: {
+    position: 'absolute',
+    left: -10000,
+    width: 1,
+    height: 1,
+    overflow: 'hidden',
+  },
   container: { flex: 1 },
   titleRow: {
     flexDirection: 'row',

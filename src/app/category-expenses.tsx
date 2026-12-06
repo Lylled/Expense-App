@@ -11,6 +11,7 @@ import { CategorySearchPicker } from '@/components/category-search-picker';
 import { ExpenseListItem, ExpenseTableHeader } from '@/components/expense-list-item';
 import { expenseListStyles as sharedStyles } from '@/components/expense-list.styles';
 import { PageBack } from '@/components/page-back';
+import { StatusMessage } from '@/components/status-message';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { IconButton } from '@/components/icon-button';
@@ -283,11 +284,7 @@ export default function CategoryExpensesScreen() {
             />
           )}
 
-          {errorMessage !== '' && (
-            <ThemedText type="small" style={sharedStyles.centerText}>
-              {errorMessage}
-            </ThemedText>
-          )}
+          <StatusMessage message={errorMessage} style={sharedStyles.centerText} />
         </View>
 
         {isLoading ? (

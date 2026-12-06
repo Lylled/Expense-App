@@ -39,6 +39,7 @@ export function InlineCategoryForm({
   return (
     <View style={sheetStyles.addRow}>
       <TextInput
+        accessibilityLabel={placeholder}
         style={[TextFieldStyle, inputColors(theme), sheetStyles.input]}
         placeholder={placeholder}
         placeholderTextColor={theme.textTertiary}

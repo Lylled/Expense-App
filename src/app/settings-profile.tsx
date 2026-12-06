@@ -97,6 +97,7 @@ export default function SettingsProfileScreen() {
           Näkyy muille, jos jaat luokkia jonkun kanssa.
         </ThemedText>
         <TextInput
+          accessibilityLabel="Nimi"
           style={[TextFieldStyle, inputColors(theme)]}
           placeholder="Nimi"
           placeholderTextColor={theme.textTertiary}
@@ -120,6 +121,7 @@ export default function SettingsProfileScreen() {
           Poistaa tilisi ja kaikki menosi ja kategoriasi pysyvästi.
         </ThemedText>
         <TextInput
+          accessibilityLabel={hasPassword ? 'Salasana' : `Kirjoita ${DELETE_CONFIRMATION_WORD} vahvistukseksi`}
           style={[TextFieldStyle, inputColors(theme)]}
           placeholder={
             hasPassword ? 'Vahvista salasanallasi' : `Kirjoita ${DELETE_CONFIRMATION_WORD} vahvistukseksi`

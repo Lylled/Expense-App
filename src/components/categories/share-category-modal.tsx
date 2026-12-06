@@ -3,6 +3,7 @@ import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet,
 
 import { Button } from '@/components/button';
 import { sheetStyles } from '@/components/categories/sheet.styles';
+import { StatusMessage } from '@/components/status-message';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
@@ -146,6 +147,7 @@ export function ShareCategoryModal({
 
           <View style={sheetStyles.addRow}>
             <TextInput
+              accessibilityLabel="Sähköposti"
               style={[TextFieldStyle, inputColors(theme), sheetStyles.input]}
               placeholder="Sähköposti"
               placeholderTextColor={theme.textTertiary}
@@ -158,7 +160,7 @@ export function ShareCategoryModal({
             <Button label="Kutsu" size="compact" onPress={sendInvite} />
           </View>
 
-          {message !== '' && <ThemedText type="small">{message}</ThemedText>}
+          <StatusMessage message={message} />
 
           <Pressable accessibilityRole="button" onPress={onClose} style={sheetStyles.closeButton}>
             <ThemedText type="smallBold">Sulje</ThemedText>

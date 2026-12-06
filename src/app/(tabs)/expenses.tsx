@@ -7,6 +7,7 @@ import { Button } from '@/components/button';
 import { RowActionMenu } from '@/components/row-action-menu';
 import { ExpenseListItem, ExpenseTableHeader } from '@/components/expense-list-item';
 import { expenseListStyles as sharedStyles } from '@/components/expense-list.styles';
+import { StatusMessage } from '@/components/status-message';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { ExpenseFormModal, type ExpenseFormValues } from '@/components/expense-form-modal';
@@ -319,11 +320,7 @@ export default function ExpensesScreen() {
             </View>
           </View>
 
-          {errorMessage !== '' && (
-            <ThemedText type="small" style={sharedStyles.centerText} accessibilityLiveRegion="polite">
-              {errorMessage}
-            </ThemedText>
-          )}
+          <StatusMessage message={errorMessage} style={sharedStyles.centerText} />
         </View>
 
         {isLoading ? (

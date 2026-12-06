@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { StatusMessage } from '@/components/status-message';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
@@ -79,6 +80,7 @@ export function AppLockScreen({
         )}
 
         <TextInput
+          accessibilityLabel="PIN-koodi"
           style={[TextFieldStyle, inputColors(theme), styles.pinInput]}
           placeholder="PIN-koodi"
           placeholderTextColor={theme.textTertiary}
@@ -90,11 +92,7 @@ export function AppLockScreen({
           editable={!isChecking}
         />
 
-        {errorMessage !== '' && (
-          <ThemedText type="small" style={styles.centerText}>
-            {errorMessage}
-          </ThemedText>
-        )}
+        <StatusMessage message={errorMessage} style={styles.centerText} />
 
         <Button label="Avaa" onPress={handleSubmitPin} disabled={!pin} loading={isChecking} />
 

@@ -137,6 +137,7 @@ export function CategorySearchPicker({
         <ThemedView type="surface" style={styles.sheet}>
           <ThemedText type="smallBold">Valitse luokka</ThemedText>
           <TextInput
+            accessibilityLabel="Etsi luokka"
             style={[TextFieldStyle, inputColors(theme)]}
             placeholder="Etsi luokka…"
             placeholderTextColor={theme.textTertiary}

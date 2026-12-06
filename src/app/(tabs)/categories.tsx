@@ -7,6 +7,7 @@ import { ArchivedCategoriesSection } from '@/components/categories/archived-cate
 import { CategoryCard, InlineCategoryForm } from '@/components/categories/category-row';
 import { PendingInviteBanner } from '@/components/categories/pending-invite-banner';
 import { ShareCategoryModal } from '@/components/categories/share-category-modal';
+import { StatusMessage } from '@/components/status-message';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, PageGutter, PageMaxWidth, Spacing } from '@/constants/theme';
@@ -250,11 +251,7 @@ export default function CategoriesScreen() {
             placeholder="Uuden luokan nimi"
           />
 
-          {errorMessage !== '' && (
-            <ThemedText type="small" style={styles.centerText}>
-              {errorMessage}
-            </ThemedText>
-          )}
+          <StatusMessage message={errorMessage} style={styles.centerText} />
         </View>
 
         {isLoading ? (

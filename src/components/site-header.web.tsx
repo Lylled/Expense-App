@@ -29,7 +29,7 @@ export function SiteHeader() {
   ));
 
   return (
-    <ThemedView type="surface" style={styles.header}>
+    <ThemedView type="surface" style={styles.header} role="banner">
       <View style={styles.headerInner}>
         <View style={styles.topRow}>
           <Link href="/" asChild>
@@ -43,7 +43,7 @@ export function SiteHeader() {
             </Pressable>
           </Link>
           {!narrow && (
-            <View style={[styles.nav, styles.grow]} accessibilityRole="menubar">
+            <View style={[styles.nav, styles.grow]} role="navigation" aria-label="Pääosiot">
               {mainLinks}
             </View>
           )}
@@ -58,7 +58,8 @@ export function SiteHeader() {
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={[styles.nav, styles.navNarrow]}
-            accessibilityRole="menubar">
+            role="navigation"
+            aria-label="Pääosiot">
             {mainLinks}
           </ScrollView>
         )}
@@ -83,7 +84,7 @@ function NavLink({ href, active, icon, children }: NavLinkProps) {
     <Link href={href as Href} asChild>
       <Pressable
         accessibilityRole="link"
-        accessibilityState={{ selected: active }}
+        aria-current={active ? 'page' : undefined}
         style={styles.navLink}>
         {({ hovered }) => (
           <>

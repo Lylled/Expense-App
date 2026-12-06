@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { TextInput } from 'react-native';
 
 import { Button } from '@/components/button';
+import { StatusMessage } from '@/components/status-message';
 import { ThemedText } from '@/components/themed-text';
 import { TextFieldStyle, inputColors } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
@@ -63,6 +64,7 @@ export function ChangePasswordForm() {
   return (
     <>
       <TextInput
+        accessibilityLabel="Nykyinen salasana"
         style={[TextFieldStyle, inputColors(theme)]}
         placeholder="Nykyinen salasana"
         placeholderTextColor={theme.textTertiary}
@@ -73,6 +75,7 @@ export function ChangePasswordForm() {
         onSubmitEditing={() => !isChangingPassword && handleChangePassword()}
       />
       <TextInput
+        accessibilityLabel="Uusi salasana"
         style={[TextFieldStyle, inputColors(theme)]}
         placeholder="Uusi salasana"
         placeholderTextColor={theme.textTertiary}
@@ -83,6 +86,7 @@ export function ChangePasswordForm() {
         onSubmitEditing={() => !isChangingPassword && handleChangePassword()}
       />
       <TextInput
+        accessibilityLabel="Vahvista uusi salasana"
         style={[TextFieldStyle, inputColors(theme)]}
         placeholder="Vahvista uusi salasana"
         placeholderTextColor={theme.textTertiary}
@@ -92,7 +96,7 @@ export function ChangePasswordForm() {
         onChangeText={setConfirmPassword}
         onSubmitEditing={() => !isChangingPassword && handleChangePassword()}
       />
-      {message !== '' && <ThemedText type="small">{message}</ThemedText>}
+      <StatusMessage message={message} />
       <Button
         label="Vaihda salasana"
         variant="secondary"

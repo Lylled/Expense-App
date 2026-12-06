@@ -3,6 +3,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { StatusMessage } from '@/components/status-message';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Icon } from '@/components/icon';
@@ -281,11 +282,7 @@ export default function SummaryScreen() {
             </ThemedText>
           )}
 
-          {errorMessage !== '' && (
-            <ThemedText type="small" style={styles.centerText}>
-              {errorMessage}
-            </ThemedText>
-          )}
+          <StatusMessage message={errorMessage} style={styles.centerText} />
 
           {range && !isLoading && (
             <View style={wide ? styles.columns : styles.stack}>

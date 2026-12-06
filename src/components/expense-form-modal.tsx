@@ -6,6 +6,7 @@ import { CategorySearchPicker } from '@/components/category-search-picker';
 import { Checkbox } from '@/components/checkbox';
 import { ChipSelect } from '@/components/chip-select';
 import { DatePickerModal } from '@/components/date-picker-modal';
+import { StatusMessage } from '@/components/status-message';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BackdropStyle, Spacing, TextFieldStyle, inputColors } from '@/constants/theme';
@@ -159,11 +160,7 @@ export function ExpenseFormModal({
               </>
             )}
 
-            {message !== '' && (
-              <ThemedText type="small" style={styles.centerText}>
-                {message}
-              </ThemedText>
-            )}
+            <StatusMessage message={message} style={styles.centerText} />
 
             <View style={styles.actions}>
               <Button label={expense ? 'Tallenna muutokset' : 'Lisää meno'} size="compact" onPress={handleSubmit} />

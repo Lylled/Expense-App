@@ -16,6 +16,7 @@ import { findSelectedName, flattenCategories } from '@/components/category-dropd
 import { CategorySearchPicker } from '@/components/category-search-picker';
 import { Checkbox } from '@/components/checkbox';
 import { PageBack } from '@/components/page-back';
+import { StatusMessage } from '@/components/status-message';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { ReceiptItemCard } from '@/components/receipt-item-card';
@@ -326,7 +327,7 @@ export default function ReceiptScanScreen() {
 
             {status === 'scanning' && <ActivityIndicator />}
             {status === 'error' && (
-              <ThemedText style={centerText}>Virhe: {errorMessage}</ThemedText>
+              <StatusMessage type="default" message={`Virhe: ${errorMessage}`} style={centerText} />
             )}
           </>
         )}
@@ -344,7 +345,7 @@ export default function ReceiptScanScreen() {
               </>
             )}
             {status === 'error' && (
-              <ThemedText style={centerText}>Virhe: {errorMessage}</ThemedText>
+              <StatusMessage type="default" message={`Virhe: ${errorMessage}`} style={centerText} />
             )}
 
             {(status === 'reviewing' || status === 'saving') && (
@@ -354,6 +355,7 @@ export default function ReceiptScanScreen() {
                 )}
 
                 <TextInput
+                  accessibilityLabel="Päivämäärä (pp.kk.vvvv)"
                   style={[TextFieldStyle, inputColors(theme)]}
                   placeholder="pp.kk.vvvv"
                   placeholderTextColor={theme.textTertiary}
@@ -404,11 +406,7 @@ export default function ReceiptScanScreen() {
                   </>
                 )}
 
-                {errorMessage !== '' && (
-                  <ThemedText type="small" style={centerText}>
-                    {errorMessage}
-                  </ThemedText>
-                )}
+                <StatusMessage message={errorMessage} style={centerText} />
 
                 <Button label="Tallenna menot" onPress={handleSave} loading={status === 'saving'} />
                 <Button label="Valitse toinen kuva" variant="secondary" onPress={handleReset} />

@@ -210,6 +210,7 @@ export default function SettingsSecurityScreen() {
             />
           )}
           <TextInput
+            accessibilityLabel="PIN-koodi"
             style={[TextFieldStyle, inputColors(theme)]}
             placeholder="PIN-koodi"
             placeholderTextColor={theme.textTertiary}

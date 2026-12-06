@@ -9,6 +9,7 @@ import { AuthPasswordField } from '@/components/auth/auth-password-field';
 import { AuthScreen } from '@/components/auth/auth-screen';
 import { AuthTextField } from '@/components/auth/auth-text-field';
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button';
+import { StatusMessage } from '@/components/status-message';
 import { ThemedText } from '@/components/themed-text';
 import { useAuth } from '@/hooks/use-auth';
 import { alert } from '@/lib/alert';
@@ -73,18 +74,14 @@ export default function LoginScreen() {
         <AuthPasswordField
           placeholder="Salasana"
           autoCapitalize="none"
-          autoComplete="password"
+          autoComplete="current-password"
           value={password}
           onChangeText={setPassword}
           onSubmitEditing={() => canSubmit && handleLogin()}
         />
       </AuthForm>
 
-      {errorMessage !== '' && (
-        <ThemedText type="small" style={styles.centerText}>
-          {errorMessage}
-        </ThemedText>
-      )}
+      <StatusMessage message={errorMessage} style={styles.centerText} />
 
       <Button
         label="Kirjaudu"
