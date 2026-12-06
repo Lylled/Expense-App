@@ -64,7 +64,6 @@ export const ChartPalette = {
 export const Brand = {
   spruce: '#1F4D3F',
   markLight: '#DCE7E0',
-  markSecondary: '#8FB8A2',
   // Secondary text on a spruce background (the web sign-in brand panel).
   onSpruceMuted: '#B9D3C4',
   // A raised spruce surface on the spruce background (Etusivu's band):
