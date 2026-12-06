@@ -8,12 +8,14 @@ import { CategoryCard, InlineCategoryForm } from '@/components/categories/catego
 import { PendingInviteBanner } from '@/components/categories/pending-invite-banner';
 import { ShareCategoryModal } from '@/components/categories/share-category-modal';
 import { StatusMessage } from '@/components/status-message';
+import { ThemedRefreshControl } from '@/components/themed-refresh-control';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, PageGutter, PageMaxWidth, Spacing } from '@/constants/theme';
 import { useOwnerNames } from '@/hooks/use-owner-names';
 import { useAuth } from '@/hooks/use-auth';
 import { useCategorySharing } from '@/hooks/use-category-sharing';
+import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useWideLayout } from '@/hooks/use-wide-layout';
 import { alert } from '@/lib/alert';
 import { respondToInvite } from '@/lib/category-invites';
@@ -64,18 +66,26 @@ export default function CategoriesScreen() {
     return groupByParent(displayCategories);
   }, [categories, session, ownerNames]);
 
-  async function reloadCategories() {
-    setIsLoading(true);
-    const { data, error } = await fetchCategories();
+  function applyCategories({ data, error }: Awaited<ReturnType<typeof fetchCategories>>) {
     if (error) setErrorMessage(error);
     else setCategories(data);
     setIsLoading(false);
   }
 
+  async function reloadCategories() {
+    setIsLoading(true);
+    applyCategories(await fetchCategories());
+  }
+
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    reloadCategories();
+    fetchCategories().then(applyCategories);
   }, []);
+
+  // Pull-to-refresh keeps the list on screen while it reloads.
+  const pullToRefresh = usePullToRefresh(async () => {
+    const [result] = await Promise.all([fetchCategories(), sharing.reload()]);
+    applyCategories(result);
+  });
 
   async function handleAddCategory() {
     const name = newCategoryName.trim();
@@ -266,6 +276,7 @@ export default function CategoriesScreen() {
             data={grouped}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.listContent}
+            refreshControl={<ThemedRefreshControl {...pullToRefresh} />}
             ListEmptyComponent={
               <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>
                 Ei vielä luokkia. Lisää ensimmäinen yllä.

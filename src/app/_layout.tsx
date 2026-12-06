@@ -1,30 +1,25 @@
-import { useFonts } from "expo-font";
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
-import * as SplashScreen from "expo-splash-screen";
-import { useEffect, type PropsWithChildren } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { useFonts } from 'expo-font';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { useEffect, type PropsWithChildren } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 
-import { ActionSheetHost } from "@/components/action-sheet-host";
-import { AlertHost } from "@/components/alert-host";
-import { AnimatedSplashOverlay } from "@/components/animated-icon";
-import { AppLockGate } from "@/components/app-lock-gate";
-import { DocumentTitle } from "@/components/document-title";
-import { SiteHeader } from "@/components/site-header";
-import { Colors, FontFamily } from "@/constants/theme";
-import { AuthProvider, useAuth } from "@/hooks/use-auth";
-import {
-  ThemePreferenceProvider,
-  useThemePreference,
-} from "@/hooks/use-theme-preference";
+import { ActionSheetHost } from '@/components/action-sheet-host';
+import { AlertHost } from '@/components/alert-host';
+import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import { AppLockGate } from '@/components/app-lock-gate';
+import { DocumentTitle } from '@/components/document-title';
+import { SiteHeader } from '@/components/site-header';
+import { Colors, FontFamily } from '@/constants/theme';
+import { AuthProvider, useAuth } from '@/hooks/use-auth';
+import { ThemePreferenceProvider, useThemePreference } from '@/hooks/use-theme-preference';
 
 SplashScreen.preventAutoHideAsync();
 
 // Pages opened on top of the tabs: a modal sheet on a phone, an ordinary
 // page under the site header on the web.
 const pageOverTabs =
-  Platform.OS === "web"
-    ? { animation: "none" as const }
-    : { presentation: "modal" as const };
+  Platform.OS === 'web' ? { animation: 'none' as const } : { presentation: 'modal' as const };
 
 function RootNavigator() {
   const { session, isLoading, isPasswordRecovery } = useAuth();
@@ -57,10 +52,7 @@ function RootNavigator() {
             <Stack.Screen name="settings-receipts" options={pageOverTabs} />
             <Stack.Screen name="settings-security" options={pageOverTabs} />
             <Stack.Screen name="settings-about" options={pageOverTabs} />
-            <Stack.Screen
-              name="settings-security-info"
-              options={pageOverTabs}
-            />
+            <Stack.Screen name="settings-security-info" options={pageOverTabs} />
             <Stack.Screen name="feedback" options={pageOverTabs} />
             <Stack.Screen name="budgets" options={pageOverTabs} />
           </Stack.Protected>
@@ -104,24 +96,19 @@ function NavigationTheme({ children }: PropsWithChildren) {
   // Tell the browser which scheme the page is in, so the scrollbars and
   // other native form controls are drawn dark in the dark theme.
   useEffect(() => {
-    if (Platform.OS === "web")
-      document.documentElement.style.colorScheme = colorScheme;
+    if (Platform.OS === 'web') document.documentElement.style.colorScheme = colorScheme;
   }, [colorScheme]);
-  return (
-    <ThemeProvider value={navigationThemes[colorScheme]}>
-      {children}
-    </ThemeProvider>
-  );
+  return <ThemeProvider value={navigationThemes[colorScheme]}>{children}</ThemeProvider>;
 }
 
 // Native builds already embed these via the expo-font config plugin; loading
 // them here is what makes them available on web. The native splash screen
 // stays up until they're ready (AnimatedSplashOverlay hides it on mount).
 const fontSources = {
-  [FontFamily.regular]: require("@/assets/fonts/Figtree-Regular.ttf"),
-  [FontFamily.medium]: require("@/assets/fonts/Figtree-Medium.ttf"),
-  [FontFamily.semibold]: require("@/assets/fonts/Figtree-SemiBold.ttf"),
-  [FontFamily.bold]: require("@/assets/fonts/Figtree-Bold.ttf"),
+  [FontFamily.regular]: require('@/assets/fonts/Figtree-Regular.ttf'),
+  [FontFamily.medium]: require('@/assets/fonts/Figtree-Medium.ttf'),
+  [FontFamily.semibold]: require('@/assets/fonts/Figtree-SemiBold.ttf'),
+  [FontFamily.bold]: require('@/assets/fonts/Figtree-Bold.ttf'),
 };
 
 export default function RootLayout() {

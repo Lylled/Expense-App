@@ -45,6 +45,8 @@ export type HomeData = {
   displayName: string | null;
   isLoading: boolean;
   errorMessage: string;
+  /** Fetches everything again (pull-to-refresh); resolves when done. */
+  refresh: () => Promise<void>;
 };
 
 type Fetched = {
@@ -80,47 +82,50 @@ export function useHomeData(): HomeData {
   const latestRequestRef = useRef(0);
   const [todayIso, setTodayIso] = useState(todayAsIsoDate);
 
+  const load = useCallback(async () => {
+    if (!session) return;
+    const requestId = ++latestRequestRef.current;
+    const today = todayAsIsoDate();
+    const comparison = getComparison('month', getPeriodRange('month', new Date()), today);
+
+    const [categories, budgets, range, previous, recent, pending, profile] = await Promise.all([
+      fetchCategories(),
+      fetchBudgets(),
+      fetchExpensesInRange(homeFetchRange(today)),
+      comparison
+        ? fetchExpenseAmountsInRange(comparison.previous)
+        : Promise.resolve({ data: [] as ExpenseAmount[], error: null }),
+      fetchExpensePage(0, RECENT_COUNT),
+      fetchMyPendingInvites(),
+      fetchMyProfile(session.user.id),
+    ]);
+    const forMe = invitesAddressedTo(pending.data, session.user.email);
+    const inviterNames = await fetchDisplayNames(forMe.map((invite) => invite.inviter_id));
+    if (requestId !== latestRequestRef.current) return;
+
+    const firstError = [categories, budgets, range, previous, recent, pending].find((result) => result.error);
+    setErrorMessage(firstError?.error ?? '');
+    setTodayIso(today);
+    setFetched({
+      categories: categories.data,
+      budgets: budgets.data,
+      rangeExpenses: range.data,
+      previousExpenses: previous.data,
+      recent: recent.data.slice(0, RECENT_COUNT),
+      invites: forMe.map((invite) => ({
+        id: invite.id,
+        inviterName: inviterNames.get(invite.inviter_id) ?? 'Joku',
+        categoryName: categories.data.find((category) => category.id === invite.category_id)?.name ?? 'luokka',
+      })),
+      displayName: profile.data?.display_name || null,
+    });
+    setIsLoading(false);
+  }, [session]);
+
   useFocusEffect(
     useCallback(() => {
-      if (!session) return;
-      const requestId = ++latestRequestRef.current;
-      const today = todayAsIsoDate();
-      const comparison = getComparison('month', getPeriodRange('month', new Date()), today);
-
-      Promise.all([
-        fetchCategories(),
-        fetchBudgets(),
-        fetchExpensesInRange(homeFetchRange(today)),
-        comparison
-          ? fetchExpenseAmountsInRange(comparison.previous)
-          : Promise.resolve({ data: [] as ExpenseAmount[], error: null }),
-        fetchExpensePage(0, RECENT_COUNT),
-        fetchMyPendingInvites(),
-        fetchMyProfile(session.user.id),
-      ]).then(async ([categories, budgets, range, previous, recent, pending, profile]) => {
-        const forMe = invitesAddressedTo(pending.data, session.user.email);
-        const inviterNames = await fetchDisplayNames(forMe.map((invite) => invite.inviter_id));
-        if (requestId !== latestRequestRef.current) return;
-
-        const firstError = [categories, budgets, range, previous, recent, pending].find((result) => result.error);
-        setErrorMessage(firstError?.error ?? '');
-        setTodayIso(today);
-        setFetched({
-          categories: categories.data,
-          budgets: budgets.data,
-          rangeExpenses: range.data,
-          previousExpenses: previous.data,
-          recent: recent.data.slice(0, RECENT_COUNT),
-          invites: forMe.map((invite) => ({
-            id: invite.id,
-            inviterName: inviterNames.get(invite.inviter_id) ?? 'Joku',
-            categoryName: categories.data.find((category) => category.id === invite.category_id)?.name ?? 'luokka',
-          })),
-          displayName: profile.data?.display_name || null,
-        });
-        setIsLoading(false);
-      });
-    }, [session])
+      load();
+    }, [load])
   );
 
   const ownerNames = useOwnerNames(fetched.categories, session?.user.id);
@@ -162,6 +167,7 @@ export function useHomeData(): HomeData {
       displayName: fetched.displayName,
       isLoading,
       errorMessage,
+      refresh: load,
     };
-  }, [fetched, session, ownerNames, todayIso, isLoading, errorMessage]);
+  }, [fetched, session, ownerNames, todayIso, isLoading, errorMessage, load]);
 }

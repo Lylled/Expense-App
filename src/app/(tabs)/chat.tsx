@@ -67,7 +67,7 @@ export default function ChatScreen() {
 
   const [messages, setMessages] = useState<DisplayMessage[]>([WELCOME_MESSAGE]);
   const params = useLocalSearchParams<{ q?: string }>();
-  const [inputText, setInputText] = useState('');
+  const [inputText, setInputText] = useState(params.q ?? '');
   const [isSending, setIsSending] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [categories, setCategories] = useState<Category[]>([]);
@@ -75,11 +75,15 @@ export default function ChatScreen() {
   // Arriving from Etusivu's "Kysy Karilta": the question waits in the input
   // for the user to send - each message is a paid model call, so nothing is
   // sent on their behalf. Cleared from the URL so it isn't put back later.
+  // Filled in during render when the param changes (React's pattern for
+  // state that follows a prop), cleared from the URL in the effect.
+  const [lastQuestionParam, setLastQuestionParam] = useState(params.q);
+  if (params.q !== lastQuestionParam) {
+    setLastQuestionParam(params.q);
+    if (params.q) setInputText(params.q);
+  }
   useEffect(() => {
-    if (!params.q) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setInputText(params.q);
-    router.setParams({ q: undefined });
+    if (params.q) router.setParams({ q: undefined });
   }, [params.q]);
 
   // Loaded once, purely to turn a categoryId back into a readable name

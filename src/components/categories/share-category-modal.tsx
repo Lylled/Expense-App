@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -50,17 +50,20 @@ export function ShareCategoryModal({
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
 
-  const loadInvites = useCallback(async () => {
-    if (!category) return;
-    const { data, error } = await fetchInvitesForCategory(category.id);
+  function applyInvites({ data, error }: Awaited<ReturnType<typeof fetchInvitesForCategory>>) {
     if (error) setMessage(error);
     else setInvites(data);
-  }, [category]);
+  }
+
+  async function loadInvites() {
+    if (!category) return;
+    applyInvites(await fetchInvitesForCategory(category.id));
+  }
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadInvites();
-  }, [loadInvites]);
+    if (!category) return;
+    fetchInvitesForCategory(category.id).then(applyInvites);
+  }, [category]);
 
   async function sendInvite() {
     if (!category) return;

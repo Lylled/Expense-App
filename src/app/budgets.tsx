@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -60,8 +60,9 @@ export default function BudgetsScreen() {
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
-  const [hasLoadedBudgets, setHasLoadedBudgets] = useState(false);
-  const [hasOpenedFromParams, setHasOpenedFromParams] = useState(false);
+  // The params open the form once, on the first load - not again on every
+  // refocus or after the user has closed it.
+  const hasOpenedFromParams = useRef(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -119,9 +120,25 @@ export default function BudgetsScreen() {
     fetchBudgets().then(({ data, error }) => {
       if (error) setErrorMessage(error);
       else setBudgets(data);
-      setHasLoadedBudgets(true);
+
+      // Arriving from a Koosteet budget card: open the form for that exact
+      // scope right away, prefilled if a budget already exists there.
+      if (hasOpenedFromParams.current || params.periodKind === undefined) return;
+      hasOpenedFromParams.current = true;
+      const periodKind: BudgetPeriodKind = BUDGET_PERIOD_KINDS.includes(params.periodKind as BudgetPeriodKind)
+        ? (params.periodKind as BudgetPeriodKind)
+        : 'month';
+      const categoryId = params.categoryId || null;
+      const existing = (error ? [] : data).find(
+        (budget) => budget.category_id === categoryId && budget.period_kind === periodKind
+      );
+      setEditingId(existing?.id ?? null);
+      setFormScope(categoryId ? 'category' : 'household');
+      setFormCategoryId(categoryId);
+      setFormPeriodKind(periodKind);
+      if (existing) setFormAmountText(formatAmountInput(existing.amount));
     });
-  }, []);
+  }, [params.categoryId, params.periodKind]);
 
   useFocusEffect(
     useCallback(() => {
@@ -148,30 +165,6 @@ export default function BudgetsScreen() {
     setFormMessage('');
   }
 
-  // Arriving from a Koosteet budget card: open the form for that exact
-  // scope right away, prefilled if a budget already exists there.
-  useEffect(() => {
-    if (hasOpenedFromParams || !hasLoadedBudgets || params.periodKind === undefined) return;
-
-    const periodKind: BudgetPeriodKind = BUDGET_PERIOD_KINDS.includes(params.periodKind as BudgetPeriodKind)
-      ? (params.periodKind as BudgetPeriodKind)
-      : 'month';
-    const categoryId = params.categoryId || null;
-    const existing = budgets.find(
-      (budget) => budget.category_id === categoryId && budget.period_kind === periodKind
-    );
-
-    if (existing) {
-      // startEditingBudget only sets form state - nothing async or side-effecting.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      startEditingBudget(existing);
-    } else {
-      setFormScope(categoryId ? 'category' : 'household');
-      setFormCategoryId(categoryId);
-      setFormPeriodKind(periodKind);
-    }
-    setHasOpenedFromParams(true);
-  }, [hasLoadedBudgets, hasOpenedFromParams, params.categoryId, params.periodKind, budgets]);
 
   async function handleSubmit() {
     setFormMessage('');

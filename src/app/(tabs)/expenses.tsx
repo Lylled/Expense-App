@@ -8,12 +8,14 @@ import { RowActionMenu } from '@/components/row-action-menu';
 import { ExpenseListItem, ExpenseTableHeader } from '@/components/expense-list-item';
 import { expenseListStyles as sharedStyles } from '@/components/expense-list.styles';
 import { StatusMessage } from '@/components/status-message';
+import { ThemedRefreshControl } from '@/components/themed-refresh-control';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { ExpenseFormModal, type ExpenseFormValues } from '@/components/expense-form-modal';
 import { Spacing } from '@/constants/theme';
 import { useDisplayNames, useOwnerNames } from '@/hooks/use-owner-names';
 import { useAuth } from '@/hooks/use-auth';
+import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useWideLayout } from '@/hooks/use-wide-layout';
 import { showActionSheet } from '@/lib/action-sheet-store';
 import { alert } from '@/lib/alert';
@@ -58,17 +60,23 @@ export default function ExpensesScreen() {
   // The form is open when this is set: 'new', or the expense being edited.
   const [form, setForm] = useState<'new' | ExpenseWithCategory | null>(null);
   const [formError, setFormError] = useState('');
-  const [handledEditParam, setHandledEditParam] = useState<string | null>(null);
+  const handledEditParam = useRef<string | null>(null);
   const editingExpense = form !== null && form !== 'new' ? form : null;
+
+  // Materializes due recurring occurrences first, so they're in the list.
+  const loadAll = useCallback(() => {
+    const refresh = session
+      ? syncRecurringExpenses(session.user.id).then(fetchExpenses)
+      : fetchExpenses();
+    return Promise.all([refresh, fetchCategoriesList()]);
+  }, [session]);
+  const pullToRefresh = usePullToRefresh(loadAll);
 
   useFocusEffect(
     useCallback(() => {
       setIsLoading(true);
-      const refresh = session
-        ? syncRecurringExpenses(session.user.id).then(fetchExpenses)
-        : fetchExpenses();
-      Promise.all([refresh, fetchCategoriesList()]).finally(() => setIsLoading(false));
-    }, [session])
+      loadAll().finally(() => setIsLoading(false));
+    }, [loadAll])
   );
 
   // Arriving from Koosteet's "Suurimmat menot" (a click there opens this
@@ -77,10 +85,9 @@ export default function ExpensesScreen() {
   // on its own then. handledEditParam makes this fire once per param value,
   // even if the user then cancels out of editing.
   useEffect(() => {
-    if (!params.editId || params.editId === handledEditParam || isLoading) return;
+    if (!params.editId || params.editId === handledEditParam.current || isLoading) return;
     const editId = params.editId;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setHandledEditParam(editId);
+    handledEditParam.current = editId;
     // Only the caller's own expense opens for editing - Koosteet's biggest
     // expenses can include someone else's in a shared category, which only
     // its adder can change.
@@ -93,7 +100,7 @@ export default function ExpensesScreen() {
     fetchExpenseById(editId).then((target) => {
       if (target && target.user_id === userId) startEditingExpense(target);
     });
-  }, [params.editId, expenses, handledEditParam, isLoading, session]);
+  }, [params.editId, expenses, isLoading, session]);
 
   // Arriving from Etusivu's "Lisää meno": open the add form once per visit.
   // The param is cleared right away, so returning to Menot later (or
@@ -329,6 +336,7 @@ export default function ExpensesScreen() {
           <FlatList
             data={expenses}
             keyExtractor={(item) => item.id}
+            refreshControl={<ThemedRefreshControl {...pullToRefresh} />}
             contentContainerStyle={sharedStyles.listContent}
             onEndReached={loadMore}
             onEndReachedThreshold={0.5}

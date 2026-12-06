@@ -24,20 +24,16 @@ export default function ResetPasswordScreen() {
   // one-time code a second time would otherwise just fail.
   const hasExchanged = useRef(false);
 
-  const [status, setStatus] = useState<Status>('checking');
+  const [exchangeStatus, setStatus] = useState<Status>('checking');
+  // A link without a code can't be valid - nothing to exchange.
+  const status: Status = code ? exchangeStatus : 'invalid';
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
-    if (!code || hasExchanged.current) {
-      if (!code) {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setStatus('invalid');
-      }
-      return;
-    }
+    if (!code || hasExchanged.current) return;
     hasExchanged.current = true;
     exchangeRecoveryCode(code).then(({ error }) => {
       setStatus(error ? 'invalid' : 'ready');
