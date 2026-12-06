@@ -6,7 +6,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 
 import { ActionSheetHost } from '@/components/action-sheet-host';
 import { AlertHost } from '@/components/alert-host';
-import { BrandIntro } from '@/components/brand-intro';
+import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { AppLockGate } from '@/components/app-lock-gate';
 import { SiteHeader } from '@/components/site-header';
 import { Colors, FontFamily } from '@/constants/theme';
@@ -98,7 +98,7 @@ function NavigationTheme({ children }: PropsWithChildren) {
 
 // Native builds already embed these via the expo-font config plugin; loading
 // them here is what makes them available on web. The native splash screen
-// stays up until they're ready (BrandIntro hides it on mount).
+// stays up until they're ready (AnimatedSplashOverlay hides it on mount).
 const fontSources = {
   [FontFamily.regular]: require('@/assets/fonts/Figtree-Regular.ttf'),
   [FontFamily.medium]: require('@/assets/fonts/Figtree-Medium.ttf'),
@@ -116,7 +116,7 @@ export default function RootLayout() {
     <ThemePreferenceProvider>
       <AuthProvider>
         <NavigationTheme>
-          <BrandIntro />
+          <AnimatedSplashOverlay />
           <AppLockGate>
             <RootNavigator />
           </AppLockGate>
