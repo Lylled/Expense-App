@@ -18,7 +18,7 @@ type MonthStatusProps = {
 // Bar colors on spruce: fixed (not per scheme), since the band itself is.
 // The dark scheme's warning/danger are the ones readable on a dark green.
 const BAR_COLOR = {
-  normal: Brand.markSecondary,
+  normal: Brand.onSpruceMuted,
   warning: Colors.dark.warning,
   over: Colors.dark.danger,
 } as const;
