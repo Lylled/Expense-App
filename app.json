@@ -21,6 +21,7 @@
     },
     "web": {
       "output": "single",
+      "lang": "fi",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [

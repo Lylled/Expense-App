@@ -1,3 +1,4 @@
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -62,10 +63,21 @@ export default function ChatScreen() {
   const scrollRef = useRef<ScrollView>(null);
 
   const [messages, setMessages] = useState<DisplayMessage[]>([WELCOME_MESSAGE]);
+  const params = useLocalSearchParams<{ q?: string }>();
   const [inputText, setInputText] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [categories, setCategories] = useState<Category[]>([]);
+
+  // Arriving from Etusivu's "Kysy Karilta": the question waits in the input
+  // for the user to send - each message is a paid model call, so nothing is
+  // sent on their behalf. Cleared from the URL so it isn't put back later.
+  useEffect(() => {
+    if (!params.q) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setInputText(params.q);
+    router.setParams({ q: undefined });
+  }, [params.q]);
 
   // Loaded once, purely to turn a categoryId back into a readable name
   // (incl. "(owner)" for a shared category) in a proposal card - the chat

@@ -42,6 +42,7 @@ function RootNavigator() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="receipt-scan" options={pageOverTabs} />
           <Stack.Screen name="category-expenses" options={pageOverTabs} />
+          <Stack.Screen name="settings" options={pageOverTabs} />
           <Stack.Screen name="settings-profile" options={pageOverTabs} />
           <Stack.Screen name="settings-theme" options={pageOverTabs} />
           <Stack.Screen name="settings-receipts" options={pageOverTabs} />

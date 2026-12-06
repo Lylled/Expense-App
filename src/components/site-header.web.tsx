@@ -1,5 +1,5 @@
 import { Link, usePathname, type Href } from 'expo-router';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { BrandMark } from '@/components/brand-mark';
 import { Icon } from '@/components/icon';
@@ -52,9 +52,15 @@ export function SiteHeader() {
           </NavLink>
         </View>
         {narrow && (
-          <View style={[styles.nav, styles.navNarrow]} accessibilityRole="menubar">
+          // Scrolls sideways on the narrowest phones rather than clipping
+          // the last section.
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={[styles.nav, styles.navNarrow]}
+            accessibilityRole="menubar">
             {mainLinks}
-          </View>
+          </ScrollView>
         )}
       </View>
     </ThemedView>
@@ -143,7 +149,9 @@ const styles = StyleSheet.create({
   },
   navNarrow: {
     height: 44,
+    flexGrow: 1,
     justifyContent: 'space-between',
+    gap: Spacing.three,
   },
   navLink: {
     justifyContent: 'center',

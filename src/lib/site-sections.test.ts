@@ -3,7 +3,9 @@ import { SITE_SECTIONS, parentForPage, siteSectionFor } from './site-sections';
 describe('siteSectionFor', () => {
   it.each([
     ['/', 'index'],
+    // Opened from Etusivu's main button (and from Menot), so it sits under Etusivu.
     ['/receipt-scan', 'index'],
+    ['/expenses', 'expenses'],
     ['/categories', 'categories'],
     ['/category-expenses', 'categories'],
     ['/summary', 'summary'],
@@ -17,7 +19,7 @@ describe('siteSectionFor', () => {
     expect(siteSectionFor(pathname)).toBe(section);
   });
 
-  it('falls back to Menot for an unknown path', () => {
+  it('falls back to Etusivu for an unknown path', () => {
     expect(siteSectionFor('/something-else')).toBe('index');
   });
 });
@@ -36,8 +38,9 @@ describe('parentForPage', () => {
   });
 });
 
-it('lists the five sections in navigation order', () => {
+it('lists the six sections in navigation order', () => {
   expect(SITE_SECTIONS.map((section) => section.label)).toEqual([
+    'Etusivu',
     'Menot',
     'Luokat',
     'Koosteet',

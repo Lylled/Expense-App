@@ -66,6 +66,9 @@ export const Brand = {
   markLight: '#DCE7E0',
   // Secondary text on a spruce background (the web sign-in brand panel).
   onSpruceMuted: '#B9D3C4',
+  // A raised spruce surface on the spruce background (Etusivu's band):
+  // secondary buttons and the progress track.
+  spruceRaised: '#2C6352',
 } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;

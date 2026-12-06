@@ -338,7 +338,7 @@ export default function SummaryScreen() {
                 />
                 <TopExpenses
                   expenses={topExpenses}
-                  onOpen={(expense) => router.push({ pathname: '/', params: { editId: expense.id } })}
+                  onOpen={(expense) => router.push({ pathname: '/expenses', params: { editId: expense.id } })}
                 />
               </View>
             </View>

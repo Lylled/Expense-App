@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
@@ -33,7 +33,9 @@ export default function SettingsScreen() {
   const { session, signOut } = useAuth();
 
   return (
-    <SettingsPage title="Asetukset" showBack={false}>
+    // A modal sheet opened from Etusivu's gear on a phone ("Sulje" closes it);
+    // on the web it's a site-header section of its own, with no breadcrumb.
+    <SettingsPage title="Asetukset" showBack={Platform.OS !== 'web'}>
       <ThemedView type="surface" style={settingsStyles.section}>
         <ThemedText type="smallBold">Tili</ThemedText>
         {session?.user.email && (

@@ -1,408 +1,233 @@
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
-import { RowActionMenu } from '@/components/row-action-menu';
-import { ExpenseListItem, ExpenseTableHeader } from '@/components/expense-list-item';
-import { expenseListStyles as sharedStyles } from '@/components/expense-list.styles';
+import {
+  AskKariCard,
+  AttentionCard,
+  RecentCard,
+  TopCategoriesCard,
+  UpcomingCard,
+} from '@/components/home/home-cards';
+import { MonthStatusBlock } from '@/components/home/month-status';
+import { IconButton } from '@/components/icon-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { ExpenseFormModal, type ExpenseFormValues } from '@/components/expense-form-modal';
-import { Spacing } from '@/constants/theme';
-import { useDisplayNames, useOwnerNames } from '@/hooks/use-owner-names';
+import { Brand, FontFamily, PageGutter, PageMaxWidth, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
+import { useHomeData } from '@/hooks/use-home-data';
 import { useWideLayout } from '@/hooks/use-wide-layout';
-import { showActionSheet } from '@/lib/action-sheet-store';
-import { alert } from '@/lib/alert';
-import {
-  fetchCategories,
-  type Category,
-} from '@/lib/categories';
-import {
-  addExpense,
-  EXPENSE_PAGE_SIZE,
-  fetchExpenseById,
-  fetchExpensePage,
-  mergeExpensePage,
-  removeExpenses,
-  updateExpense,
-  type ExpenseWithCategory,
-} from '@/lib/expenses';
-import {
-  createRecurringExpense,
-  deleteRecurringFromDate,
-  deleteRecurringSeries,
-  splitRecurringSeries,
-  syncRecurringExpenses,
-  type RecurringFrequency,
-} from '@/lib/recurring-expenses';
+import { greetingFor } from '@/lib/home';
+import { finnishMonthName } from '@/lib/period';
 
-export default function ExpensesScreen() {
-  const { session } = useAuth();
+// On the web, taking a receipt photo means picking an image file.
+const RECEIPT_LABEL = Platform.OS === 'web' ? 'Lataa kuitti' : 'Kuvaa kuitti';
+
+function openReceiptScan() {
+  router.push('/receipt-scan');
+}
+
+function openAddExpense() {
+  router.push({ pathname: '/expenses', params: { add: '1' } });
+}
+
+/** Etusivu (issue #44): the month at a glance, what needs attention and
+ * what's coming, with the receipt scan one tap away. A phone (and a narrow
+ * browser) gets one column; a wide browser a website layout - a spruce band
+ * with the headline and actions, then two columns. */
+export default function HomeScreen() {
   const wide = useWideLayout();
-  const params = useLocalSearchParams<{ editId?: string }>();
+  const { session } = useAuth();
+  const data = useHomeData();
 
-  const [expenses, setExpenses] = useState<ExpenseWithCategory[]>([]);
-  const [hasMore, setHasMore] = useState(true);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
-  // How many expenses are on screen, so a refresh after an edit reloads all
-  // of them instead of snapping the list back to its first page.
-  const loadedCountRef = useRef(0);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState('');
+  const greeting = data.displayName
+    ? `${greetingFor(new Date().getHours())}, ${data.displayName}`
+    : greetingFor(new Date().getHours());
+  const monthName = finnishMonthName(new Date().getMonth());
+  const isNewUser = !data.isLoading && data.recent.length === 0;
 
-  // The form is open when this is set: 'new', or the expense being edited.
-  const [form, setForm] = useState<'new' | ExpenseWithCategory | null>(null);
-  const [formError, setFormError] = useState('');
-  const [handledEditParam, setHandledEditParam] = useState<string | null>(null);
-  const editingExpense = form !== null && form !== 'new' ? form : null;
-
-  useFocusEffect(
-    useCallback(() => {
-      setIsLoading(true);
-      const refresh = session
-        ? syncRecurringExpenses(session.user.id).then(fetchExpenses)
-        : fetchExpenses();
-      Promise.all([refresh, fetchCategoriesList()]).finally(() => setIsLoading(false));
-    }, [session])
+  const status = (
+    <MonthStatusBlock
+      status={data.status}
+      hasHouseholdBudget={data.hasHouseholdBudget}
+      monthName={monthName}
+      large={wide}
+    />
+  );
+  const newUserHint = isNewUser && (
+    <ThemedText type="small" themeColor="textSecondary">
+      Täällä näet kuukautesi tilanteen yhdellä silmäyksellä. Aloita kuvaamalla ensimmäinen kuittisi
+      tai lisäämällä meno.
+    </ThemedText>
+  );
+  const errorLine = !!data.errorMessage && (
+    <ThemedText type="small" themeColor="danger">
+      {data.errorMessage}
+    </ThemedText>
   );
 
-  // Arriving from Koosteet's "Suurimmat menot" (a click there opens this
-  // same expense for editing). The expense may not be in the loaded pages -
-  // it can be far back, or a future recurring occurrence - so it's fetched
-  // on its own then. handledEditParam makes this fire once per param value,
-  // even if the user then cancels out of editing.
-  useEffect(() => {
-    if (!params.editId || params.editId === handledEditParam || isLoading) return;
-    const editId = params.editId;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setHandledEditParam(editId);
-    // Only the caller's own expense opens for editing - Koosteet's biggest
-    // expenses can include someone else's in a shared category, which only
-    // its adder can change.
-    const userId = session?.user.id;
-    const loaded = expenses.find((expense) => expense.id === editId);
-    if (loaded) {
-      if (loaded.user_id === userId) startEditingExpense(loaded);
-      return;
-    }
-    fetchExpenseById(editId).then((target) => {
-      if (target && target.user_id === userId) startEditingExpense(target);
-    });
-  }, [params.editId, expenses, handledEditParam, isLoading, session]);
-
-  async function fetchExpenses() {
-    const count = Math.max(loadedCountRef.current, EXPENSE_PAGE_SIZE);
-    const { data, error } = await fetchExpensePage(0, count);
-    if (error) {
-      setErrorMessage(error);
-      return;
-    }
-    loadedCountRef.current = data.length;
-    setErrorMessage('');
-    setExpenses(data);
-    setHasMore(data.length === count);
-  }
-
-  // The next page, when the list is scrolled near its end.
-  async function loadMore() {
-    if (!hasMore || isLoadingMore || isLoading) return;
-    setIsLoadingMore(true);
-    const { data, error } = await fetchExpensePage(expenses.length);
-    setIsLoadingMore(false);
-    if (error) {
-      setErrorMessage(error);
-      return;
-    }
-    const merged = mergeExpensePage(expenses, data, EXPENSE_PAGE_SIZE);
-    loadedCountRef.current = merged.expenses.length;
-    setExpenses(merged.expenses);
-    setHasMore(merged.hasMore);
-  }
-
-  function fetchCategoriesList() {
-    return fetchCategories().then(({ data, error }) => {
-      if (error) setErrorMessage(error);
-      else setCategories(data);
-    });
-  }
-
-  const ownerNames = useOwnerNames(categories, session?.user.id);
-  // Who added each expense that isn't the caller's own (in a shared category).
-  const adderIds = useMemo(
-    () => expenses.filter((expense) => expense.user_id !== session?.user.id).map((expense) => expense.user_id),
-    [expenses, session]
-  );
-  const adderNames = useDisplayNames(adderIds);
-
-  function openReceiptScan() {
-    router.push('/receipt-scan');
-  }
-
-  function openAddForm() {
-    setFormError('');
-    setForm('new');
-  }
-
-  function closeForm() {
-    setFormError('');
-    setForm(null);
-  }
-
-  function startEditingExpense(expense: ExpenseWithCategory) {
-    setFormError('');
-    setForm(expense);
-  }
-
-  async function applyEditThisOnly(values: ExpenseFormValues, id: string) {
-    const error = await updateExpense(id, values);
-    if (error) {
-      setFormError(error);
-      return;
-    }
-    closeForm();
-    fetchExpenses();
-  }
-
-  async function applyEditThisAndFuture(
-    values: ExpenseFormValues,
-    id: string,
-    seriesId: string,
-    userId: string
-  ) {
-    const { newSeriesId, error } = await splitRecurringSeries(seriesId, userId, id, values.expense_date, {
-      categoryId: values.category_id,
-      amount: values.amount,
-      description: values.description,
-    });
-
-    if (error || !newSeriesId) {
-      setFormError(error ?? 'Toistuvan kulun muokkaus epäonnistui.');
-      return;
-    }
-
-    const updateError = await updateExpense(id, { ...values, recurring_expense_id: newSeriesId });
-    if (updateError) {
-      setFormError(updateError);
-      return;
-    }
-
-    closeForm();
-    fetchExpenses();
-  }
-
-  async function handleSubmit(values: ExpenseFormValues, recurrence: RecurringFrequency | null) {
-    setFormError('');
-    if (!session) return;
-
-    if (!editingExpense) {
-      const error = recurrence
-        ? await createRecurringExpense({
-            userId: session.user.id,
-            categoryId: values.category_id,
-            amount: values.amount,
-            description: values.description,
-            frequency: recurrence,
-            startDate: values.expense_date,
-          })
-        : await addExpense(session.user.id, values.category_id, values.amount, {
-            description: values.description,
-            expenseDate: values.expense_date,
-          });
-
-      if (error) {
-        setFormError(error);
-        return;
-      }
-      closeForm();
-      fetchExpenses();
-      return;
-    }
-
-    const id = editingExpense.id;
-    const seriesId = editingExpense.recurring_expense_id;
-    if (seriesId) {
-      showActionSheet({
-        title: 'Toistuva meno',
-        message: 'Tehdäänkö muutos vain tälle kerralle vai tälle ja kaikille tuleville esiintymille?',
-        actions: [
-          { label: 'Vain tälle', onPress: () => applyEditThisOnly(values, id) },
-          {
-            label: 'Tälle ja tuleville',
-            onPress: () => applyEditThisAndFuture(values, id, seriesId, session.user.id),
-          },
-        ],
-      });
-      return;
-    }
-
-    await applyEditThisOnly(values, id);
-  }
-
-  async function deleteJustThisExpense(id: string) {
-    const error = await removeExpenses([id]);
-    if (error) {
-      setErrorMessage(error);
-      return;
-    }
-    if (editingExpense?.id === id) closeForm();
-    fetchExpenses();
-  }
-
-  async function deleteExpenseFromDate(seriesId: string, fromDate: string, id: string) {
-    const error = await deleteRecurringFromDate(seriesId, fromDate);
-    if (error) {
-      setErrorMessage(error);
-      return;
-    }
-    if (editingExpense?.id === id) closeForm();
-    fetchExpenses();
-  }
-
-  async function deleteExpenseSeries(seriesId: string, id: string) {
-    const error = await deleteRecurringSeries(seriesId);
-    if (error) {
-      setErrorMessage(error);
-      return;
-    }
-    if (editingExpense?.id === id) closeForm();
-    fetchExpenses();
-  }
-
-  function confirmDeleteExpense(expense: ExpenseWithCategory) {
-    if (expense.recurring_expense_id) {
-      const seriesId = expense.recurring_expense_id;
-      // Four choices: more than Android's native Alert can show (it keeps
-      // only the first three buttons), hence the action sheet.
-      showActionSheet({
-        title: 'Poista toistuva meno',
-        message: 'Mitkä esiintymät poistetaan?',
-        actions: [
-          { label: 'Vain tämä', destructive: true, onPress: () => deleteJustThisExpense(expense.id) },
-          {
-            label: 'Tämä ja tulevat',
-            destructive: true,
-            onPress: () => deleteExpenseFromDate(seriesId, expense.expense_date, expense.id),
-          },
-          {
-            label: 'Kaikki esiintymät',
-            destructive: true,
-            onPress: () => deleteExpenseSeries(seriesId, expense.id),
-          },
-        ],
-      });
-      return;
-    }
-
-    alert('Poista meno', 'Haluatko varmasti poistaa tämän menon?', [
-      { text: 'Peruuta', style: 'cancel' },
-      { text: 'Poista', style: 'destructive', onPress: () => deleteJustThisExpense(expense.id) },
-    ]);
-  }
-
-  return (
-    <ThemedView style={sharedStyles.container}>
-      <SafeAreaView style={sharedStyles.safeArea}>
-        <View style={sharedStyles.header}>
-          <View style={styles.titleRow}>
-            <ThemedText type="title">Menot</ThemedText>
-
-            <View style={styles.titleButtons}>
-              <Button
-                label="Kuvaa kuitti"
-                variant="secondary"
-                size="compact"
-                onPress={openReceiptScan}
-              />
-              <Button label="Lisää meno" size="compact" onPress={openAddForm} />
+  if (wide) {
+    return (
+      <ThemedView style={styles.container}>
+        <ScrollView contentContainerStyle={styles.wideScroll}>
+          <View style={styles.band}>
+            <View style={[styles.pageWidth, styles.bandInner]}>
+              <View style={styles.bandMain}>
+                <ThemedText style={styles.bandGreeting} accessibilityRole="header">
+                  {greeting}
+                </ThemedText>
+                {status}
+              </View>
+              <View style={styles.bandActions}>
+                <Button label={RECEIPT_LABEL} variant="onBrand" onPress={openReceiptScan} />
+                <Button label="Lisää meno" variant="onBrandSecondary" onPress={openAddExpense} />
+              </View>
             </View>
           </View>
 
-          {errorMessage !== '' && (
-            <ThemedText type="small" style={sharedStyles.centerText} accessibilityLiveRegion="polite">
-              {errorMessage}
-            </ThemedText>
-          )}
-        </View>
+          <View style={[styles.pageWidth, styles.wideBody]}>
+            {errorLine}
+            {newUserHint}
+            <View style={styles.columns}>
+              <View style={[styles.column, styles.mainColumn]}>
+                <TopCategoriesCard top={data.top} />
+                <RecentCard recent={data.recent} userId={session?.user.id} />
+              </View>
+              <View style={[styles.column, styles.sideColumn]}>
+                <AttentionCard warnings={data.warnings} invites={data.invites} />
+                <UpcomingCard upcoming={data.upcoming} userId={session?.user.id} />
+                <AskKariCard />
+              </View>
+            </View>
+          </View>
+        </ScrollView>
+      </ThemedView>
+    );
+  }
 
-        {isLoading ? (
-          <ActivityIndicator />
-        ) : (
-          <FlatList
-            data={expenses}
-            keyExtractor={(item) => item.id}
-            contentContainerStyle={sharedStyles.listContent}
-            onEndReached={loadMore}
-            onEndReachedThreshold={0.5}
-            ListFooterComponent={
-              isLoadingMore ? <ActivityIndicator style={styles.loadingMore} /> : null
-            }
-            ListHeaderComponent={wide && expenses.length > 0 ? ExpenseTableHeader : null}
-            ListEmptyComponent={
-              <ThemedText type="small" themeColor="textSecondary" style={sharedStyles.centerText}>
-                Ei vielä menoja. Lisää ensimmäinen yllä.
-              </ThemedText>
-            }
-            renderItem={({ item, index }) => (
-              <ExpenseListItem
-                expense={item}
-                isFirst={index === 0 && !wide}
-                isLast={index === expenses.length - 1}
-                highlighted={editingExpense?.id === item.id}
-                addedByName={
-                  item.user_id === session?.user.id
-                    ? undefined
-                    : adderNames.get(item.user_id) || 'Toinen käyttäjä'
-                }
-                actions={
-                  // Someone else's expense in a shared category: RLS lets
-                  // only its adder change it, so there's nothing to offer.
-                  item.user_id === session?.user.id ? (
-                    <RowActionMenu
-                      label={item.category?.name ?? 'Meno'}
-                      onEdit={() => startEditingExpense(item)}
-                      onDelete={() => confirmDeleteExpense(item)}
-                    />
-                  ) : null
-                }
+  return (
+    <ThemedView style={styles.container}>
+      <SafeAreaView style={styles.safeArea} edges={['top']}>
+        <ScrollView contentContainerStyle={[styles.pageWidth, styles.narrowScroll]}>
+          <View style={styles.headerRow}>
+            <ThemedText type="subtitle" style={styles.flex}>
+              {greeting}
+            </ThemedText>
+            {/* On the web Asetukset is in the site header; a phone's tab bar
+                has no room for it, so it opens from here. */}
+            {Platform.OS !== 'web' && (
+              <IconButton
+                icon="settings"
+                size={24}
+                color="text"
+                accessibilityLabel="Asetukset"
+                onPress={() => router.push('/settings')}
               />
             )}
-          />
-        )}
-      </SafeAreaView>
+          </View>
 
-      {form !== null && session && (
-        <ExpenseFormModal
-          expense={editingExpense}
-          categories={categories}
-          ownerNames={ownerNames}
-          userId={session.user.id}
-          saveError={formError}
-          onSubmit={handleSubmit}
-          onClose={closeForm}
-        />
-      )}
+          <View style={styles.actions}>
+            <Button label={RECEIPT_LABEL} onPress={openReceiptScan} />
+            <Button label="Lisää meno" variant="secondary" onPress={openAddExpense} />
+          </View>
+
+          <View style={styles.statusCard}>{status}</View>
+
+          {errorLine}
+          {newUserHint}
+          <AttentionCard warnings={data.warnings} invites={data.invites} />
+          <TopCategoriesCard top={data.top} />
+          <UpcomingCard upcoming={data.upcoming} userId={session?.user.id} />
+          <RecentCard recent={data.recent} userId={session?.user.id} />
+          <AskKariCard />
+        </ScrollView>
+      </SafeAreaView>
     </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
-  loadingMore: {
-    paddingVertical: Spacing.three,
+  container: {
+    flex: 1,
   },
-  titleRow: {
+  safeArea: {
+    flex: 1,
+    paddingTop: Spacing.three,
+  },
+  flex: {
+    flex: 1,
+  },
+  // Centers the content at the site header's measure; the scroll area
+  // itself stays full width so its web scrollbar sits at the window edge.
+  pageWidth: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: PageMaxWidth + 2 * PageGutter,
+    paddingHorizontal: PageGutter,
+  },
+  narrowScroll: {
+    gap: Spacing.three,
+    paddingBottom: Spacing.six,
+  },
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
     gap: Spacing.two,
   },
-  titleButtons: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  actions: {
     gap: Spacing.two,
+  },
+  statusCard: {
+    backgroundColor: Brand.spruce,
+    borderRadius: Spacing.three,
+    padding: Spacing.four,
+  },
+  wideScroll: {
+    paddingBottom: Spacing.six,
+  },
+  band: {
+    backgroundColor: Brand.spruce,
+  },
+  bandInner: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: Spacing.six,
+    paddingVertical: Spacing.five,
+  },
+  bandMain: {
+    flex: 1,
+    maxWidth: 600,
+    gap: Spacing.four,
+  },
+  bandGreeting: {
+    fontFamily: FontFamily.semibold,
+    fontSize: 30,
+    lineHeight: 36,
+    letterSpacing: -0.3,
+    color: Brand.markLight,
+  },
+  bandActions: {
+    width: 240,
+    gap: Spacing.two,
+  },
+  wideBody: {
+    gap: Spacing.three,
+    paddingTop: Spacing.four,
+  },
+  columns: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.four,
+  },
+  column: {
+    gap: Spacing.three,
+    minWidth: 0,
+  },
+  mainColumn: {
+    flex: 3,
+  },
+  sideColumn: {
+    flex: 2,
   },
 });

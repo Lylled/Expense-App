@@ -1,10 +1,12 @@
 import { ActivityIndicator, Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Spacing, type ThemeColor } from '@/constants/theme';
+import { Brand, Spacing, type ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'danger';
+// 'onBrand' and 'onBrandSecondary' are for a spruce-green background (Brand
+// colors, the same in both schemes), such as Etusivu's band.
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'onBrand' | 'onBrandSecondary';
 
 export type ButtonProps = {
   label: string;
@@ -21,7 +23,15 @@ export type ButtonProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-const VARIANT_COLORS: Record<ButtonVariant, { background: ThemeColor; text: ThemeColor }> = {
+const BRAND_VARIANT_COLORS = {
+  onBrand: { background: Brand.markLight, text: Brand.spruce },
+  onBrandSecondary: { background: Brand.spruceRaised, text: Brand.markLight },
+} as const;
+
+const VARIANT_COLORS: Record<
+  Exclude<ButtonVariant, keyof typeof BRAND_VARIANT_COLORS>,
+  { background: ThemeColor; text: ThemeColor }
+> = {
   primary: { background: 'primary', text: 'onPrimary' },
   secondary: { background: 'backgroundSelected', text: 'text' },
   danger: { background: 'danger', text: 'onDanger' },
@@ -42,9 +52,14 @@ export function Button({
   const theme = useTheme();
   const inactive = disabled || loading;
   // A loading button keeps its variant colors: it's busy, not unavailable.
-  const colors = disabled && !loading
+  const themeColors = disabled && !loading
     ? { background: 'backgroundElement' as const, text: 'textTertiary' as const }
-    : VARIANT_COLORS[variant];
+    : variant === 'onBrand' || variant === 'onBrandSecondary'
+      ? null
+      : VARIANT_COLORS[variant];
+  const colors = themeColors
+    ? { background: theme[themeColors.background], text: theme[themeColors.text] }
+    : BRAND_VARIANT_COLORS[variant as keyof typeof BRAND_VARIANT_COLORS];
 
   return (
     <Pressable
@@ -56,14 +71,14 @@ export function Button({
       style={({ pressed }) => [
         styles.base,
         size === 'compact' ? styles.compact : styles.regular,
-        { backgroundColor: theme[colors.background] },
+        { backgroundColor: colors.background },
         pressed && styles.pressed,
         style,
       ]}>
       {loading ? (
-        <ActivityIndicator color={theme[colors.text]} />
+        <ActivityIndicator color={colors.text} />
       ) : (
-        <ThemedText type="smallBold" themeColor={colors.text} style={styles.label}>
+        <ThemedText type="smallBold" style={[styles.label, { color: colors.text }]}>
           {label}
         </ThemedText>
       )}
