@@ -255,15 +255,15 @@ export async function addExpenses(rows: NewExpense[]): Promise<string | null> {
 export type ExpenseChange = 'update' | 'move' | 'delete';
 
 const UNCHANGED_NONE: Record<ExpenseChange, string> = {
-  update: 'Menoa ei muutettu - voit muokata vain itse lisäämiäsi menoja.',
-  move: 'Menoja ei siirretty - voit siirtää vain itse lisäämiäsi menoja.',
-  delete: 'Menoja ei poistettu - voit poistaa vain itse lisäämiäsi menoja.',
+  update: 'Menoa ei muutettu – voit muokata vain itse lisäämiäsi menoja.',
+  move: 'Menoja ei siirretty – voit siirtää vain itse lisäämiäsi menoja.',
+  delete: 'Menoja ei poistettu – voit poistaa vain itse lisäämiäsi menoja.',
 };
 
 const UNCHANGED_SOME: Record<ExpenseChange, string> = {
-  update: 'muutettiin - muiden lisäämiä menoja voi muokata vain niiden lisääjä.',
-  move: 'siirrettiin - muiden lisäämiä menoja voi siirtää vain niiden lisääjä.',
-  delete: 'poistettiin - muiden lisäämiä menoja voi poistaa vain niiden lisääjä.',
+  update: 'muutettiin – muiden lisäämiä menoja voi muokata vain niiden lisääjä.',
+  move: 'siirrettiin – muiden lisäämiä menoja voi siirtää vain niiden lisääjä.',
+  delete: 'poistettiin – muiden lisäämiä menoja voi poistaa vain niiden lisääjä.',
 };
 
 /** What to tell the user when fewer expenses changed than were asked for.

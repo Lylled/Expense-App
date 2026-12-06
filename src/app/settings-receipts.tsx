@@ -129,7 +129,7 @@ export default function SettingsReceiptsScreen() {
 
         <ThemedText type="small" themeColor="textSecondary" style={styles.disclaimer}>
           Sovellus ei ole kirjanpidollinen kuittiarkisto eikä vastaa kuittien lakisääteisestä
-          säilyttämisestä - tarkista oman kirjanpitosi tai verottajan vaatimukset erikseen.
+          säilyttämisestä – tarkista oman kirjanpitosi tai verottajan vaatimukset erikseen.
         </ThemedText>
 
         <ThemedView type="surface" style={styles.section}>

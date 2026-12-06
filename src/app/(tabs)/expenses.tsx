@@ -7,6 +7,7 @@ import { Button } from '@/components/button';
 import { RowActionMenu } from '@/components/row-action-menu';
 import { ExpenseListItem, ExpenseTableHeader } from '@/components/expense-list-item';
 import { expenseListStyles as sharedStyles } from '@/components/expense-list.styles';
+import { ListSkeleton } from '@/components/list-skeleton';
 import { StatusMessage } from '@/components/status-message';
 import { ThemedRefreshControl } from '@/components/themed-refresh-control';
 import { ThemedText } from '@/components/themed-text';
@@ -331,7 +332,9 @@ export default function ExpensesScreen() {
         </View>
 
         {isLoading ? (
-          <ActivityIndicator />
+          <View style={sharedStyles.listContent}>
+            <ListSkeleton />
+          </View>
         ) : (
           <FlatList
             data={expenses}

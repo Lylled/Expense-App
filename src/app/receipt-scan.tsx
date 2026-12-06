@@ -249,7 +249,7 @@ export default function ReceiptScanScreen() {
 
     const amounts = items.map((item) => parseAmountInput(item.priceText));
     if (amounts.some((amount) => amount === null)) {
-      setErrorMessage('Jonkin rivin summa ei kelpaa - tarkista rivien summat.');
+      setErrorMessage('Jonkin rivin summa ei kelpaa – tarkista rivien summat.');
       return;
     }
 

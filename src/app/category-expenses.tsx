@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -10,6 +10,7 @@ import { findSelectedName } from '@/components/category-dropdown.shared';
 import { CategorySearchPicker } from '@/components/category-search-picker';
 import { ExpenseListItem, ExpenseTableHeader } from '@/components/expense-list-item';
 import { expenseListStyles as sharedStyles } from '@/components/expense-list.styles';
+import { ListSkeleton } from '@/components/list-skeleton';
 import { PageBack } from '@/components/page-back';
 import { StatusMessage } from '@/components/status-message';
 import { ThemedRefreshControl } from '@/components/themed-refresh-control';
@@ -285,7 +286,9 @@ export default function CategoryExpensesScreen() {
         </View>
 
         {isLoading ? (
-          <ActivityIndicator />
+          <View style={sharedStyles.listContent}>
+            <ListSkeleton />
+          </View>
         ) : (
           <FlatList
             data={visibleExpenses}

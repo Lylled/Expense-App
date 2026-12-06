@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ArchiveCategoryModal } from '@/components/categories/archive-category-modal';
@@ -7,6 +7,7 @@ import { ArchivedCategoriesSection } from '@/components/categories/archived-cate
 import { CategoryCard, InlineCategoryForm } from '@/components/categories/category-row';
 import { PendingInviteBanner } from '@/components/categories/pending-invite-banner';
 import { ShareCategoryModal } from '@/components/categories/share-category-modal';
+import { ListSkeleton } from '@/components/list-skeleton';
 import { StatusMessage } from '@/components/status-message';
 import { ThemedRefreshControl } from '@/components/themed-refresh-control';
 import { ThemedText } from '@/components/themed-text';
@@ -265,7 +266,9 @@ export default function CategoriesScreen() {
         </View>
 
         {isLoading ? (
-          <ActivityIndicator />
+          <View style={styles.listContent}>
+            <ListSkeleton />
+          </View>
         ) : (
           <FlatList
             // numColumns can't change on a mounted list, so the key remounts

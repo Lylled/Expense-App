@@ -38,19 +38,19 @@ const SECTIONS: InfoSection[] = [
   {
     title: 'Sovelluksen lukitus',
     body:
-      'Voit halutessasi lukita sovelluksen PIN-koodilla tai biometrisellä tunnistuksella (Asetukset -> Lukitus). PIN-koodista tallennetaan vain suolattu tiiviste laitteen suojattuun tallennustilaan, ei itse koodia. Liian helppoja koodeja, kuten 0000 tai 1234, ei hyväksytä, ja muutaman väärän yrityksen jälkeen sovellus pyytää odottamaan yhä pidempään ennen seuraavaa yritystä. Lukitus poistuu, kun kirjaudut ulos.',
+      'Voit halutessasi lukita sovelluksen PIN-koodilla tai biometrisellä tunnistuksella (Asetukset › Lukitus). PIN-koodista tallennetaan vain suolattu tiiviste laitteen suojattuun tallennustilaan, ei itse koodia. Liian helppoja koodeja, kuten 0000 tai 1234, ei hyväksytä, ja muutaman väärän yrityksen jälkeen sovellus pyytää odottamaan yhä pidempään ennen seuraavaa yritystä. Lukitus poistuu, kun kirjaudut ulos.',
     nativeOnly: true,
   },
   {
     title: 'Tietojen näkyvyys',
     body:
-      'Tietokannan tasolla on rajattu, ettei kukaan voi lukea tai muokata toisen käyttäjän menoja, luokkia tai budjetteja - tämä ei ole pelkkä sovelluksen käyttöliittymän rajoitus. Kun jaat luokan, vastaanottaja näkee ennen hyväksyntäänsä vain luokan nimen ja sinun nimesi; luokan menot näkyvät hänelle vasta, kun hän hyväksyy kutsun. Jaetussa luokassa kumpikin voi muokata ja poistaa vain itse lisäämiään menoja. Profiiliisi asettamasi nimi näkyy muille sovelluksen käyttäjille, jotta jaetuissa luokissa näkee, kuka mitäkin on lisännyt.',
+      'Tietokannan tasolla on rajattu, ettei kukaan voi lukea tai muokata toisen käyttäjän menoja, luokkia tai budjetteja – tämä ei ole pelkkä sovelluksen käyttöliittymän rajoitus. Kun jaat luokan, vastaanottaja näkee ennen hyväksyntäänsä vain luokan nimen ja sinun nimesi; luokan menot näkyvät hänelle vasta, kun hän hyväksyy kutsun. Jaetussa luokassa kumpikin voi muokata ja poistaa vain itse lisäämiään menoja. Profiiliisi asettamasi nimi näkyy muille sovelluksen käyttäjille, jotta jaetuissa luokissa näkee, kuka mitäkin on lisännyt.',
   },
   {
     title: 'Kuittien kuvat',
     body: IS_WEB
       ? 'Selaimessa kuittikuvaa ei tallenneta mihinkään. Kun luet kuitin, kuva sekä aiempien menojesi kuvaukset ja luokat lähetetään Googlen Gemini-tekoälypalveluun, joka tunnistaa kuitin rivit ja ehdottaa niille luokat. Google ei käytä kuvia eikä menotietojasi tuotteidensa tai tekoälymalliensa kehittämiseen. Muulloin kuvia ei lähetetä mihinkään.'
-      : 'Päätät itse, tallennetaanko kuittikuva ollenkaan ja mihin (Asetukset -> Kuittikuvat) - vaihtoehdot ovat sovelluksen oma tallennustila, laitteen kuvagalleria tai ei tallennusta lainkaan. Kuva tallentuu vasta, kun tallennat kuitin menot, ja vain tähän laitteeseen. Kun luet kuitin kuittiskannauksella, kuva sekä aiempien menojesi kuvaukset ja luokat lähetetään Googlen Gemini-tekoälypalveluun, joka tunnistaa kuitin rivit ja ehdottaa niille luokat. Google ei käytä kuvia eikä menotietojasi tuotteidensa tai tekoälymalliensa kehittämiseen. Muulloin kuvia ei lähetetä mihinkään.',
+      : 'Päätät itse, tallennetaanko kuittikuva ollenkaan ja mihin (Asetukset › Kuittikuvat) – vaihtoehdot ovat sovelluksen oma tallennustila, laitteen kuvagalleria tai ei tallennusta lainkaan. Kuva tallentuu vasta, kun tallennat kuitin menot, ja vain tähän laitteeseen. Kun luet kuitin kuittiskannauksella, kuva sekä aiempien menojesi kuvaukset ja luokat lähetetään Googlen Gemini-tekoälypalveluun, joka tunnistaa kuitin rivit ja ehdottaa niille luokat. Google ei käytä kuvia eikä menotietojasi tuotteidensa tai tekoälymalliensa kehittämiseen. Muulloin kuvia ei lähetetä mihinkään.',
   },
   {
     title: 'Tekoälyavustaja',
@@ -64,8 +64,8 @@ const SECTIONS: InfoSection[] = [
   {
     title: 'Tietojen poistaminen',
     body: IS_WEB
-      ? 'Voit poistaa tilisi ja kaikki tietosi pysyvästi milloin tahansa (Asetukset -> Profiili -> Poista profiili). Jos olit jakanut luokkia, myös muiden niihin lisäämät menot poistuvat.'
-      : 'Voit poistaa tilisi ja kaikki tietosi pysyvästi milloin tahansa (Asetukset -> Profiili -> Poista profiili). Jos olit jakanut luokkia, myös muiden niihin lisäämät menot poistuvat. Laitteeseen tai sen kuvagalleriaan tallennetut kuittikuvat eivät poistu tilin mukana - poista ne Asetukset -> Kuittikuvat -kohdasta tai galleriasta.',
+      ? 'Voit poistaa tilisi ja kaikki tietosi pysyvästi milloin tahansa (Asetukset › Profiili › Poista profiili). Jos olit jakanut luokkia, myös muiden niihin lisäämät menot poistuvat.'
+      : 'Voit poistaa tilisi ja kaikki tietosi pysyvästi milloin tahansa (Asetukset › Profiili › Poista profiili). Jos olit jakanut luokkia, myös muiden niihin lisäämät menot poistuvat. Laitteeseen tai sen kuvagalleriaan tallennetut kuittikuvat eivät poistu tilin mukana – poista ne Asetukset › Kuittikuvat -kohdasta tai galleriasta.',
   },
 ];
 

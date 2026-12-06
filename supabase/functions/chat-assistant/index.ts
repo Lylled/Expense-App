@@ -122,7 +122,7 @@ function validateRequestBody(body: RequestBody): string | null {
     return 'messages-kenttä puuttuu tai on tyhjä.';
   }
   if (body.messages.length > MAX_MESSAGES) {
-    return 'Keskustelu on liian pitkä - aloita uusi keskustelu.';
+    return 'Keskustelu on liian pitkä – aloita uusi keskustelu.';
   }
   if (!body.messages.every(isChatMessage)) {
     return 'messages-kenttä on virheellinen.';

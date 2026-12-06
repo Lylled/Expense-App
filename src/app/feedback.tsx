@@ -13,7 +13,7 @@ export default function FeedbackScreen() {
       <ThemedView type="surface" style={settingsStyles.section}>
         <ThemedText type="small" themeColor="textSecondary">
           Huomasitko virheen sovelluksen toiminnassa, tai keksitkö toiminnon, joka puuttuu? Ota
-          yhteyttä sähköpostitse - jokainen viesti luetaan.
+          yhteyttä sähköpostitse – jokainen viesti luetaan.
         </ThemedText>
         <Button
           label={FEEDBACK_EMAIL}
