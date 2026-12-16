@@ -46,6 +46,8 @@ Supabase logs are kept briefly on the free tier and one query covers at most 24 
 
 Both camps reject direct client inserts into a metrics table: RLS controls who owns a row, not how many rows there are.
 
+**Decision (author, 2026-12-16):** results files only. The harness is the system of record; no metrics table.
+
 ### 5. Reproducibility of the benchmark (design, codebase-details, implementation-readiness, comprehension)
 
 - `gemini-flash-lite-latest` is a moving alias (parse-receipt:28), and both models can be swapped through env. Record the model the API reports for each call (Gemini's `modelVersion`, Anthropic's `model`) and Gemini's `usageMetadata`, which the function currently throws away (lines 291-292).
@@ -112,6 +114,7 @@ Each AI response reports its own timings, summed tokens, attempts, model version
   * A "benchmark mode" that bypasses daily limits in code.
   * p99 at small sample sizes.
   * An LLM judge for free-text answer quality.
+  * A database table for metrics (decided: results files only).
   * Storing message content, receipt values, amounts or store names in any metric.
 
 ## Alternatives Weighed
@@ -129,8 +132,8 @@ Each AI response reports its own timings, summed tokens, attempts, model version
 
 Decisions to settle in `/egm:egm-draft`:
 
-1. **Durable store:** benchmark results files only (no migration), or also a server-written table via a capped security-definer RPC. The reviewers split on this; the deciding question is whether numbers from real use outside benchmark runs are needed before real users exist.
-2. **How diagnostics leave the functions:** response metadata or `Server-Timing` header (needs `Access-Control-Expose-Headers` for web) plus one structured log line, versus an RPC call per request.
+1. **Durable store - decided (author, 2026-12-16):** benchmark results files only. No new table, no migration 022 for metrics, no RLS changes. A server-written table can be reconsidered once there are real users.
+2. **How diagnostics leave the functions:** response metadata or a `Server-Timing` header (the latter needs `Access-Control-Expose-Headers` for web), plus one structured log line per call as a cross-check.
 3. **Daily limits during benchmark runs:** spread over days, several test accounts, or a temporary env raise with a documented restore step.
 4. **Gemini retry policy and quota rule:** retry count, total deadline, optional fallback model, and whether a scan that fails upstream returns its quota.
 5. **Headline latency definition** and per-question-type targets, set after a pilot run.
