@@ -33,14 +33,14 @@ The solution is a benchmark script plus small changes inside the two edge functi
 
 ## Goals
 
-1.  **Latency with one headline number per feature.** For receipts: time from sending the request to receiving the parsed result. For Kari: time from sending the question to receiving the answer. Each run also reports a breakdown: for receipts, time spent in Gemini calls versus the rest (network and function); for Kari, time spent in model calls plus tool execution versus the rest. The headline does not include picking the photo, uploading it over a phone connection or drawing the form in the app; the benchmark runs on the owner's computer and network, and the demo states this in words. Kari is reported separately per question type (lookup, multi-tool, chart, proposal).
+1.  **Latency with one headline number per feature.** For receipts: time from sending the request to receiving the parsed result. For Kari: time from sending the question to receiving the answer. Each run also reports a three-part breakdown: model time (`modelMs`; for Kari this includes tool execution), the rest of the function (`totalMs - modelMs`), and network plus gateway (`clientMs - totalMs`, where `clientMs` is the script's own measurement). The headline does not include picking the photo, uploading it over a phone connection or drawing the form in the app; the benchmark runs on the owner's computer and network, and the demo states this in words. Kari is reported separately per question type (lookup, multi-tool, chart, proposal).
 2.  **Summary statistics with their sample size.** Every latency summary shows n (number of requests), the median and the maximum. p95 is shown only when n >= 100. p99 is shown only when n >= 500.
 3.  **Error rate by cause.** Each request ends in exactly one outcome from the list in Part 1 (`success`, `success_after_retry`, `upstream_overloaded`, `upstream_error`, `timeout`, `invalid_output`, `fallback_reply`, `quota`, `validation`, `auth`, `internal`, plus the client-side `no_diagnostics` and `client_network_error`). The rates are defined in Part 3. The function's own daily-quota response (HTTP 429, outcome `quota`) is counted but kept out of the model error rate.
 4.  **Accurate token counts and cost.** Kari's tokens are summed over every model call in the tool loop, including cache reads and cache writes. Cost is computed when the report is made, from the stored token counts and a dated price table, not stored as a fixed number.
-5.  **Receipt field accuracy against known answers.** For each of up to 48 distinct receipts: total amount, date and store name compared with hand-written correct values using the rules in Part 2; per-item category reported as an indicative figure. Accuracy is computed per run over its distinct receipts, never pooled across runs, and shown with a 95% confidence interval.
+5.  **Receipt field accuracy against known answers.** For each of up to 48 distinct receipts: total amount, date and store name compared with hand-written correct values using the rules in Part 2; per-item category reported as an indicative figure. Accuracy is computed per run over the receipts whose request succeeded, never pooled across runs, and shown with a 95% confidence interval; failed requests count in the error rates, not in accuracy.
 6.  **Kari correctness on structured checks.** For each fixed question: did the answer contain the expected number computed from the test account's data, and did it include a chart or proposal card when one was expected.
 7.  **Repeatability.** Every run records the git commit, the model version each API reported, the date and time, and a fixture-set version. Inputs that affect results (the encoded photos, the category list and history sent with each scan, the test account's data) are frozen.
-8.  **Evidence for the first fix, measured inside each request.** With retries on, each receipt request records every Gemini attempt. The first attempt is what the code without retries would have done for that same request, under the same Gemini load. The report compares "first attempt only" with "after retries" over the same requests. One short day with retries off checks that the derived "first attempt only" figure matches real single-attempt behaviour.
+8.  **Evidence for the first fix, measured inside each request.** With retries on, each receipt request records every Gemini attempt. The first attempt is what the code without retries would have done for that same request, under the same Gemini load. The report compares "first attempt only" with "after retries" over the same requests. One short day with retries off is a functional check: every response has `maxAttempts` 1 and one `calls` entry, and its outcome follows the same mapping as the derived "first attempt only" outcome. It is not a statistical comparison, because one day under one day's load cannot confirm or refute the derived figure.
 
 ## Non-Goals
 
@@ -130,6 +130,7 @@ diagnostics = {
   modelMs:     parse-receipt: sum of Gemini call times;
                chat-assistant: sum of tool-round times (model plus tools),
   maxAttempts: parse-receipt only: the attempt limit in effect,
+  waitMs:      parse-receipt only: total time spent waiting between attempts,
   calls: [     one entry per model call
     { model, ms, status (parse-receipt) | stopReason (chat-assistant),
       tokens: { input, output, cacheRead, cacheWrite } | null }
@@ -171,7 +172,7 @@ One Node script, `benchmark/run.mjs`, following the pattern of `scripts/seed-tes
 **Receipt field matching rules (fixed before the first run)**
 
 *   Total: equal to the cent after parsing both as numbers; a missing total is wrong.
-*   Date: equal as calendar dates; a missing date is wrong. The comparison uses the function's response, not the app screen, which fills a missing date with today.
+*   Date: equal as calendar dates after converting the response's `pp.kk.vvvv` date; a missing or unconvertible date is wrong. The comparison uses the function's response, not the app screen, which fills a missing date with today.
 *   Store name: equal after lower-casing, replacing every punctuation character with a space, removing a final `oy`, `oyj`, `ab`, `ky` or `tmi` word, and collapsing spaces.
 *   Category: per line item, by position, up to the shorter of the two item lists; extra or missing items count as wrong; the denominator is the number of items in the correct values. Reported as indicative only.
 
@@ -192,14 +193,14 @@ benchmark/
 
 The `report` command reads the named run folders and writes a Markdown report. Its figures:
 
-*   **Latency**: n, median, max, p95 (n >= 100), p99 (n >= 500), per feature and, for Kari, per question type; the model share of the time (`modelMs` / `totalMs`); the number of cold-start requests.
+*   **Latency**: n, median, max, p95 (n >= 100), p99 (n >= 500), per feature and, for Kari, per question type; the three-part breakdown of Goal 1 (median of each part); the number of cold-start requests.
 *   **Rates** over all requests except the warm-up, with `quota`, `validation` and `auth` left out of the denominator:
     *   final success rate = (`success` + `success_after_retry`) / denominator; `fallback_reply` is not a success;
     *   model error rate = (`upstream_overloaded` + `upstream_error` + `timeout` + `invalid_output` + `fallback_reply` + `no_diagnostics` + `client_network_error`) / denominator;
     *   `internal` is listed separately (configuration or quota-counter failures, not model failures).
-*   **First attempt only versus after retries (receipts)**: for each request, the "first attempt only" outcome is the final outcome when there was one attempt, otherwise derived from the first attempt's status; its latency is `calls[0].ms + (totalMs - modelMs)`. The report shows success rate and latency both ways over the same requests, and separately the sanity-day runs (`maxAttempts` 1).
+*   **First attempt only versus after retries (receipts)**: for each request, the "first attempt only" outcome is the final outcome when there was one attempt, otherwise derived from the first attempt's status; its latency is `calls[0].ms + (totalMs - modelMs - waitMs)`, which removes the later attempts and the waits between them. Both sides of the comparison use the server-side `totalMs`, so network time does not differ between them. The report shows success rate and latency both ways over the same requests. Sanity-day runs (`maxAttempts` 1) are listed separately with the result of the functional check in Goal 8.
 *   **Kari answer completeness**: the number of requests whose final `stopReason` is not `end_turn` (cut off at the token limit or at the round limit).
-*   **Accuracy (receipts)**: per run, with n = distinct receipts in that run and a 95% Wilson interval; across runs only the lowest and highest per-run value (stability), never a pooled figure.
+*   **Accuracy (receipts)**: per run, over requests with outcome `success` or `success_after_retry` only; n is that count, shown next to the number of receipts sent; with a 95% Wilson interval; across runs only the lowest and highest per-run value (stability), never a pooled figure.
 *   **Per-day spread**: the lowest and highest per-run median.
 *   **Tokens and cost**: totals per feature and question type, costed from `benchmark/prices.json`.
 *   **Warnings**: runs whose reported model versions differ (an alias can move), and models with no price.
@@ -216,10 +217,12 @@ The script calls the deployed function, which uses the project's own Anthropic k
 
 ### Rollout order
 
-1.  Set the `GEMINI_MAX_ATTEMPTS` secret to 1, then deploy both changed functions (pasted into the Supabase dashboard). The previous versions are tagged in git first. The app ignores the new `diagnostics` field, so it needs no change and no release.
-2.  Freeze the fixtures and run one sanity day (`receipts`; `chat` can start the same day, as Kari is not affected by the retry).
-3.  Delete the secret (default 3 attempts) and run the benchmark on further days until the wanted n is reached (about 3 receipt days for n >= 100).
-4.  Write the report.
+Each day below uses the test account's daily quota on its own, so the steps do not share a day.
+
+1.  **Day 0: deploy and check.** Tag the previous versions in git, then deploy both changed functions (pasted into the Supabase dashboard). The app ignores the new `diagnostics` field, so it needs no change and no release. Run the manual checks in the Verification Plan, the invalid-model check at a low-traffic time. Afterwards restore `GEMINI_MODEL` and set the `GEMINI_MAX_ATTEMPTS` secret to 1.
+2.  **Day 1: freeze and pilot.** Freeze the fixtures, run the pilot (`receipts --limit 5`, `chat --limit 2`) and its report, and decide the Claude budget from it.
+3.  **Day 2: sanity day.** A full `receipts` run with `GEMINI_MAX_ATTEMPTS=1`. A full `chat` run can start the same day, as Kari is not affected by the retry.
+4.  **Day 3 onwards.** Delete the secret (default 3 attempts) and run the benchmark on further days until the wanted n is reached (about 3 receipt days for n >= 100), then write the report.
 
 Rollback for each function is pasting the previous version back into the dashboard. `GEMINI_MAX_ATTEMPTS=1` turns retries off without a redeploy.
 
@@ -325,6 +328,7 @@ The decisions below were made by the author during the brainstorm and drafting; 
 *   **A model alias may move during the campaign** (`gemini-flash-lite-latest`, `claude-sonnet-5-5`). The model version is recorded per model call and the report warns when it differs between runs.
 *   **Sample size is limited by the daily quotas.** About 48 receipts and 20 questions a day: receipt p95 takes about 3 days, Kari p95 over all types about 5 days, and per-type p95 or any p99 is not realistic. The report shows only median and maximum where n is smaller.
 *   **A failing receipt request now waits longer in the typical case.** Today a Gemini overload fails after 3.5-5.5 seconds; with retries it can take up to the 20-second budget before failing. The worst case (60 s today) gets shorter.
+*   **The invalid-model check on day 0 breaks receipt reading for every user while it runs** (a few minutes). Mitigation: run it at a low-traffic time and restore `GEMINI_MODEL` immediately after.
 *   **Diagnostics are visible to every app user** (for example in browser developer tools): model versions, token counts and timings of their own request. Accepted; it contains no secrets and no other user's data.
 
 ## Non-Functional Requirements
@@ -358,7 +362,7 @@ The decisions below were made by the author during the brainstorm and drafting; 
 
 | Phase | Items | Exit check |
 | :--- | :--- | :--- |
-| A. Edge functions | 1, 2 | Deployed with `GEMINI_MAX_ATTEMPTS=1`; manual checks in the Verification Plan pass |
+| A. Edge functions | 1, 2 | Deployed; manual checks in the Verification Plan pass; `GEMINI_MODEL` restored and `GEMINI_MAX_ATTEMPTS` set to 1 (Rollout day 0) |
 | B. Benchmark logic | 3, 5, 6, 7 | `npm test` and `npm run lint` pass |
 | C. Script and fixtures | 4, 8, 9, 10, 11 | `freeze` and the pilot runs work; run folders hold no content |
 | D. Documentation | 12, 13 | CLAUDE.md and PROGRESS.md updated |
@@ -373,7 +377,7 @@ The decisions below were made by the author during the brainstorm and drafting; 
     *   Module level: `let warm = false`; constants `RETRY_WAITS_MS = [1000, 2000]`, `RETRY_JITTER = 0.3`, `GEMINI_BUDGET_MS = 20_000` (replaces `GEMINI_TIMEOUT_MS`), `MIN_ATTEMPT_MS = 3000`. `maxAttempts = Math.min(3, Math.max(1, Math.floor(Number(Deno.env.get('GEMINI_MAX_ATTEMPTS'))) || 3))`.
     *   Local helpers (no shared imports, by convention):
         *   `newDiagnostics(fn)`: returns `{ v: 1, requestId: crypto.randomUUID(), fn, coldStart: !warm, startedAt: performance.now(), calls: [] }`, then sets `warm = true`.
-        *   `jsonResponse(body, status, d, outcome)`: inside `try`, fills `d.outcome`, `d.httpStatus = status`, `d.totalMs`, `d.modelMs` (sum of `calls[].ms`), `d.maxAttempts`, removes `startedAt`, writes `console.log(JSON.stringify({ diagnostics: d }))`; on any error uses `null`. Then returns the response with `diagnostics` added to the body object.
+        *   `jsonResponse(body, status, d, outcome)`: inside `try`, fills `d.outcome`, `d.httpStatus = status`, `d.totalMs`, `d.modelMs` (sum of `calls[].ms`), `d.maxAttempts`, `d.waitMs` (sum of the waits actually slept, 0 for one attempt), removes `startedAt`, writes `console.log(JSON.stringify({ diagnostics: d }))`; on any error uses `null`. Then returns the response with `diagnostics` added to the body object.
     *   Call sites (12 `jsonResponse` calls; HTTP statuses unchanged):
 
         | Line | Case | Outcome |
@@ -433,7 +437,7 @@ The decisions below were made by the author during the brainstorm and drafting; 
     *   Setup (not for `freeze` and `report`): read `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` from `.env.local`, decoded as in `scripts/seed-test-data.mjs` (UTF-8 or UTF-16 with BOM, `KEY=value` lines); sign in with `BENCH_EMAIL` / `BENCH_PASSWORD` from the process environment. Read `FIXTURE_VERSION`. Get the git commit with `git rev-parse --short HEAD`.
     *   `freeze`: for each file in `fixtures/photos/`, `sharp(file).rotate().jpeg({ quality: 80 })` without resizing, written to `fixtures/encoded/<same name>.jpg`; append the `sharp` version and the date to `FIXTURE_VERSION`.
     *   Warm-up: one request that fails validation (receipts: `{ mimeType: 'image/jpeg', categories: [], history: [] }`; chat: `{ messages: [] }`), stored with `warmup: true`. Any outcome other than `validation` stops the run. A failed sign-in, a connection failure or HTTP 526/503 stops it with a message to check whether the project is paused.
-    *   `receipts`: for each row of `receipts.csv` in order, read `fixtures/encoded/<file>`, start the timer, `fetch` `${url}/functions/v1/parse-receipt` with `Authorization: Bearer <access token>` and `apikey` headers, body `{ imageBase64, mimeType: 'image/jpeg', categories, history }` from `receipt-inputs.json`; stop the timer when the body has been read. Compare with `lib.matchReceipt`. When the outcome is `quota`, write that line, set `stoppedBy: 'quota'`, send no more.
+    *   `receipts`: for each row of `receipts.csv` in order, read `fixtures/encoded/<file>`, start the timer, `fetch` `${url}/functions/v1/parse-receipt` with `Authorization: Bearer <access token>` and `apikey` headers, body `{ imageBase64, mimeType: 'image/jpeg', categories, history }` from `receipt-inputs.json`; stop the timer when the body has been read. Compare with `lib.matchReceipt`. When the outcome is `quota`, write that line, set `stoppedBy: 'quota'`, send no more; unsent rows are not written to `calls.jsonl`, and `run.json` records how many rows were sent.
     *   `chat`: read the account's categories and expenses once through supabase-js; check that every category named in `questions.json` resolves (see `lib.expectedFor`) before sending anything. For each question send `{ messages: [{ role: 'user', content: question.text }] }` to `chat-assistant`, time it the same way, check with `lib.checkChatAnswer`. Same quota handling.
     *   Outcome per line: `diagnostics.outcome` when the body is JSON with a `diagnostics` object; `no_diagnostics` otherwise (including `diagnostics: null` and non-JSON bodies); `client_network_error` when `fetch` throws.
     *   Write `benchmark/results/<YYYY-MM-DD>-<receipts|chat>-<NN>/` (local date; `NN` is the next free two-digit number for that date and command, from 01) with `run.json` (start and end time, git commit, fixture version, command, options, `stoppedBy`, notes) and `calls.jsonl` (one line per request: item id, question type for chat, `warmup`, `clientMs`, `httpStatus`, `outcome`, `diagnostics`, match results). Print n, median, max, outcome counts, tokens and estimated cost at the end.
@@ -448,7 +452,7 @@ The decisions below were made by the author during the brainstorm and drafting; 
     *   `summarizeLatency(values)`: `{ n, median, max, p95 | null, p99 | null }`.
     *   `wilsonInterval(successes, n)`: 95% interval, z = 1.96.
     *   `normalizeStoreName(name)`: per the rule in Part 2.
-    *   `matchReceipt(response, truth, labelsById)`: `{ total, date, store, categories: { correct, total } }` per the rules in Part 2. The response date is ISO `YYYY-MM-DD`; the CSV date is ISO `YYYY-MM-DD`. `labelsById` maps a category id from `receipt-inputs.json` to its `label`, compared with the CSV's labels.
+    *   `matchReceipt(response, truth, labelsById)`: `{ total, date, store, categories: { correct, total } }` per the rules in Part 2. The response date is `pp.kk.vvvv` (the format `parse-receipt` asks Gemini for, `index.ts:55`) and is converted with a copy of `parseFinnishDate` from `src/lib/expenses.ts` before comparison; a date that does not convert is wrong. The CSV date is ISO `YYYY-MM-DD`. `labelsById` maps a category id from `receipt-inputs.json` to its `label`, compared with the CSV's labels.
     *   `expectedFor(check, expenses, categories)`: for `kind: 'sum'`, `category` is matched case-insensitively to the name of exactly one non-archived category without subcategories (otherwise it throws, and the script stops before sending); returns the sum of `amount` over expenses with `expense_date` in `month` (`YYYY-MM`) and, when `category` is not null, that exact `category_id`; rounded to the cent.
     *   `checkChatAnswer(question, response, expected)`: every check must pass.
         *   `sum`: the reply contains the expected amount as a number not adjacent to other digits, either with two decimals and a decimal comma, or rounded to whole euros; thousands grouped with U+0020, U+00A0 or U+202F, or not grouped. Examples for 25307.19: `25 307,19`, `25307,19`, `25 307`.
@@ -462,7 +466,7 @@ The decisions below were made by the author during the brainstorm and drafting; 
 #### 6. `benchmark/lib.test.js` (Create)
 
 *   **Type / Scope**: Jest unit tests, run by the root `npm test`.
-*   **Proposed Changes**: percentile thresholds (p95 null at n = 99, present at n = 100; p99 null at n = 499) and the even-n median; Wilson interval for 45/50 (about 0.786 to 0.957); store names ("K-Market Kamppi" equals "k market kamppi", "Alko Oy" equals "ALKO", "Oy Matkahuolto" keeps its leading "oy"); date and total matching including missing values; category alignment with differing item counts; `expectedFor` with a category, with `null`, and an error for a category that has subcategories; amount detection (U+00A0, U+202F, regular space, no grouping, whole euros, no match inside a longer number); `priceFor` prefix match and unknown model; `costOf` with cache reads, writes and `null` tokens; `withoutRetry` for one and several attempts; `summarize` leaves out `warmup`, keeps `quota`, `validation` and `auth` out of the rate denominators, counts `no_diagnostics` as a model error, and does not count `fallback_reply` as a success.
+*   **Proposed Changes**: percentile thresholds (p95 null at n = 99, present at n = 100; p99 null at n = 499) and the even-n median; Wilson interval for 45/50 (about 0.786 to 0.957); store names ("K-Market Kamppi" equals "k market kamppi", "Alko Oy" equals "ALKO", "Oy Matkahuolto" keeps its leading "oy"); date matching with a `pp.kk.vvvv` response date, a missing date and an invalid date; total matching including a missing total; category alignment with differing item counts; `expectedFor` with a category, with `null`, and an error for a category that has subcategories; amount detection (U+00A0, U+202F, regular space, no grouping, whole euros, no match inside a longer number); `priceFor` prefix match and unknown model; `costOf` with cache reads, writes and `null` tokens; `withoutRetry` for one and several attempts, subtracting `waitMs`; accuracy counted only over `success` and `success_after_retry`; `summarize` leaves out `warmup`, keeps `quota`, `validation` and `auth` out of the rate denominators, counts `no_diagnostics` as a model error, and does not count `fallback_reply` as a success.
 
 #### 7. `benchmark/prices.json` (Create)
 
@@ -482,7 +486,7 @@ The decisions below were made by the author during the brainstorm and drafting; 
 #### 9. `benchmark/README.md` (Create)
 
 *   **Type / Scope**: Owner documentation.
-*   **Proposed Changes**: setup (`npm install --prefix benchmark`, `BENCH_EMAIL`/`BENCH_PASSWORD`); freezing a campaign (seed once, capture `receipt-inputs.json` from the web build's developer tools, `freeze`); the matching rules and Kari check format; the checklist before each run (project active, Anthropic spend limit set with headroom, no other scans or Kari messages on the test account that day, no receipt content in `--notes`); the sanity day with `GEMINI_MAX_ATTEMPTS=1` and the normal days; how to read the report, including why p95/p99 may be blank and how "first attempt only" is derived; keeping a copy of the fixtures off the laptop; a short glossary for the demo (median in plain words, cold start, tool round).
+*   **Proposed Changes**: setup (`npm install --prefix benchmark`, `BENCH_EMAIL`/`BENCH_PASSWORD`); freezing a campaign (seed once, capture `receipt-inputs.json` from the web build's developer tools, `freeze`); the matching rules and Kari check format; the checklist before each run (project active, Anthropic spend limit set with headroom, no other scans or Kari messages on the test account that day, no receipt content in `--notes`); the rollout days (deploy and checks, freeze and pilot, sanity day with `GEMINI_MAX_ATTEMPTS=1` as a functional check, normal days); how to read the report, including why p95/p99 may be blank and how "first attempt only" is derived; keeping a copy of the fixtures off the laptop; a short glossary for the demo (median in plain words, cold start, tool round).
 
 #### 10. `benchmark/results/.gitkeep` (Create)
 
