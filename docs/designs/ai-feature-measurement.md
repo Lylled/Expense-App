@@ -4,7 +4,7 @@
 *   **Status:** Accepted (2026-12-17)
 *   **Date:** 2026-12-16 (revised 2026-12-17 after the EGM review)
 *   **Predecessor:** [concepts_brief.md](../egm/concepts_brief.md)
-*   **Review:** [consolidated_review_report.md](../egm/consolidated_review_report.md)
+*   **Review:** [consolidated_review_report.md](../egm/consolidated_review_report.md), then an EGM Lite review of the revision on 2026-12-17 (five fixes: response date format, retry waits in the first-attempt latency, accuracy denominator, rollout days, sanity-day check)
 *   **Tracking issue:** [Lylled/Expense-App#69](https://github.com/Lylled/Expense-App/issues/69)
 
 --------------------------------------------------------------------------------
@@ -40,7 +40,7 @@ The solution is a benchmark script plus small changes inside the two edge functi
 5.  **Receipt field accuracy against known answers.** For each of up to 48 distinct receipts: total amount, date and store name compared with hand-written correct values using the rules in Part 2; per-item category reported as an indicative figure. Accuracy is computed per run over the receipts whose request succeeded, never pooled across runs, and shown with a 95% confidence interval; failed requests count in the error rates, not in accuracy.
 6.  **Kari correctness on structured checks.** For each fixed question: did the answer contain the expected number computed from the test account's data, and did it include a chart or proposal card when one was expected.
 7.  **Repeatability.** Every run records the git commit, the model version each API reported, the date and time, and a fixture-set version. Inputs that affect results (the encoded photos, the category list and history sent with each scan, the test account's data) are frozen.
-8.  **Evidence for the first fix, measured inside each request.** With retries on, each receipt request records every Gemini attempt. The first attempt is what the code without retries would have done for that same request, under the same Gemini load. The report compares "first attempt only" with "after retries" over the same requests. One short day with retries off is a functional check: every response has `maxAttempts` 1 and one `calls` entry, and its outcome follows the same mapping as the derived "first attempt only" outcome. It is not a statistical comparison, because one day under one day's load cannot confirm or refute the derived figure.
+8.  **Evidence for the first fix, measured inside each request.** With retries on, each receipt request records every Gemini attempt. The first attempt is what the code without retries would have done for that same request, under the same Gemini load, with one difference: attempt 1 has the 20-second budget, not today's 60-second timeout. The report compares "first attempt only" with "after retries" over the same requests. One day with retries off (a full receipts run) is a functional check: every response has `maxAttempts` 1 and one `calls` entry, and its outcome follows the same mapping as the derived "first attempt only" outcome. It is not a statistical comparison, because one day under one day's load cannot confirm or refute the derived figure.
 
 ## Non-Goals
 
@@ -163,7 +163,7 @@ One Node script, `benchmark/run.mjs`, following the pattern of `scripts/seed-tes
 *   **Freezing the fixtures, once per measurement campaign.**
     *   The test account is seeded once with `scripts/seed-test-data.mjs`, and the seed date is recorded in `FIXTURE_VERSION`. Re-seeding mid-campaign changes the data and starts a new campaign.
     *   The category list and history are captured from a real scan: in the web build, signed in as the test account, the owner scans any receipt and copies the `categories` and `history` fields of the request body from the browser's developer tools into `receipt-inputs.json`. This captures exactly what the app sends (flattened category labels, archived categories left out, up to 150 deduplicated history entries).
-    *   `node benchmark/run.mjs freeze` re-encodes each original photo once, the way the app does (EXIF rotation applied, JPEG quality 80, no resize), and writes the encoded files and the encoder version. Runs send these stored bytes, so request sizes stay the same between runs.
+    *   `node benchmark/run.mjs freeze` re-encodes each original photo once, approximately as the native app does (EXIF rotation applied, JPEG quality 80, no resize), and writes the encoded files and the encoder version. Runs send these stored bytes, so request sizes stay the same between runs.
 *   **Expected answers for Kari are computed at run time** from the test account's own expenses, read through supabase-js with the user's session, so they are the same rows Kari's `get_expenses` can read. The check format and rules are in the Detailed Implementation Plan (items 5 and 8). Questions name an absolute month in their text and use only categories without subcategories (or all categories), because `get_expenses` filters on the exact category and a parent-plus-children sum would have two defensible answers.
 *   **Order and pacing.** Requests are sent one at a time, never in parallel. Before a run the script sends one warm-up request that fails validation (for receipts a body without `imageBase64`, for Kari `{ messages: [] }`). It reaches the function through the gateway, starts the instance and uses no quota or tokens. Any outcome other than `validation` stops the run; a failed sign-in, a connection failure or HTTP 526/503 from Supabase stops it with a message to check whether the project is paused.
 *   **Responses without diagnostics.** When the response body is not JSON, has no valid `diagnostics`, or carries `diagnostics: null`, the script assigns `no_diagnostics`; when the request fails on the client side (network error), `client_network_error`. Both count in the model error rate.
@@ -193,7 +193,7 @@ benchmark/
 
 The `report` command reads the named run folders and writes a Markdown report. Its figures:
 
-*   **Latency**: n, median, max, p95 (n >= 100), p99 (n >= 500), per feature and, for Kari, per question type; the three-part breakdown of Goal 1 (median of each part); the number of cold-start requests.
+*   **Latency**: n, median, max, p95 (n >= 100), p99 (n >= 500), per feature and, for Kari, per question type; the three-part breakdown of Goal 1 (median of each part; for receipts the function part includes reading the request body, so part of the upload time can land there rather than in the network part); the number of cold-start requests.
 *   **Rates** over all requests except the warm-up, with `quota`, `validation` and `auth` left out of the denominator:
     *   final success rate = (`success` + `success_after_retry`) / denominator; `fallback_reply` is not a success;
     *   model error rate = (`upstream_overloaded` + `upstream_error` + `timeout` + `invalid_output` + `fallback_reply` + `no_diagnostics` + `client_network_error`) / denominator;
@@ -219,7 +219,7 @@ The script calls the deployed function, which uses the project's own Anthropic k
 
 Each day below uses the test account's daily quota on its own, so the steps do not share a day.
 
-1.  **Day 0: deploy and check.** Tag the previous versions in git, then deploy both changed functions (pasted into the Supabase dashboard). The app ignores the new `diagnostics` field, so it needs no change and no release. Run the manual checks in the Verification Plan, the invalid-model check at a low-traffic time. Afterwards restore `GEMINI_MODEL` and set the `GEMINI_MAX_ATTEMPTS` secret to 1.
+1.  **Day 0: deploy and check.** Tag the previous versions in git, then deploy both changed functions (pasted into the Supabase dashboard). The app ignores the new `diagnostics` field, so it needs no change and no release. Run the manual checks in the Verification Plan, the invalid-model check at a low-traffic time. Afterwards delete the temporary `GEMINI_MODEL` secret (the function then uses its built-in default model) and set the `GEMINI_MAX_ATTEMPTS` secret to 1.
 2.  **Day 1: freeze and pilot.** Freeze the fixtures, run the pilot (`receipts --limit 5`, `chat --limit 2`) and its report, and decide the Claude budget from it.
 3.  **Day 2: sanity day.** A full `receipts` run with `GEMINI_MAX_ATTEMPTS=1`. A full `chat` run can start the same day, as Kari is not affected by the retry.
 4.  **Day 3 onwards.** Delete the secret (default 3 attempts) and run the benchmark on further days until the wanted n is reached (about 3 receipt days for n >= 100), then write the report.
@@ -328,7 +328,7 @@ The decisions below were made by the author during the brainstorm and drafting; 
 *   **A model alias may move during the campaign** (`gemini-flash-lite-latest`, `claude-sonnet-5-5`). The model version is recorded per model call and the report warns when it differs between runs.
 *   **Sample size is limited by the daily quotas.** About 48 receipts and 20 questions a day: receipt p95 takes about 3 days, Kari p95 over all types about 5 days, and per-type p95 or any p99 is not realistic. The report shows only median and maximum where n is smaller.
 *   **A failing receipt request now waits longer in the typical case.** Today a Gemini overload fails after 3.5-5.5 seconds; with retries it can take up to the 20-second budget before failing. The worst case (60 s today) gets shorter.
-*   **The invalid-model check on day 0 breaks receipt reading for every user while it runs** (a few minutes). Mitigation: run it at a low-traffic time and restore `GEMINI_MODEL` immediately after.
+*   **The invalid-model check on day 0 breaks receipt reading for every user while it runs** (a few minutes). Mitigation: run it at a low-traffic time and delete the temporary `GEMINI_MODEL` secret immediately after.
 *   **Diagnostics are visible to every app user** (for example in browser developer tools): model versions, token counts and timings of their own request. Accepted; it contains no secrets and no other user's data.
 
 ## Non-Functional Requirements
@@ -343,7 +343,7 @@ The decisions below were made by the author during the brainstorm and drafting; 
 
 *   [concepts_brief.md](../egm/concepts_brief.md): the brainstorm brief and the independent reviews (EGM process) behind this design.
 *   Supabase request log, 2026-12-16 (read-only query; the log itself is no longer kept): `parse-receipt` 7 requests, 3 failed with HTTP 502 after Gemini 503 in 3.5-5.5 s, successes took 5.7, 5.7, 5.8 and 12.1 s; `chat-assistant` 2 requests, 4.0 and 5.0 s.
-*   [`@anthropic-ai/sdk` 1.16.0, `src/lib/tools/BetaToolRunner.ts`](https://www.npmjs.com/package/@anthropic-ai/sdk/v/1.16.0): awaiting the runner resolves to the last message only; iterating yields one message per model call.
+*   [`@anthropic-ai/sdk` 1.16.0](https://www.npmjs.com/package/@anthropic-ai/sdk/v/1.16.0), file `src/lib/tools/BetaToolRunner.ts` in the published package: awaiting the runner resolves to the last message only; iterating yields one message per model call.
 
 ## Future Improvements
 
@@ -362,7 +362,7 @@ The decisions below were made by the author during the brainstorm and drafting; 
 
 | Phase | Items | Exit check |
 | :--- | :--- | :--- |
-| A. Edge functions | 1, 2 | Deployed; manual checks in the Verification Plan pass; `GEMINI_MODEL` restored and `GEMINI_MAX_ATTEMPTS` set to 1 (Rollout day 0) |
+| A. Edge functions | 1, 2 | Deployed; manual checks in the Verification Plan pass; temporary `GEMINI_MODEL` deleted and `GEMINI_MAX_ATTEMPTS` set to 1 (Rollout day 0) |
 | B. Benchmark logic | 3, 5, 6, 7 | `npm test` and `npm run lint` pass |
 | C. Script and fixtures | 4, 8, 9, 10, 11 | `freeze` and the pilot runs work; run folders hold no content |
 | D. Documentation | 12, 13 | CLAUDE.md and PROGRESS.md updated |
@@ -374,7 +374,7 @@ The decisions below were made by the author during the brainstorm and drafting; 
 *   **Type / Scope**: Deno edge function.
 *   **Proposed Changes**:
     *   Top-of-file comment: document the optional secret `GEMINI_MAX_ATTEMPTS` (1-3, default 3) and the `diagnostics` field in every JSON response.
-    *   Module level: `let warm = false`; constants `RETRY_WAITS_MS = [1000, 2000]`, `RETRY_JITTER = 0.3`, `GEMINI_BUDGET_MS = 20_000` (replaces `GEMINI_TIMEOUT_MS`), `MIN_ATTEMPT_MS = 3000`. `maxAttempts = Math.min(3, Math.max(1, Math.floor(Number(Deno.env.get('GEMINI_MAX_ATTEMPTS'))) || 3))`.
+    *   Module level: `let warm = false`; constants `RETRY_WAITS_MS = [1000, 2000]`, `RETRY_JITTER = 0.3`, `GEMINI_BUDGET_MS = 20_000` (replaces `GEMINI_TIMEOUT_MS`), `MIN_ATTEMPT_MS = 3000`. `maxAttempts`: `const n = Number(Deno.env.get('GEMINI_MAX_ATTEMPTS'))`; `Number.isFinite(n) && n >= 1 ? Math.min(3, Math.floor(n)) : 3` when the secret is set, 3 when it is not (so an invalid value such as 0 falls back to the default; the README says retries are turned off with 1, not 0).
     *   Local helpers (no shared imports, by convention):
         *   `newDiagnostics(fn)`: returns `{ v: 1, requestId: crypto.randomUUID(), fn, coldStart: !warm, startedAt: performance.now(), calls: [] }`, then sets `warm = true`.
         *   `jsonResponse(body, status, d, outcome)`: inside `try`, fills `d.outcome`, `d.httpStatus = status`, `d.totalMs`, `d.modelMs` (sum of `calls[].ms`), `d.maxAttempts`, `d.waitMs` (sum of the waits actually slept, 0 for one attempt), removes `startedAt`, writes `console.log(JSON.stringify({ diagnostics: d }))`; on any error uses `null`. Then returns the response with `diagnostics` added to the body object.
@@ -396,7 +396,7 @@ The decisions below were made by the author during the brainstorm and drafting; 
         | 304 | text is not valid JSON | `invalid_output` |
 
     *   Gemini call: `const budgetStart = performance.now()` just before the loop. For attempt `i` (0-based) while `i < maxAttempts`: before a retry, `wait = RETRY_WAITS_MS[i - 1] * (1 + Math.random() * RETRY_JITTER)`; if `budgetLeft < wait + MIN_ATTEMPT_MS`, stop. Fetch with `signal: AbortSignal.timeout(budgetLeft)`. Retry only on HTTP 500 or 503, or a thrown error that is not a `TimeoutError`. A loop that stops leaves the last attempt's result to the call-site mapping above.
-    *   Per attempt push `{ model, ms, status, tokens }`: `model` = response `modelVersion`, or the requested model name when there is no response; `status` = HTTP status, or 0 when the request threw; `tokens` from `usageMetadata` as `input = promptTokenCount - (cachedContentTokenCount ?? 0)`, `output = (candidatesTokenCount ?? 0) + (thoughtsTokenCount ?? 0)`, `cacheRead = cachedContentTokenCount ?? 0`, `cacheWrite = 0`; `null` when the attempt returned no usage.
+    *   Per attempt push `{ model, ms, status, tokens }`: `model` = response `modelVersion`, or the requested model name when the response has none (HTTP errors, thrown requests); `status` = HTTP status, or 0 when the request threw; `tokens` from `usageMetadata` as `input = promptTokenCount - (cachedContentTokenCount ?? 0)`, `output = (candidatesTokenCount ?? 0) + (thoughtsTokenCount ?? 0)`, `cacheRead = cachedContentTokenCount ?? 0`, `cacheWrite = 0`; `null` when the attempt returned no usage.
     *   Keep the existing `console.error` lines; inside the loop each failed attempt logs its status and error body as today.
     *   Comment above the validation step: validation must stay ahead of the usage counter (the benchmark warm-up relies on it).
 
@@ -405,7 +405,7 @@ The decisions below were made by the author during the brainstorm and drafting; 
 *   **Type / Scope**: Deno edge function.
 *   **Proposed Changes**:
     *   Top-of-file comment: document the `diagnostics` field.
-    *   Same `warm` flag, `newDiagnostics` and `jsonResponse(body, status, d, outcome)` as in item 1 (copied, by convention), without `maxAttempts`.
+    *   Same `warm` flag, `newDiagnostics` and `jsonResponse(body, status, d, outcome)` as in item 1 (copied, by convention), without `maxAttempts` and `waitMs`.
     *   Call sites (HTTP statuses unchanged):
 
         | Line | Case | Outcome |
@@ -427,7 +427,7 @@ The decisions below were made by the author during the brainstorm and drafting; 
 #### 3. `benchmark/package.json` and `benchmark/package-lock.json` (Create)
 
 *   **Type / Scope**: Separate npm package for the `freeze` command only; both files committed.
-*   **Proposed Changes**: `"private": true`, no `"type"` field (CommonJS default, so `lib.js` loads under Jest), dependency `sharp` pinned to the current minor version range (`~`) at implementation time. Setup: `npm install --prefix benchmark`. `run.mjs` loads `sharp` with a dynamic `import()` inside the `freeze` command only, so the other commands and CI lint work without `benchmark/node_modules`. `@supabase/supabase-js` resolves from the root `node_modules`.
+*   **Proposed Changes**: `"private": true`, `"name": "menoluotsi-benchmark"` (a name different from the root package, so Jest's module map does not report a collision), no `"type"` field (CommonJS default, so `lib.js` loads under Jest), dependency `sharp` pinned to the current minor version range (`~`) at implementation time. Setup: `npm install --prefix benchmark`. `run.mjs` loads `sharp` with a dynamic `import()` inside the `freeze` command only, so the other commands and CI lint work without `benchmark/node_modules`. `@supabase/supabase-js` resolves from the root `node_modules`.
 
 #### 4. `benchmark/run.mjs` (Create)
 
@@ -438,7 +438,7 @@ The decisions below were made by the author during the brainstorm and drafting; 
     *   `freeze`: for each file in `fixtures/photos/`, `sharp(file).rotate().jpeg({ quality: 80 })` without resizing, written to `fixtures/encoded/<same name>.jpg`; append the `sharp` version and the date to `FIXTURE_VERSION`.
     *   Warm-up: one request that fails validation (receipts: `{ mimeType: 'image/jpeg', categories: [], history: [] }`; chat: `{ messages: [] }`), stored with `warmup: true`. Any outcome other than `validation` stops the run. A failed sign-in, a connection failure or HTTP 526/503 stops it with a message to check whether the project is paused.
     *   `receipts`: for each row of `receipts.csv` in order, read `fixtures/encoded/<file>`, start the timer, `fetch` `${url}/functions/v1/parse-receipt` with `Authorization: Bearer <access token>` and `apikey` headers, body `{ imageBase64, mimeType: 'image/jpeg', categories, history }` from `receipt-inputs.json`; stop the timer when the body has been read. Compare with `lib.matchReceipt`. When the outcome is `quota`, write that line, set `stoppedBy: 'quota'`, send no more; unsent rows are not written to `calls.jsonl`, and `run.json` records how many rows were sent.
-    *   `chat`: read the account's categories and expenses once through supabase-js; check that every category named in `questions.json` resolves (see `lib.expectedFor`) before sending anything. For each question send `{ messages: [{ role: 'user', content: question.text }] }` to `chat-assistant`, time it the same way, check with `lib.checkChatAnswer`. Same quota handling.
+    *   `chat`: read the account's categories and the expenses of the months named in `questions.json` through supabase-js, filtered by `expense_date` per month and paged in blocks of 1000 rows so the PostgREST row limit cannot cut the data short; check that every category named in `questions.json` resolves (see `lib.expectedFor`) before sending anything. For each question send `{ messages: [{ role: 'user', content: question.text }] }` to `chat-assistant`, time it the same way, check with `lib.checkChatAnswer`. Same quota handling.
     *   Outcome per line: `diagnostics.outcome` when the body is JSON with a `diagnostics` object; `no_diagnostics` otherwise (including `diagnostics: null` and non-JSON bodies); `client_network_error` when `fetch` throws.
     *   Write `benchmark/results/<YYYY-MM-DD>-<receipts|chat>-<NN>/` (local date; `NN` is the next free two-digit number for that date and command, from 01) with `run.json` (start and end time, git commit, fixture version, command, options, `stoppedBy`, notes) and `calls.jsonl` (one line per request: item id, question type for chat, `warmup`, `clientMs`, `httpStatus`, `outcome`, `diagnostics`, match results). Print n, median, max, outcome counts, tokens and estimated cost at the end.
     *   `report`: read the named run folders and `prices.json`, compute with `lib.summarize`, write `benchmark/results/report-<YYYY-MM-DD>-<NN>.md` (same numbering).
@@ -477,9 +477,9 @@ The decisions below were made by the author during the brainstorm and drafting; 
 
 *   **Type / Scope**: Committed example files with the exact formats and made-up values; no real receipts.
 *   **Proposed Changes**:
-    *   `receipts.csv`: UTF-8, comma-separated, header `id,file,total,date,store,item_categories`; `total` with a decimal point; `date` as `YYYY-MM-DD`; fields containing a comma in double quotes; `item_categories` as a `|`-separated list of category labels exactly as in `receipt-inputs.json` (for example `KOTI › Ruoka`), in line order, may be empty. At most 48 rows (two scans of the daily 50 left spare, see Decisions).
+    *   `receipts.csv`: UTF-8, comma-separated, header `id,file,total,date,store,item_categories`; `id` is an opaque identifier (`r01` to `r48`) because it is written to the committed results, so it must not hint at the store or contents; `run.mjs` stops before sending if an id does not match `^r\d{2}$`; `total` with a decimal point; `date` as `YYYY-MM-DD`; fields containing a comma in double quotes; `item_categories` as a `|`-separated list of category labels exactly as in `receipt-inputs.json` (for example `KOTI › Ruoka`), in line order, may be empty. At most 48 rows (two scans of the daily 50 left spare, see Decisions).
     *   `receipt-inputs.json`: `{ "categories": [{ "id": "<uuid>", "label": "<flattened label>" }], "history": [{ "description": "<text>", "categoryId": "<uuid>" }] }`, the shape `src/lib/receipt-scan.ts` sends and `parse-receipt` validates.
-    *   `questions.json`: `[{ "id", "type": "lookup" | "multi_tool" | "chart" | "proposal", "text", "checks": [ { "kind": "sum", "month": "YYYY-MM", "category": "<name>" | null } | { "kind": "chart" } | { "kind": "proposal", "proposal": "expense" | "budget" } ] }]`. One filled example of each check. Question texts name the month in words (for example "marraskuussa 2026").
+    *   `questions.json`: `id` is opaque in the same way (`q01` to `q20`, checked against `^q\d{2}$`); `[{ "id", "type": "lookup" | "multi_tool" | "chart" | "proposal", "text", "checks": [ { "kind": "sum", "month": "YYYY-MM", "category": "<name>" | null } | { "kind": "chart" } | { "kind": "proposal", "proposal": "expense" | "budget" } ] }]`. One filled example of each check. Question texts name the month in words (for example "marraskuussa 2026").
     *   `FIXTURE_VERSION`: a first line with a number (`1`), then the seed date and the encoder line written by `freeze`.
     *   The owner copies the folder to `benchmark/fixtures/`, adds `photos/`, and fills it. The default question set is 20 questions, 5 per type, so a daily run plus the warm-up fits within the 60-message limit.
 

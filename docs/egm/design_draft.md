@@ -1,7 +1,7 @@
 # Measuring the AI features: latency, errors, cost and accuracy
 
 *   **Author:** Lyydi
-*   **Status:** Draft
+*   **Status:** Superseded. This is the EGM drafting artifact from before the review and is not in force; it still contains choices the review rejected (for example `categories: [{ id, name }]` and the fallback model). The accepted design is [ai-feature-measurement.md](../designs/ai-feature-measurement.md).
 *   **Date:** 2026-12-16
 *   **Predecessor:** [concepts_brief.md](./concepts_brief.md)
 *   **Tracking issue:** https://github.com/Lylled/Expense-App/issues/69
