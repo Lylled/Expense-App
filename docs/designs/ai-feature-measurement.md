@@ -1,7 +1,7 @@
 # Measuring the AI features: latency, errors, cost and accuracy
 
 *   **Author:** Lyydi
-*   **Status:** Proposed
+*   **Status:** Accepted (2026-12-17)
 *   **Date:** 2026-12-16 (revised 2026-12-17 after the EGM review)
 *   **Predecessor:** [concepts_brief.md](../egm/concepts_brief.md)
 *   **Review:** [consolidated_review_report.md](../egm/consolidated_review_report.md)
